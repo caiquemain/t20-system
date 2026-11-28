@@ -172,6 +172,7 @@ class Status(BaseModel):
     detalhes_deslocamento: Optional[DetalhesDeslocamento] = None
     buffs: List[Buff] = []
     efeitos_ativos: List[str] = []
+    situacionais: List[Dict[str, Any]] = []
 
     # 🚀 NOVA PILHA DE MODIFICADORES (FASE 2)
     pv_calc: Optional[StatCalculado] = Field(default=None)

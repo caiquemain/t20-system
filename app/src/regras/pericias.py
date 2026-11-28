@@ -458,6 +458,11 @@ def inicializar_pericias(ficha: Personagem):
                         {"fonte": f"Condição ({', '.join(ef_cond_p['condicoes_efetivas'])})", "valor": pen_c}
                     )
 
+    # Modificadores situacionais de perícias (toggles e automáticos por equipamento)
+    from .situacionais import bonus_pericias as _bonus_pericias_sit
+    for _sit_p in _bonus_pericias_sit(ficha):
+        bonus_condicional.setdefault(_sit_p["pericia"], []).append(_sit_p)
+
     # 3. Lista de Perícias Treinadas/Extras
     pericias_extras: List[str] = []
 
@@ -594,7 +599,7 @@ def inicializar_pericias(ficha: Personagem):
         itens_cond = bonus_condicional.get(nome_pericia, [])
         condicoes_ativas = getattr(ficha, "condicoes_ativas", None) or []
         for item in itens_cond:
-            if item.get("condicao_id") and item["condicao_id"] in condicoes_ativas:
+            if item.get("forcado") or (item.get("condicao_id") and item["condicao_id"] in condicoes_ativas):
                 val = int(item["valor"])
                 total_automatico += val
                 sinal = "+" if val >= 0 else ""

@@ -471,6 +471,11 @@ def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:
             cd_calc.adicionar_bonus(fonte="Poder: Força da Natureza", categoria="Poder", valor=val_fn)
             break
 
+    # Modificadores situacionais de CD de magias
+    from .situacionais import somar_alvo as _somar_sit_cd
+    for fonte_sit, val_sit in _somar_sit_cd(ficha, "cd_magias"):
+        cd_calc.adicionar_bonus(fonte=f"Situacional: {fonte_sit}", categoria="Situacional", valor=val_sit)
+
     # Esotéricos e cajados mágicos equipados que aumentam CD de magias arcanas (T20 JdA p.160, 337)
     eh_arcano_ficha = any(
         (c.nome or "") in CLASSES_CONJURADORAS_ARCANAS for c in (ficha.classes or [])

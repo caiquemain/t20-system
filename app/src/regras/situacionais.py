@@ -1,0 +1,383 @@
+# -*- coding: utf-8 -*-
+"""Motor de Modificadores Situacionais (toggles) — Plano de Validação Total.
+
+Critério do plano: *tudo que tem número na descrição precisa virar efeito
+automático ou toggle/condição no motor de regras*.
+
+Cada habilidade (poder geral, de classe, concedido, racial ou de origem) pode
+declarar uma lista de **modificadores situacionais** — em ``efeitos["situacional"]``
+ou no catálogo curado ``dados_situacionais.SITUACIONAIS`` (chaveado pelo nome).
+
+Formato de uma entrada::
+
+    {
+        "id": "investida",                 # único dentro da habilidade
+        "rotulo": "Investida montada",     # texto do toggle
+        "mods": {"dano_dados": "2d8"},     # modificadores aplicados quando ON
+        "custo_pm": 0,                     # opcional (frontend desconta ao ligar)
+        "automatico": False,               # True = sempre aplicado (sem toggle)
+        "rolagem": "3d6",                  # opcional: botão de rolagem
+    }
+
+Alvos suportados em ``mods`` (aplicados de verdade pelo motor):
+``defesa``, ``deslocamento``, ``ataque``, ``ataque_cac``, ``ataque_dist``,
+``dano``, ``dano_dados``, ``margem_ameaca``, ``multiplicador_critico``,
+``pericias`` (dict nome→valor), ``pericias_todas``, ``resistencias``
+(Fortitude/Reflexos/Vontade), ``rd``, ``cd_magias``.
+
+Alvos *lembrete* (exibidos no toggle, sem pilha numérica própria na ficha):
+``custo_pm_magias``, ``pv_temp``, ``pm_temp``, ``cd`` (CD de habilidade não
+mágica), ``texto``.
+
+O estado ON/OFF é persistido em ``ficha.condicoes_ativas`` com o prefixo
+``sit:`` (mesmo mecanismo das condições raciais existentes), de modo que o
+frontend só precisa alternar strings nessa lista.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+PREFIXO = "sit:"
+
+ALVOS_APLICADOS = {
+    "defesa", "deslocamento", "ataque", "ataque_cac", "ataque_dist", "dano",
+    "dano_dados", "margem_ameaca", "multiplicador_critico", "pericias",
+    "pericias_todas", "resistencias", "rd", "cd_magias",
+}
+ALVOS_LEMBRETE = {"custo_pm_magias", "pv_temp", "pm_temp", "cd", "texto"}
+RESISTENCIAS = ("Fortitude", "Reflexos", "Vontade")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Utilidades
+# ─────────────────────────────────────────────────────────────────────────────
+def _slug(txt: str) -> str:
+    s = unicodedata.normalize("NFD", (txt or "").strip().lower())
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
+def id_toggle(nome_habilidade: str, id_entrada: str) -> str:
+    return f"{PREFIXO}{_slug(nome_habilidade)}:{_slug(str(id_entrada))}"
+
+
+def _catalogo() -> Dict[str, List[Dict[str, Any]]]:
+    from ..dados_situacionais import SITUACIONAIS
+    return SITUACIONAIS
+
+
+def entradas_da_habilidade(hab: Any) -> List[Dict[str, Any]]:
+    """Entradas situacionais normalizadas de uma habilidade (dict ou Habilidade)."""
+    if isinstance(hab, dict):
+        nome = hab.get("nome") or ""
+        ef = hab.get("efeitos") or {}
+    else:
+        nome = getattr(hab, "nome", "") or ""
+        ef = getattr(hab, "efeitos", None) or {}
+    brutas = ef.get("situacional") if isinstance(ef, dict) else None
+    if not brutas:
+        brutas = _catalogo().get(nome) or []
+    saida: List[Dict[str, Any]] = []
+    for i, e in enumerate(brutas):
+        if not isinstance(e, dict):
+            continue
+        ent_id = e.get("id") or str(i + 1)
+        saida.append({
+            "id": id_toggle(nome, ent_id),
+            "habilidade": nome,
+            "rotulo": e.get("rotulo") or nome,
+            "mods": dict(e.get("mods") or {}),
+            "custo_pm": int(e.get("custo_pm") or 0),
+            "automatico": bool(e.get("automatico")),
+            "rolagem": e.get("rolagem") or None,
+            "requer": e.get("requer") or None,
+        })
+    return saida
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Requisitos automáticos (equipamento) — permitem "automatico": True seguro
+# ─────────────────────────────────────────────────────────────────────────────
+def _equipados(ficha) -> List[Dict[str, Any]]:
+    from .inventario import catalogo_do_item
+    out = []
+    for it in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if not it.equipado:
+            continue
+        cat = catalogo_do_item(it.nome) or {}
+        out.append({"nome": it.nome, **cat})
+    return out
+
+
+def requisito_atendido(ficha, requer: Optional[str]) -> bool:
+    """Requisitos de equipamento avaliados automaticamente pelo motor."""
+    if not requer:
+        return True
+    eq = _equipados(ficha)
+    armas = [c for c in eq if c.get("_categoria") == "Arma"]
+    tem_escudo = any(c.get("_categoria") == "Escudo" for c in eq)
+    if requer == "armadura_pesada":
+        return any(c.get("tipo_armadura") == "Pesada" for c in eq)
+    if requer == "sem_armadura_pesada":
+        return not any(c.get("tipo_armadura") == "Pesada" for c in eq)
+    if requer == "escudo":
+        return tem_escudo
+    if requer == "uma_arma_outra_mao_livre":
+        return len(armas) == 1 and not tem_escudo and armas[0].get("empunhadura") != "Duas Mãos"
+    if requer == "duas_armas":
+        return len(armas) >= 2
+    return True
+
+
+def _toggle_ligado(ficha, ent: Dict[str, Any], ativas: Iterable[str]) -> bool:
+    if not requisito_atendido(ficha, ent.get("requer")):
+        return False
+    if ent["automatico"]:
+        return True
+    return ent["id"] in set(ativas)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# API do motor
+# ─────────────────────────────────────────────────────────────────────────────
+def listar_situacionais(ficha) -> List[Dict[str, Any]]:
+    """Todos os toggles disponíveis na ficha, com estado (ativo/requisito)."""
+    ativas = list(getattr(ficha, "condicoes_ativas", None) or [])
+    qtd_tormenta = sum(1 for h in ficha.habilidades if h.tipo and "Tormenta" in h.tipo)
+    bonus_torm = 1 + max(0, qtd_tormenta - 1) // 2
+    vistos = set()
+    out: List[Dict[str, Any]] = []
+    for hab in ficha.habilidades:
+        for ent in entradas_da_habilidade(hab):
+            if ent["id"] in vistos:
+                continue
+            vistos.add(ent["id"])
+            ent = dict(ent)
+            mods = dict(ent["mods"])
+            if mods.pop("_escala_tormenta", False):
+                for k, v in list(mods.items()):
+                    if isinstance(v, int) and v > 0:
+                        mods[k] = v + max(0, bonus_torm - 1)
+                    elif k == "pericias" and isinstance(v, dict):
+                        mods[k] = {pk: pv + max(0, bonus_torm - 1) for pk, pv in v.items()}
+            ent["mods"] = mods
+            ent["requisito_ok"] = requisito_atendido(ficha, ent.get("requer"))
+            ent["ativo"] = _toggle_ligado(ficha, ent, ativas)
+            out.append(ent)
+    return out
+
+
+def mods_ativos(ficha) -> List[Tuple[str, Dict[str, Any]]]:
+    """Lista (rótulo-fonte, mods) dos toggles atualmente ligados."""
+    return [
+        (f"{e['habilidade']}: {e['rotulo']}", e["mods"])
+        for e in listar_situacionais(ficha)
+        if e["ativo"]
+    ]
+
+
+def somar_alvo(ficha, alvo: str) -> List[Tuple[str, int]]:
+    """Retorna [(fonte, valor)] para um alvo numérico simples."""
+    res: List[Tuple[str, int]] = []
+    for fonte, mods in mods_ativos(ficha):
+        v = mods.get(alvo)
+        if isinstance(v, (int, float)) and v:
+            res.append((fonte, int(v)))
+    return res
+
+
+def bonus_pericias(ficha) -> List[Dict[str, Any]]:
+    """Itens no formato de ``bonus_condicional`` de pericias.py (com condicao_id).
+
+    Inclui toggles desligados (para exibição como bônus condicional) e ligados
+    (somados ao total pelo próprio pericias.py via ``condicao_id``).
+    """
+    from ..dados_pericias import DADOS_PERICIAS
+    itens: List[Dict[str, Any]] = []
+    for e in listar_situacionais(ficha):
+        mods = e["mods"]
+        cond_id = e["id"]
+
+        def _add(p: str, v: int, e=e, cond_id=cond_id):
+            itens.append({
+                "pericia": p,
+                "fonte": e["habilidade"],
+                "valor": int(v),
+                "condicao": e["rotulo"],
+                "condicao_id": cond_id,
+                "forcado": e["ativo"],
+            })
+        for p, v in (mods.get("pericias") or {}).items():
+            if isinstance(v, (int, float)) and v:
+                _add(p, v)
+        if mods.get("pericias_todas"):
+            for p in DADOS_PERICIAS:
+                _add(p, mods["pericias_todas"])
+        if mods.get("resistencias"):
+            for p in RESISTENCIAS:
+                _add(p, mods["resistencias"])
+    return itens
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ataques (pós-processamento idempotente das armas/ataques naturais)
+# ─────────────────────────────────────────────────────────────────────────────
+def _ajustar_critico(critico: str, margem: int, mult: int) -> str:
+    crit = (critico or "x2").strip().replace(" ", "")
+    m = re.match(r"^(?:(\d+)/)?x(\d+)$", crit, re.I)
+    if m:
+        ameaca = int(m.group(1) or 20)
+        multiplicador = int(m.group(2))
+    elif re.match(r"^\d+$", crit):
+        ameaca = int(crit)
+        multiplicador = 2
+    else:
+        return critico
+    ameaca = max(2, ameaca - margem)
+    multiplicador += mult
+    return f"{ameaca}/x{multiplicador}" if ameaca < 20 else f"x{multiplicador}"
+
+
+def _somar_bonus_str(bonus: str, extra: int) -> str:
+    try:
+        atual = int(str(bonus or "0").replace("+", "").strip() or 0)
+    except ValueError:
+        return bonus
+    novo = atual + extra
+    return f"+{novo}" if novo >= 0 else str(novo)
+
+
+def aplicar_situacionais_ataques(ficha) -> None:
+    ativos = mods_ativos(ficha)
+    if not ativos:
+        return
+    for atk in (ficha.combate.ataques or []):
+        if atk.fonte not in ("Equipamento", "Racial"):
+            continue
+        eh_cac = (atk.teste or "") in ("Luta", "Atuação")
+        especial = [s for s in (atk.especial or "").split("; ") if s]
+        for fonte, mods in ativos:
+            atq = int(mods.get("ataque") or 0)
+            atq += int(mods.get("ataque_cac") or 0) if eh_cac else int(mods.get("ataque_dist") or 0)
+            dano = int(mods.get("dano") or 0)
+            dados = mods.get("dano_dados")
+            margem = int(mods.get("margem_ameaca") or 0)
+            mult = int(mods.get("multiplicador_critico") or 0)
+            if not any((atq, dano, dados, margem, mult)):
+                continue
+            partes = []
+            if atq:
+                atk.bonus_ataque = _somar_bonus_str(atk.bonus_ataque, atq)
+                partes.append(f"{atq:+d} ataque")
+            if dano or dados:
+                extra = ""
+                if dados:
+                    extra += f"+{dados}"
+                if dano:
+                    extra += f"{dano:+d}"
+                if atk.dano and atk.dano != "-":
+                    atk.dano = f"{atk.dano}{extra}"
+                atk.dano_fontes = list(atk.dano_fontes or []) + [f"{fonte}: {extra}"]
+                partes.append(f"{extra} dano")
+            if margem or mult:
+                atk.critico = _ajustar_critico(atk.critico, margem, mult)
+                if margem:
+                    partes.append(f"+{margem} margem")
+                if mult:
+                    partes.append(f"+{mult} multiplicador")
+            especial.append(f"{fonte} ({', '.join(partes)})")
+        atk.especial = "; ".join(especial)
+
+
+def sincronizar_situacionais(ficha) -> None:
+    """Grava a lista de toggles na ficha para o frontend renderizar."""
+    try:
+        ficha.status.situacionais = listar_situacionais(ficha)
+    except Exception:  # pragma: no cover - nunca derrubar a ficha
+        ficha.status.situacionais = []
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Parser de descrições (usado pelo gerador/scanner — não roda na ficha)
+# ─────────────────────────────────────────────────────────────────────────────
+_PERICIAS_RE = (
+    "Acrobacia|Adestramento|Atletismo|Atuação|Cavalgar|Conhecimento|Cura|"
+    "Diplomacia|Enganação|Fortitude|Furtividade|Guerra|Iniciativa|Intimidação|"
+    "Intuição|Investigação|Jogatina|Ladinagem|Luta|Misticismo|Nobreza|Ofício|"
+    "Percepção|Pilotagem|Pontaria|Reflexos|Religião|Sobrevivência|Vontade"
+)
+_ALVOS_TXT = [
+    (re.compile(r"margem de amea[çc]a", re.I), "margem_ameaca"),
+    (re.compile(r"multiplicador de cr[ií]tico", re.I), "multiplicador_critico"),
+    (re.compile(r"testes? de resist[êe]ncia|resist[êe]ncia a", re.I), "resistencias"),
+    (re.compile(r"\bdefesa\b", re.I), "defesa"),
+    (re.compile(r"\bdeslocamento\b", re.I), "deslocamento"),
+    (re.compile(r"\bCD\b"), "cd"),
+    (re.compile(r"\bataques?\b", re.I), "ataque"),
+    (re.compile(r"\bdano\b", re.I), "dano"),
+    (re.compile(rf"\b({_PERICIAS_RE})\b"), "pericia"),
+    (re.compile(r"per[ií]cias", re.I), "pericias_todas"),
+]
+_NEGACAO = re.compile(r"(sem (sofrer )?(a |as )?penalidade|n[ãa]o sofre (a |as )?penalidade|ignora (a )?penalidade|em vez de)", re.I)
+_VAL = re.compile(r"(?<![\w/])([+\-–]\s?\d+(?:d\d+)?)(?!\s*(?:PM|PV|m\b|º|°))")
+_DADO = re.compile(r"\b(\d+d\d+)\b")
+_RD = re.compile(r"\bRD\s?(\d+)")
+
+
+def parse_descricao(desc: str) -> List[Dict[str, Any]]:
+    """Heurística: extrai modificadores numéricos por sentença da descrição."""
+    entradas: List[Dict[str, Any]] = []
+    sentencas = [s.strip() for s in re.split(r"(?<=[.;])\s+", desc or "") if s.strip()]
+    for idx, sent in enumerate(sentencas):
+        mods: Dict[str, Any] = {}
+        texto_sem_neg = sent
+        if _NEGACAO.search(sent):
+            texto_sem_neg = _NEGACAO.split(sent)[0]
+        for m in _VAL.finditer(texto_sem_neg):
+            bruto = m.group(1).replace("–", "-").replace(" ", "")
+            trecho = texto_sem_neg[m.end(): m.end() + 70]
+            trecho = re.split(r"[.;(]", trecho)[0]
+            achados: List[Tuple[int, str, Optional[str]]] = []
+            for rx, alvo in _ALVOS_TXT:
+                for mm in rx.finditer(trecho):
+                    achados.append((mm.start(), alvo, mm.group(1) if alvo == "pericia" else None))
+            achados.sort()
+            if not achados:
+                continue
+            usados = set()
+            for _, alvo, per in achados:
+                chave = (alvo, per)
+                if chave in usados:
+                    continue
+                usados.add(chave)
+                if "d" in bruto:
+                    if alvo == "dano":
+                        mods["dano_dados"] = bruto.lstrip("+")
+                    continue
+                val = int(bruto)
+                if alvo == "pericia":
+                    mods.setdefault("pericias", {})[per] = val
+                elif alvo == "dano" and "ataque" in mods and mods.get("dano"):
+                    continue
+                else:
+                    if alvo in mods and alvo != "pericias":
+                        continue
+                    mods[alvo] = val
+        for rd in _RD.finditer(texto_sem_neg):
+            mods["rd"] = int(rd.group(1))
+        rolagem = None
+        if "dano_dados" not in mods:
+            dd = _DADO.search(texto_sem_neg)
+            if dd:
+                rolagem = dd.group(1)
+        custo = re.search(r"\b(\d+)\s*PM\b", sent)
+        if mods or rolagem:
+            ent: Dict[str, Any] = {"id": str(idx + 1), "rotulo": sent[:90], "mods": mods}
+            if rolagem:
+                ent["rolagem"] = rolagem
+            if custo and not re.search(r"[–\-]\s?\d+\s*PM", sent):
+                ent["custo_pm"] = int(custo.group(1))
+            entradas.append(ent)
+    return entradas

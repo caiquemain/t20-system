@@ -318,7 +318,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             nome=item.nome,
             bonus_ataque=f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item),
             dano=dano_final_arma,
-            critico=cat.get("critico", "x2"),
+            critico=cat.get("critico") or "-",
             tipo=cat.get("tipo") or "-",
             alcance=cat.get("alcance") or "Curto",
             teste=teste,
