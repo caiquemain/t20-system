@@ -111,6 +111,14 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
         }
 
         // Arma / Ataque físico
+        if (a.cd_fontes && a.cd_fontes.length > 0) {
+            return a.cd_fontes.map((f, idx) => ({
+                texto: f,
+                cor: idx === a.cd_fontes!.length - 1 ? '#ffd700' : ehPenalidade(f) ? '#ff8a80' : '#81c784',
+                negrito: idx === a.cd_fontes!.length - 1,
+                separador: idx === a.cd_fontes!.length - 1 && a.cd_fontes!.length > 1,
+            }));
+        }
         const linhas: TooltipLinha[] = [{ texto: `Perícia usada: ${a.teste || 'Luta'}`, cor: '#80deea' }];
         if (a.especial) {
             for (const parte of a.especial.split('; ')) {

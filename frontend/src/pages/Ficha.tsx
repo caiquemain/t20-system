@@ -942,6 +942,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 titulo="Escolha sua Raça"
                 iconeTitulo="raca"
                 selecionado={ficha.cabecalho.raca}
+                filtroAtributos
                 itens={listaRacas
                     .filter(r => entidadePermitidaPorSuplementos((dadosRacas as any)?.[r]?.fonte, ficha.suplementos_ativos))
                     .map((r): EntityItem => {
@@ -957,6 +958,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             icone: 'raca',
                             bonus: (bonus + escolhasTxt) || undefined,
                             fonte: meta.fonte || 'T20 JdA',
+                            attrsBonus: attrs,
+                            escolhasAttrs: meta.escolhas || 0,
                         };
                     })}
                 onConfirm={(nome) => handleSelecionarEntidade('raca', nome)}

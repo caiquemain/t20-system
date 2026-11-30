@@ -275,20 +275,23 @@ def test_scanner_efeitos_numericos_t20_jda_zero_lacunas():
 
 # ─── 9. VERIFICAÇÃO FUNCIONAL DOS TOGGLES SITUACIONAIS ───────────────────────
 def test_situacionais_combate_defesa_ataque_dano_critico():
-    # Ataque Poderoso (toggle): -2 ataque CaC, +5 dano
+    # Ataque Poderoso (toggle): -2 ataque CaC, +5 dano (somado à Luta!)
     f = _ficha(classe="Guerreiro", nivel=5)
     f.inventario.equipamentos.append(Item(nome="Espada longa", quantidade=1, equipado=True))
     f.habilidades.append(Habilidade(nome="Ataque Poderoso", tipo="Poder Geral (Combate)"))
     atualizar_ficha(f)
+    luta_total = f.pericias["Luta"].total
     atk_off = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert atk_off.bonus_ataque == "+0"
+    assert atk_off.bonus_ataque == f"+{luta_total}"
     assert atk_off.dano == "1d8"
 
     f.condicoes_ativas.append(id_toggle("Ataque Poderoso", "ativo"))
     atualizar_ficha(f)
     atk_on = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert atk_on.bonus_ataque == "-2"
+    assert atk_on.bonus_ataque == f"+{luta_total - 2}"
     assert atk_on.dano == "1d8+5"
+    assert any("Luta:" in x for x in atk_on.cd_fontes)
+    assert any("Ataque Poderoso" in x for x in atk_on.cd_fontes)
 
     # Combate Defensivo (toggle): -2 ataque, +5 Defesa
     def_antes = f.status.defesa.total
@@ -305,10 +308,11 @@ def test_situacionais_automaticos_equipamento_e_critico():
     f.habilidades.append(Habilidade(nome="Estilo de Uma Arma", tipo="Poder Geral (Combate)"))
     f.habilidades.append(Habilidade(nome="Ataque Preciso", tipo="Poder Geral (Combate)"))
     atualizar_ficha(f)
+    luta_total = f.pericias["Luta"].total
     # Base 10 + Des 2 + Estilo de Uma Arma 2 = 14
     assert f.status.defesa.total == 14
     atk = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert atk.bonus_ataque == "+2"
+    assert atk.bonus_ataque == f"+{luta_total + 2}"
     # Espada longa (19/x2) -> +2 margem, +1 mult => 17/x3
     assert atk.critico == "17/x3"
 
@@ -316,8 +320,36 @@ def test_situacionais_automaticos_equipamento_e_critico():
     f.inventario.equipamentos.append(Item(nome="Escudo leve", quantidade=1, equipado=True))
     atualizar_ficha(f)
     atk2 = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert atk2.bonus_ataque == "+0"
+    assert atk2.bonus_ataque == f"+{luta_total}"
     assert atk2.critico == "19"
+
+
+def test_issue10_galokk_moreau_escolhas_livres_e_exceto():
+    # Galokk (+1 FOR, +1 CON, -1 CAR, +1 livre) pode acumular +1 em FOR -> +2 FOR total
+    f_gal = _ficha(raca="Galokk", classe="Guerreiro", nivel=1)
+    f_gal.escolhas_atributos_raciais = ["forca"]
+    atualizar_ficha(f_gal)
+    assert f_gal.atributos.forca == f_gal.atributos_base.forca + 2
+
+    # Moreau (Búfalo) (+1 FOR, +1 em 2 livres) pode escolher FOR + CON -> +2 FOR, +1 CON
+    f_mor = _ficha(raca="Moreau (Búfalo)", classe="Guerreiro", nivel=1)
+    f_mor.escolhas_atributos_raciais = ["forca", "constituicao"]
+    atualizar_ficha(f_mor)
+    assert f_mor.atributos.forca == f_mor.atributos_base.forca + 2
+    assert f_mor.atributos.constituicao == f_mor.atributos_base.constituicao + 1
+
+    # Meio-Elfo bloqueia apenas CON (escolhas_exceto=["con"])
+    f_me = _ficha(raca="Meio-Elfo", classe="Guerreiro", nivel=1)
+    f_me.escolhas_atributos_raciais = ["constituicao", "inteligencia"]
+    atualizar_ficha(f_me)
+    assert f_me.atributos.constituicao == f_me.atributos_base.constituicao
+    assert f_me.atributos.inteligencia == f_me.atributos_base.inteligencia + 2
+
+    # Lefou bloqueia CAR; Osteon bloqueia CON
+    assert DADOS_RACAS["Lefou"].get("escolhas_exceto") == ["car"]
+    assert DADOS_RACAS["Osteon"].get("escolhas_exceto") == ["con"]
+    assert not DADOS_RACAS["Galokk"].get("escolhas_exceto")
+    assert not DADOS_RACAS["Moreau (Búfalo)"].get("escolhas_exceto")
 
 
 def test_situacionais_pericias_rd_e_escala_tormenta():

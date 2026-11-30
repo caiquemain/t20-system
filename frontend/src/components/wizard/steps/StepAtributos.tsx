@@ -35,10 +35,12 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
         });
     };
 
+    const excetoSet = new Set<string>((infoRaca.escolhas_exceto || []).map((x: string) => x.toLowerCase()));
+    const excetoLabels = (infoRaca.escolhas_exceto || []).map((x: string) => x.toUpperCase()).join(', ');
+
     const toggleEscolhaRacial = (key: string) => {
         const shortKey = MAPA_ATTR_KEY[key];
-        const racialFixo = infoRaca.attrs?.[shortKey] || 0;
-        if (racialFixo !== 0) return;
+        if (excetoSet.has(shortKey)) return;
 
         let novasEscolhas: string[];
         let delta: number;
@@ -85,7 +87,8 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
                 }}>
                     <T20Icon name="raca" size={16} />
                     <span>
-                        {racaNome} permite <strong>{qtdEscolhas} escolha(s) de +1</strong> em atributos sem bônus fixo.
+                        {racaNome} permite <strong>{qtdEscolhas} escolha(s) de +1</strong> em atributos diferentes
+                        {excetoLabels ? ` (exceto ${excetoLabels})` : ''}.
                         Clique no botão de bônus racial nos cards abaixo. ({escolhasAtuais.length}/{qtdEscolhas} usadas)
                     </span>
                 </div>
@@ -100,7 +103,7 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
                     const isEscolhido = escolhasAtuais.includes(key);
                     const racialTotal = racialFixo + (isEscolhido ? 1 : 0);
                     const outros = total - base - racialTotal;
-                    const podeEscolher = qtdEscolhas > 0 && racialFixo === 0;
+                    const podeEscolher = qtdEscolhas > 0 && !excetoSet.has(shortKey);
                     const escolhasCheias = escolhasAtuais.length >= qtdEscolhas;
 
                     const custoProx = (TABELA_CUSTO[String(base + 1)] ?? 0) - (TABELA_CUSTO[String(base)] ?? 0);

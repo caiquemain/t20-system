@@ -295,15 +295,37 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             if mod_int > mod_atributo(ficha, "des"):
                 especial.append(f"Balística (Int +{mod_int} ataque)")
 
-        if not proficiente:
-            especial.append("-5 ataque (não proficiente)")
         cond_item = (getattr(item, "condicao", None) or "").strip()
         if cond_item == "Destruído":
             continue
-        bonus_atq_item = 0
+
+        pericia_obj = (ficha.pericias or {}).get(teste)
+        bonus_pericia_atq = int(pericia_obj.total) if pericia_obj else 0
+        bonus_atq_item = bonus_pericia_atq
+        atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
+
+        # Bônus específico da arma (ex.: Tradição de Heredrimm, Foco em Arma)
+        ba_mapa = getattr(ficha.combate, "bonus_ataque_arma", None) or {}
+        ba_arma = int(ba_mapa.get(nome_arma_low) or ba_mapa.get(item.nome) or 0)
+        if ba_arma:
+            bonus_atq_item += ba_arma
+            atq_fontes.append(f"Bônus na arma: {ba_arma:+d}")
+
+        if "desbalanceada" in cat.get("habilidades", []):
+            bonus_atq_item -= 2
+            atq_fontes.append("Desbalanceada: -2")
+        if not proficiente:
+            especial.append("-5 ataque (não proficiente)")
+            bonus_atq_item -= 5
+            atq_fontes.append("Não proficiente: -5")
         if cond_item == "Avariado":
             bonus_atq_item -= 5
             especial.append("Avariado (-5 ataque)")
+            atq_fontes.append("Avariado: -5")
+
+        bonus_atq_str = f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item)
+        atq_fontes.append(f"Total: {bonus_atq_str}")
+
         dano_base_arma = cat.get("dano") or "-"
         dano_final_arma = f"{dano_base_arma}+{bonus_dano_arma}" if bonus_dano_arma and cat.get("dano") else dano_base_arma
         dano_fontes_arma = [f"Dado base ({item.nome}): {dano_base_arma}"]
@@ -316,7 +338,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         ataques.append(Ataque(
             nome=item.nome,
-            bonus_ataque=f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item),
+            bonus_ataque=bonus_atq_str,
             dano=dano_final_arma,
             critico=cat.get("critico") or "-",
             tipo=cat.get("tipo") or "-",
@@ -324,6 +346,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             teste=teste,
             especial="; ".join(especial),
             fonte="Equipamento",
+            cd_fontes=atq_fontes,
             dano_fontes=dano_fontes_arma,
         ))
     return ataques

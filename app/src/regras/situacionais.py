@@ -271,6 +271,10 @@ def aplicar_situacionais_ataques(ficha) -> None:
             if atq:
                 atk.bonus_ataque = _somar_bonus_str(atk.bonus_ataque, atq)
                 partes.append(f"{atq:+d} ataque")
+                fontes_atq = [x for x in (atk.cd_fontes or []) if not x.startswith("Total:")]
+                fontes_atq.append(f"{fonte}: {atq:+d}")
+                fontes_atq.append(f"Total: {atk.bonus_ataque}")
+                atk.cd_fontes = fontes_atq
             if dano or dados:
                 extra = ""
                 if dados:

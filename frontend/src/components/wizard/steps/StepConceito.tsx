@@ -157,14 +157,22 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 title="Escolha sua Raça"
                 icon="raca"
                 selected={ficha.cabecalho.raca}
+                filtroAtributos
                 items={listaRacas
                     .filter(r => entidadePermitidaPorSuplementos(dadosRacas[r]?.fonte, suplementosAtivos))
-                    .map(r => ({
-                        nome: r,
-                        descricao: dadosRacas[r]?.descricao,
-                        fonte: dadosRacas[r]?.fonte || 'T20 JdA',
-                        tags: Object.entries(dadosRacas[r]?.attrs || {}).map(([k, v]: any) => `${k} ${v > 0 ? '+' + v : v}`),
-                    }))}
+                    .map(r => {
+                        const meta = dadosRacas[r] || {};
+                        const tags = Object.entries(meta.attrs || {}).map(([k, v]: any) => `${k} ${v > 0 ? '+' + v : v}`);
+                        if (meta.escolhas) tags.push(`+1 em ${meta.escolhas} livre(s)`);
+                        return {
+                            nome: r,
+                            descricao: meta.descricao,
+                            fonte: meta.fonte || 'T20 JdA',
+                            tags,
+                            attrsBonus: meta.attrs || {},
+                            escolhasAttrs: meta.escolhas || 0,
+                        };
+                    })}
                 onSelect={nome => updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [] }, true)}
             />
             <SelectionModal
