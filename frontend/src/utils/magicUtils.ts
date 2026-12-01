@@ -138,6 +138,19 @@ export function calcularCustoMagiaView(magia: any, ficha: any) {
         }
     }
 
+    // Mago Branco (Frade): magias de cura de luz custam −1 PM
+    const rolMagia: any = magia?.rolagem || {};
+    if (String(rolMagia.tipo || '').toLowerCase() === 'cura' && /^luz/i.test(String(rolMagia.tipo_dano || '').trim())) {
+        for (const hab of ficha?.habilidades || []) {
+            const red = Number((hab.efeitos || {}).reducao_pm_cura_luz || 0);
+            if (red) {
+                total -= red;
+                fontes.push({ label: `${hab.nome} (−${red} PM)`, valor: -red });
+                break;
+            }
+        }
+    }
+
     // Mestre em Escola (custo_por_escola negativo)
     const redEscola = Number(ficha?.combate?.custo_por_escola?.[escolaMagia] || 0);
     if (redEscola < 0) {

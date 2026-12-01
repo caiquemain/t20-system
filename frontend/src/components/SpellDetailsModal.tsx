@@ -104,7 +104,12 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
     const formulaBase = magia ? (magia.rolagem?.formula || extrairFormulaDeTexto(magia.descricao)) : null;
     const tipoRolagem = magia ? (magia.rolagem?.tipo || (/cura|recupera/i.test(magia.descricao) ? 'cura' : 'dano')) : 'dano';
     const tipoDano = magia?.rolagem?.tipo_dano || '';
-    const formulaFinal = magia
+    // Cura: bônus fixos (Cura Gentil) e por dado (Colégio Real, Mago Branco) vindos do backend,
+    // aplicados sobre a fórmula já com aprimoramentos (mais dados => mais bônus por dado).
+    const ataqueCura: any = magia && tipoRolagem === 'cura'
+        ? (ficha?.combate?.ataques || []).find((a: any) => a.nome === magia.nome)
+        : null;
+    const formulaSemBonusCura = magia
         ? aplicarAprimoramentosNaFormula(
             formulaBase,
             magia.aprimoramentos || [],
@@ -112,6 +117,23 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
             truqueAtivo,
             tipoRolagem === 'dano' ? bonusDanoMagias : 0
         )
+        : null;
+    const bonusCuraExtra = (() => {
+        if (!ataqueCura || truqueAtivo || !formulaSemBonusCura) return 0;
+        const dados = Array.from(formulaSemBonusCura.matchAll(/(\d+)d\d+/g))
+            .reduce((acc, m) => acc + parseInt(m[1], 10), 0);
+        return Number(ataqueCura.cura_bonus_fixo || 0) + Number(ataqueCura.cura_bonus_por_dado || 0) * dados;
+    })();
+    const formulaFinal = magia
+        ? (bonusCuraExtra
+            ? aplicarAprimoramentosNaFormula(
+                formulaBase,
+                magia.aprimoramentos || [],
+                aprimoramentosQtd,
+                truqueAtivo,
+                bonusCuraExtra
+            )
+            : formulaSemBonusCura)
         : null;
 
     // Sincroniza configuração atual com a lista externa de Ataques

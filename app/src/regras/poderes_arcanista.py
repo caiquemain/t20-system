@@ -3,6 +3,7 @@ from ..dados_familiares import FAMILIARES_ARCANOS
 from ..dados_progressao_magias import MAPA_SUBCLASSE_PARA_CLASSE
 from .status import calcular_pv_pm
 from .utils import calcular_modificador
+from .custo_magia import eh_cura_luz
 import logging
 
 logger = logging.getLogger("RegrasT20")
@@ -544,16 +545,30 @@ def sincronizar_ataques_magicos(ficha: Personagem):
 
         if tipo_rol == "cura":
             bonus_cura_total = 0
+            bonus_fixo_cura = 0
+            bonus_por_dado = 0
             dano_fontes: List[str] = [f"Base ({m.nome}): {formula_base}"]
             if tem_cura_gentil and car_mod > 0:
                 bonus_cura_total += car_mod
+                bonus_fixo_cura += car_mod
                 dano_fontes.append(f"Cura Gentil (Carisma): +{car_mod}")
             if tem_colegio_real:
                 m_dados = _re.search(r"(\d+)d\d+", formula_base)
                 qtd_dados_cura = int(m_dados.group(1)) if m_dados else 1
                 bonus_col = 2 * qtd_dados_cura
                 bonus_cura_total += bonus_col
+                bonus_por_dado += 2
                 dano_fontes.append(f"Estudante do Colégio Real (+2/dado × {qtd_dados_cura}): +{bonus_col}")
+            if eh_cura_luz(m):
+                for hab_mb in ficha.habilidades:
+                    v_mb = (hab_mb.efeitos or {}).get("cura_luz_bonus_por_dado")
+                    if v_mb:
+                        m_d = _re.search(r"(\d+)d\d+", formula_base)
+                        qtd_d = int(m_d.group(1)) if m_d else 1
+                        bonus_cura_total += int(v_mb) * qtd_d
+                        bonus_por_dado += int(v_mb)
+                        dano_fontes.append(f"{hab_mb.nome} (+{int(v_mb)}/dado × {qtd_d}): +{int(v_mb) * qtd_d}")
+                        break
             formula_final = f"{formula_base}+{bonus_cura_total}" if bonus_cura_total > 0 else formula_base
             dano_fontes.append(f"Total: {formula_final}")
 
@@ -568,6 +583,8 @@ def sincronizar_ataques_magicos(ficha: Personagem):
                 especial=f"Magia • {m.circulo}º Círculo ({custo_pm} PM) • Cura",
                 cd_fontes=["Magia de Cura — recupera PV diretamente (sem teste de resistência)."],
                 dano_fontes=dano_fontes,
+                cura_bonus_fixo=bonus_fixo_cura,
+                cura_bonus_por_dado=bonus_por_dado,
             ))
             continue
 

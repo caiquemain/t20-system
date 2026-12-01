@@ -215,6 +215,9 @@ class Ataque(BaseModel):
     fonte: Optional[str] = None  # Origem: "Racial" | "Poder" | "Classe" | None (manual/equipamento)
     cd_fontes: List[str] = Field(default_factory=list)
     dano_fontes: List[str] = Field(default_factory=list)
+    # Magias de cura: bônus que o frontend soma à fórmula final (já com aprimoramentos)
+    cura_bonus_fixo: int = 0
+    cura_bonus_por_dado: int = 0
     critico_fontes: List[str] = Field(default_factory=list)
 
 class Magia(BaseModel):

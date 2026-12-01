@@ -169,6 +169,8 @@ export interface Ataque {
     alcance: string;
     cd_fontes?: string[];
     dano_fontes?: string[];
+    cura_bonus_fixo?: number;
+    cura_bonus_por_dado?: number;
     critico_fontes?: string[];
 }
 

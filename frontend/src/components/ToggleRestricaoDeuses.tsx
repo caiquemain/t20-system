@@ -11,8 +11,9 @@ export function ToggleRestricaoDeuses({ ativo, onChange }: Props) {
         <label
             title="No livro, cada divindade só aceita certas raças/classes. Marque para liberar todas (regra de mesa)."
             style={{
-                display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0',
-                padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 10,
+                margin: '8px 0', padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
+                width: '100%', boxSizing: 'border-box',
                 background: ativo ? 'rgba(255,215,0,0.12)' : 'rgba(255,255,255,0.04)',
                 border: ativo ? '1px solid #ffd700' : '1px solid #32385a',
                 color: ativo ? '#ffd700' : '#cbd5e1',
@@ -20,8 +21,13 @@ export function ToggleRestricaoDeuses({ ativo, onChange }: Props) {
                 fontSize: '0.85rem', textTransform: 'none',
             }}
         >
-            <input type="checkbox" checked={ativo} onChange={e => onChange(e.target.checked)} />
-            Remover restrição de divindades por raça/classe
+            <input
+                type="checkbox"
+                checked={ativo}
+                onChange={e => onChange(e.target.checked)}
+                style={{ width: 16, height: 16, minWidth: 16, margin: 0, flex: '0 0 auto', accentColor: '#ffd700', cursor: 'pointer' }}
+            />
+            <span style={{ flex: 1, textAlign: 'left' }}>Remover restrição de divindades por raça/classe</span>
         </label>
     );
 }

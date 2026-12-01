@@ -123,6 +123,16 @@ def calcular_limite_pm_magia(ficha: Personagem, como_ritual: bool = False) -> di
     }
 
 
+def eh_cura_luz(magia) -> bool:
+    """Magia de cura cujo tipo de dano/energia é luz (alvo do poder Mago Branco)."""
+    rol = getattr(magia, "rolagem", None)
+    if not isinstance(rol, dict) or not rol:
+        from ..dados_magias import DADOS_MAGIAS
+        rol = (DADOS_MAGIAS.get(getattr(magia, "nome", "")) or {}).get("rolagem") or {}
+    return (str(rol.get("tipo") or "").lower() == "cura"
+            and str(rol.get("tipo_dano") or "").strip().lower() in ("luz", "luz sagrada"))
+
+
 def calcular_custo_magia(ficha: Personagem, magia,
                          aprimoramentos_pm: int = 0,
                          eh_truque: bool = False,
@@ -169,6 +179,15 @@ def calcular_custo_magia(ficha: Personagem, magia,
             if alvo_foco and str(alvo_foco).strip().lower() == (magia.nome or "").strip().lower():
                 total -= 1
                 calc.adicionar_bonus("Poder: Foco em Magia (−1 PM)", "Poder", -1)
+
+    # Mago Branco (Frade): magias de cura de luz custam -1 PM
+    if eh_cura_luz(magia):
+        for hab in ficha.habilidades:
+            red_mb = (hab.efeitos or {}).get("reducao_pm_cura_luz")
+            if red_mb:
+                total -= int(red_mb)
+                calc.adicionar_bonus(f"{hab.nome} (−{int(red_mb)} PM)", "Poder", -int(red_mb))
+                break
 
     # Reduções se a magia já é conhecida de outra fonte (Qareen/Sereia/Bardo)
     for hab in ficha.habilidades:
