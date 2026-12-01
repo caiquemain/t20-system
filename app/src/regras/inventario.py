@@ -352,9 +352,22 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         bonus_atq_str = f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item)
         atq_fontes.append(f"Total: {bonus_atq_str}")
 
-        dano_base_arma = cat.get("dano") or "-"
+        dano_orig_arma = cat.get("dano") or "-"
+        dano_base_arma = dano_orig_arma
+        dano_fontes_arma = [f"Dado base ({item.nome}): {dano_orig_arma}"]
+        tamanho_char = (getattr(ficha.descricao, "tamanho", None) or "Médio").strip()
+        delta_tam = {"Minúsculo": -1, "Pequeno": 0, "Médio": 0, "Grande": 1, "Enorme": 2, "Colossal": 3}.get(tamanho_char, 0)
+        if delta_tam != 0 and dano_base_arma != "-":
+            import re as _re_tam
+            from .situacionais import _subir_passo_dano
+            m_tam = _re_tam.match(r"^(\d+d\d+)(.*)$", dano_base_arma.strip())
+            if m_tam:
+                novo_d = _subir_passo_dano(m_tam.group(1), delta_tam)
+                if novo_d != m_tam.group(1):
+                    dano_base_arma = f"{novo_d}{m_tam.group(2)}"
+                    dano_fontes_arma.append(f"Tamanho ({tamanho_char}, {delta_tam:+d} passo): {m_tam.group(1)} → {novo_d}")
+
         dano_final_arma = f"{dano_base_arma}+{bonus_dano_arma}" if bonus_dano_arma and cat.get("dano") else dano_base_arma
-        dano_fontes_arma = [f"Dado base ({item.nome}): {dano_base_arma}"]
         for esp_item in especial:
             if "dano" in esp_item.lower():
                 dano_fontes_arma.append(esp_item)

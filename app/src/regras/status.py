@@ -852,7 +852,8 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             for h in ficha.habilidades
         )
         if not tem_imunidade:
-            deslocamento_calc.total -= 3
+            desl = max(0, desl - 3)
+            deslocamento_calc.total = desl
             deslocamento_calc.fontes.append(FonteBonus(
                 fonte="Armadura Pesada", categoria="Equipamento",
                 valor=-3, descricao="Reduz deslocamento em 3m"
@@ -865,7 +866,8 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             for h in ficha.habilidades
         )
         if not tem_imunidade:
-            deslocamento_calc.total -= 3
+            desl = max(0, desl - 3)
+            deslocamento_calc.total = desl
             deslocamento_calc.fontes.append(FonteBonus(
                 fonte="Sobrecarga", categoria="Inventário",
                 valor=-3, descricao="Reduz deslocamento em 3m"

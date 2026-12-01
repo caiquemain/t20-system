@@ -119,6 +119,10 @@ def calcular_atributos_finais(ficha: Personagem):
         ficha.descricao.faixa_etaria = faixa_variada
         bloqueia_fisico = bool((DADOS_IDADES_VARIADAS.get(faixa_variada) or {}).get("bloqueia_aumento_fisico"))
 
+    nivel_char = int(getattr(ficha.cabecalho, "nivel_total", 1) or 1)
+    limite_aumento_patamar = 1 if nivel_char <= 4 else (2 if nivel_char <= 10 else (3 if nivel_char <= 16 else 4))
+    contagem_aumento: Dict[str, int] = {}
+
     for hab in ficha.habilidades:
         efeitos = (hab.efeitos or {}).copy()
         if hab.escolhas_aplicadas:
@@ -142,6 +146,10 @@ def calcular_atributos_finais(ficha: Personagem):
         attr_full = MAPA_ATRIBUTOS.get(str(attr_escolhido).lower()[:3], attr_escolhido)
         if bloqueia_fisico and hab.nome == "Aumento de Atributo" and attr_full in ("forca", "destreza", "constituicao"):
             continue
+        if hab.nome == "Aumento de Atributo":
+            if contagem_aumento.get(attr_full, 0) >= limite_aumento_patamar:
+                continue
+            contagem_aumento[attr_full] = contagem_aumento.get(attr_full, 0) + 1
         if attr_full in ficha.atributos_calc:
             ficha.atributos_calc[attr_full].adicionar_bonus(
                 fonte=f"Poder: {hab.nome}",

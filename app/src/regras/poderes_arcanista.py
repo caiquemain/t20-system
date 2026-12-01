@@ -64,15 +64,22 @@ def aplicar_poderes_arcanista(ficha: Personagem):
         elif nome == "Arcano de Batalha":
             ficha.combate.bonus_dano_magias += mod_attr
         
-        # Aumento de Atributo
+        # Aumento de Atributo (T20 JdA p.129: máx. 1x por patamar no mesmo atributo)
         elif nome == "Aumento de Atributo":
             attr_escolhido = escolhas.get("atributo")
+            nv_tot = int(getattr(ficha.cabecalho, "nivel_total", 1) or 1)
+            lim_pat = 1 if nv_tot <= 4 else (2 if nv_tot <= 10 else (3 if nv_tot <= 16 else 4))
             if attr_escolhido and attr_escolhido in ficha.atributos_calc:
-                ficha.atributos_calc[attr_escolhido].adicionar_bonus(
-                    fonte="Poder: Aumento de Atributo",
-                    categoria="Poder",
-                    valor=1
+                ja_aplicados = sum(
+                    1 for b in ficha.atributos_calc[attr_escolhido].fontes
+                    if b.fonte == "Poder: Aumento de Atributo"
                 )
+                if ja_aplicados < lim_pat:
+                    ficha.atributos_calc[attr_escolhido].adicionar_bonus(
+                        fonte="Poder: Aumento de Atributo",
+                        categoria="Poder",
+                        valor=1
+                    )
         
         # Conhecimento Mágico
         elif nome == "Conhecimento Mágico":
