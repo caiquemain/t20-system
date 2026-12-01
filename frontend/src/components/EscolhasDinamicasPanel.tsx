@@ -30,7 +30,7 @@ interface EscolhasDinamicasPanelProps {
     titulo?: string;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 function normalizarOpcoes(lista: Array<string | OpcaoEscolha>): OpcaoEscolha[] {
     return lista.map(it =>

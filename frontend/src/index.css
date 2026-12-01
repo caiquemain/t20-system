@@ -9,18 +9,34 @@
     font-display: swap;
 }
 
-/* Aplicação GLOBAL: tudo herda a Tormenta */
+/* Tipografia híbrida: Tormenta = identidade (títulos/rótulos/botões);
+   Inter = leitura (texto corrido, descrições, tooltips, números) */
+:root {
+    --font-tormenta: 'Tormenta', 'Segoe UI', Tahoma, sans-serif;
+    --font-leitura: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
 html, body, #root {
-    font-family: 'Tormenta', 'Segoe UI', Tahoma, sans-serif !important;
+    font-family: var(--font-leitura);
+    font-feature-settings: 'tnum' 1, 'cv11' 1;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+/* Identidade: títulos, rótulos e botões */
+h1, h2, h3, h4, h5, h6, button,
+[class*="title"], [class*="titulo"], [class*="label"], [class*="tab"],
+[class*="header"] > h1, .nome-personagem {
+    font-family: var(--font-tormenta);
     letter-spacing: 0.02em;
 }
 
-/* Elementos que NÃO herdam por padrão + reforço geral */
-button, input, select, textarea,
-h1, h2, h3, h4, h5, h6,
-label, span, div, p, a, strong, em, small,
-td, th, li, blockquote, code {
-    font-family: inherit !important;
+/* Leitura: sempre legível, mesmo dentro de blocos com Tormenta */
+p, td, li, blockquote, small, code, input, select, textarea,
+[class*="desc"], [class*="tooltip"], [class*="detail"], [class*="descricao"],
+[class*="value"], [class*="num"], [class*="bonus"], [class*="cd"], [class*="crit"] {
+    font-family: var(--font-leitura);
+    letter-spacing: 0;
 }
 
 :root {

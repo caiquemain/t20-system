@@ -35,7 +35,7 @@ interface SelectionModalProps {
     filtroAtributos?: boolean;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 const normalizar = (s: string) =>
     s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

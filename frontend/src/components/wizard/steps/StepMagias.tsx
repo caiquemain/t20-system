@@ -6,7 +6,7 @@ import { SpellDetailsModal } from '../../SpellDetailsModal';
 import { calcularLimitePmMagiaView, getCircleColor } from '../../../utils/magicUtils';
 import { T20Icon } from '../../T20Icon';
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export function StepMagias({ ficha, updateFicha, dadosMagias }: WizardStepProps) {
     const [showGrimorio, setShowGrimorio] = useState(false);

@@ -3,7 +3,7 @@ import type { WizardStepProps } from '../../../types/wizard';
 import { DADOS_PERICIAS_FRONTEND as DADOS_PERICIAS } from '../../../data/pericias';
 import { T20Icon } from '../../T20Icon';
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export function StepPericias({ ficha, updateFicha, dadosClasses }: WizardStepProps) {
     const [busca, setBusca] = useState('');

@@ -5,7 +5,7 @@ import { PowerSelectorModal } from '../../PowerSelectorModal';
 import { EscolhasDinamicasPanel } from '../../EscolhasDinamicasPanel';
 import { T20Icon } from '../../T20Icon';
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 const ehPoderDeSlotClasse = (h: any): boolean => {
     const tipo = (h?.tipo || '').toString();

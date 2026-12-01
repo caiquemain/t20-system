@@ -41,7 +41,7 @@ interface EntitySelectorModalProps {
     filtroAtributos?: boolean;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
     aberto, titulo, iconeTitulo, itens, selecionado,
