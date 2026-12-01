@@ -295,6 +295,12 @@ def calcular_pv_pm(ficha: Personagem):
             valor=bonus_virtudes
         )
 
+    # Situacionais de PM por patamar (ex.: Nobre Zakharoviano +2 PM/patamar)
+    from .situacionais import somar_alvo as _somar_sit_pm_pat
+    patamar = 1 if nivel_total <= 4 else (2 if nivel_total <= 10 else (3 if nivel_total <= 16 else 4))
+    for fonte_sit, v_pat in _somar_sit_pm_pat(ficha, "pm_por_patamar"):
+        pm_calc.adicionar_bonus(fonte=fonte_sit, categoria="Situacional", valor=int(v_pat) * patamar)
+
     # Chapéu arcano (T20 JdA p.159): +1 PM se possuir Caminho do Arcanista
     equipados_low = {
         (it.nome or "").strip().lower()

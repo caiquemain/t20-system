@@ -635,6 +635,10 @@ def sincronizar_ataques_magicos(ficha: Personagem):
                     break
 
         bonus_dano_total = bonus_dano_mag + bonus_por_dado_elem
+        eh_arcana_mag = "arcan" in str(m.tipo or dados_m.get("tipo") or "").lower()
+        if eh_arcana_mag and ("Origem Regional: Recruta Arcano" in nomes_habs or ficha.cabecalho.origem == "Recruta Arcano"):
+            bonus_dano_total += 1
+            fontes_elem.append("Origem Regional: Recruta Arcano (+1 dano arcano): +1")
         dano_final = f"{formula_base}+{bonus_dano_total}" if bonus_dano_total > 0 else formula_base
         res_txt = (m.resistencia or dados_m.get("resistencia") or "").strip()
         teste = _extrair_teste_resistencia(res_txt)

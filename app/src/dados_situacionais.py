@@ -515,6 +515,88 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "mods": {"dano": 2, "margem_ameaca": 2},
     }],
 
+    # ─── Fase 3: Atlas de Arton (Origens Regionais) ───────────────────────────
+    "Origem Regional: Competidor do Circuito": [{
+        "id": "abate_torcida", "rotulo": "Sob Torcida, zerou inimigo corpo a corpo (+1 PM)",
+        "mods": {"pm_temp": 1, "texto": "Recupera 1 PM ao reduzir inimigo a 0 PV corpo a corpo sob Torcida"},
+    }],
+    "Origem Regional: Iniciado dos Caça-Monstros": [{
+        "id": "nao_humanoide", "rotulo": "Acerto em não-humanoide (1 PM: +1d8 de dano)",
+        "mods": {"dano_dados": "1d8"}, "custo_pm": 1,
+    }],
+    "Origem Regional: Amoque Púrpura": [{
+        "id": "furia", "rotulo": "Sob Fúria, Fúria Divina ou Poder Oculto (+2 dano)",
+        "mods": {"dano": 2},
+    }],
+    "Origem Regional: Aprendiz de Dragoeiro": [
+        {"id": "vs_maior", "rotulo": "Contra criatura maior (+2 Defesa)", "mods": {"defesa": 2}},
+        {"id": "pos_reflexos", "rotulo": "Passou em Reflexos contra a fonte (+1d8 dano na cena)", "mods": {"dano_dados": "1d8"}},
+    ],
+    "Origem Regional: Desertor da Supremacia": [{
+        "id": "bastarda_escudo", "rotulo": "Empunhando espada bastarda e escudo pesado (+2 ataque)",
+        "mods": {"ataque": 2}, "requer": "escudo",
+    }],
+    "Origem Regional: Legionário": [{
+        "id": "gladio_escudo", "rotulo": "Empunhando gládio e escudo pesado (+1 margem de ameaça e +1 Defesa)",
+        "mods": {"margem_ameaca": 1, "defesa": 1}, "requer": "escudo",
+    }],
+    "Origem Regional: Selvagem Sanguinário": [{
+        "id": "sem_pesada", "rotulo": "Sem armadura pesada (+1 dano com armas e RD 1)",
+        "mods": {"dano": 1, "rd": 1}, "automatico": True, "requer": "sem_armadura_pesada",
+    }],
+    "Origem Regional: Irmão sem Esporas": [{
+        "id": "parceiro", "rotulo": "Irmão cavalo (parceiro iniciante: +1 ataque)",
+        "mods": {"ataque": 1}, "automatico": True,
+    }],
+    "Origem Regional: Nobre Zakharoviano": [{
+        "id": "arma_posse", "rotulo": "De posse da arma superior (+2 PM por patamar)",
+        "mods": {"pm_por_patamar": 2},
+    }],
+    "Origem Regional: Tamalu": [
+        {"id": "tat_defesa", "rotulo": "Tatuagem Mística (+1 Defesa)", "mods": {"defesa": 1}},
+        {"id": "tat_magia", "rotulo": "Tatuagem Mística (+2 resistência a magia)", "mods": {"resistencias": 2}},
+    ],
+    "Origem Regional: Escudeiro Solitário": [{
+        "id": "disfarce", "rotulo": "Disfarce de cavaleiro da Luz (+10 Enganação)",
+        "mods": {"pericias": {"Enganação": 10}},
+    }],
+    "Origem Regional: Bandoleiro da Fortaleza": [{
+        "id": "vs_medo", "rotulo": "Contra medo (+5 Vontade)",
+        "mods": {"pericias": {"Vontade": 5}},
+    }],
+    "Origem Regional: Prisioneiro das Catacumbas": [{
+        "id": "armadilhas", "rotulo": "Contra armadilhas e efeitos de movimento (+5 Reflexos)",
+        "mods": {"pericias": {"Reflexos": 5}},
+    }],
+    "Origem Regional: Procurado: Vivo ou Morto": [{
+        "id": "reconhecido", "rotulo": "Contra quem o reconheça (+5 Intimidação, −5 Diplomacia)",
+        "mods": {"pericias": {"Intimidação": 5, "Diplomacia": -5}},
+    }],
+    "Origem Regional: Andarilho Ubaneri": [{
+        "id": "escudo_extra", "rotulo": "Já tinha proficiência com escudos (+1 Defesa com escudo)",
+        "mods": {"defesa": 1}, "requer": "escudo",
+    }],
+    "Origem Regional: Guardião Glacial": [{
+        "id": "prof_extra", "rotulo": "Já tinha proficiência em arco longo / machado de batalha (+2 dano)",
+        "mods": {"dano": 2},
+    }],
+    "Origem Regional: Nitamuraniano": [{
+        "id": "prof_extra", "rotulo": "Já tinha proficiência em katana / arco longo (+2 dano)",
+        "mods": {"dano": 2},
+    }],
+    "Origem Regional: Querido Filho": [{
+        "id": "visao_extra", "rotulo": "Já tinha visão no escuro (+2 Percepção)",
+        "mods": {"pericias": {"Percepção": 2}},
+    }],
+    "Origem Regional: Barão Arruinado": [{
+        "id": "pos_falha", "rotulo": "Após falhar em perícia com consequência negativa (+2 perícias na cena)",
+        "mods": {"pericias_todas": 2},
+    }],
+    "Origem Regional: Agricultor Sambur": [{
+        "id": "bencao", "rotulo": "1×/cena (1 PM: +1d6 em um teste de perícia)",
+        "mods": {"texto": "+1d6 em um teste de perícia (1 PM, 1x/cena)"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
+    }],
+
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
