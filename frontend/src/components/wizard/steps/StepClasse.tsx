@@ -4,11 +4,23 @@ import { T20Icon } from '../../T20Icon';
 import { entidadePermitidaPorSuplementos } from '../../../utils/suplementos';
 import type { WizardStepProps } from '../../../types/wizard';
 
-export function StepClasse({ ficha, updateFicha, listaClasses, dadosClasses }: WizardStepProps) {
+export function StepClasse({ ficha, updateFicha, listaClasses, dadosClasses, dadosHabilidadesClasse }: WizardStepProps) {
     const [modalAberto, setModalAberto] = useState(false);
     const classeNome = ficha.classes[0]?.nome || '';
-    const nivel = ficha.classes[0]?.nivel || 1;
+    const nivel = Math.max(1, Number(ficha.classes[0]?.nivel || 1), Number(ficha.cabecalho?.nivel_total || 1));
     const dados = dadosClasses[classeNome];
+    const classeBase = dados?.variante_de || '';
+
+    const habilidadesAutomaticas = Object.values(dadosHabilidadesClasse || {})
+        .filter((h: any) => {
+            const mesmaClasse = h.classe === classeNome || (classeBase && h.classe === classeBase);
+            if (!mesmaClasse) return false;
+            const tipo = (h.tipo || '').toString();
+            if (tipo.includes('Poder de')) return false;
+            const nvHab = Number(h.nivel || 1);
+            return nvHab <= nivel;
+        })
+        .sort((a: any, b: any) => Number(a.nivel || 1) - Number(b.nivel || 1));
 
     return (
         <div>
@@ -37,9 +49,16 @@ export function StepClasse({ ficha, updateFicha, listaClasses, dadosClasses }: W
                         <input
                             type="number" min={1} max={20} value={nivel}
                             onChange={e => {
+                                const novoNivel = Math.min(20, Math.max(1, parseInt(e.target.value) || 1));
                                 const nc = [...ficha.classes];
-                                nc[0] = { ...nc[0], nivel: Math.min(20, Math.max(1, parseInt(e.target.value) || 1)) };
-                                updateFicha({ classes: nc }, true);
+                                nc[0] = { ...nc[0], nivel: novoNivel };
+                                updateFicha(
+                                    {
+                                        classes: nc,
+                                        cabecalho: { ...ficha.cabecalho, nivel_total: novoNivel },
+                                    },
+                                    true,
+                                );
                             }}
                             style={{ width: '100%', padding: 12, background: '#1a1a1a', border: '1px solid #555', borderRadius: 8, color: '#fff', fontSize: '1rem' }}
                         />
@@ -114,6 +133,29 @@ export function StepClasse({ ficha, updateFicha, listaClasses, dadosClasses }: W
                     {ficha.status?.proficiencias && (
                         <div style={{ marginTop: 14, fontSize: '0.82rem', color: '#94a3b8', fontFamily: "system-ui, sans-serif", textTransform: 'none' }}>
                             <strong style={{ color: '#cbd5e1' }}>Proficiências:</strong> {Array.isArray(ficha.status.proficiencias) ? ficha.status.proficiencias.join(', ') : ficha.status.proficiencias}
+                        </div>
+                    )}
+                    {habilidadesAutomaticas.length > 0 && (
+                        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #2c2c2c', fontFamily: "system-ui, sans-serif", textTransform: 'none' }}>
+                            <div style={{ fontSize: '0.8rem', color: '#ffd700', fontWeight: 700, marginBottom: 8 }}>
+                                Habilidades de Classe desbloqueadas até o Nível {nivel}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {habilidadesAutomaticas.map((h: any, idx: number) => (
+                                    <span
+                                        key={`${h.nome}-${idx}`}
+                                        title={h.descricao || ''}
+                                        style={{ fontSize: '0.78rem', padding: '4px 9px', borderRadius: 6, background: '#252525', border: '1px solid #3a3a3a', color: '#e2e8f0' }}
+                                    >
+                                        <strong style={{ color: '#ffd700' }}>Nv {h.nivel || 1}</strong> · {h.nome}
+                                    </span>
+                                ))}
+                            </div>
+                            {nivel >= 2 && (
+                                <p style={{ margin: '10px 0 0 0', fontSize: '0.8rem', color: '#80deea' }}>
+                                    ✓ No nível {nivel} você libera <strong>{nivel - 1} slot(s) de Poder de Classe ou Geral</strong> no Passo 5 (Poderes).
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>

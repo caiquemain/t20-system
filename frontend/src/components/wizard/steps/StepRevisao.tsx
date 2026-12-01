@@ -1,13 +1,22 @@
+import { useState } from 'react';
 import { T20Icon } from '../../T20Icon';
+import { EquipamentoInicialModal } from '../../EquipamentoInicialModal';
+import type { Item } from '../../../types';
 
 const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 interface StepProps {
   ficha: any;
+  updateFicha?: (novosDados: any, salvarAgora?: boolean) => void;
+  dadosEquipamentos?: any;
+  dadosOrigens?: any;
+  dadosClasses?: any;
   onFinish: () => void;
 }
 
-export function StepRevisao({ ficha, onFinish }: StepProps) {
+export function StepRevisao({ ficha, updateFicha, dadosEquipamentos, dadosOrigens, dadosClasses, onFinish }: StepProps) {
+  const [modalKitAberto, setModalKitAberto] = useState(false);
+
   const classe0 = ficha.classes?.[0];
   const classeLabel = classe0
     ? `${classe0.nome}${classe0.subclasse ? ` (${classe0.subclasse})` : ''}`
@@ -19,6 +28,21 @@ export function StepRevisao({ ficha, onFinish }: StepProps) {
 
   const habilidades = ficha.habilidades || [];
   const magias = ficha.combate?.magias || [];
+  const equipamentos: Item[] = ficha.inventario?.equipamentos || [];
+  const dinheiroTp = ficha.inventario?.dinheiro?.tp ?? 0;
+
+  const handleAplicarKit = (novosItens: Item[], novoTp: number | null, substituir: boolean) => {
+    if (!updateFicha) return;
+    const inv = ficha.inventario || { equipamentos: [], dinheiro: { tl: 0, tp: 0, to: 0 } };
+    const listaFinal = substituir ? novosItens : [...(inv.equipamentos || []), ...novosItens];
+    const dinheiroAtual = inv.dinheiro || { tl: 0, tp: 0, to: 0 };
+    const novoDinheiro =
+      novoTp !== null
+        ? { ...dinheiroAtual, tp: substituir ? novoTp : (dinheiroAtual.tp || 0) + novoTp }
+        : dinheiroAtual;
+    updateFicha({ inventario: { ...inv, equipamentos: listaFinal, dinheiro: novoDinheiro } }, true);
+  };
+
   const attrs = [
     ['FOR', ficha.atributos?.forca ?? 0],
     ['DES', ficha.atributos?.destreza ?? 0],
@@ -34,7 +58,7 @@ export function StepRevisao({ ficha, onFinish }: StepProps) {
         <T20Icon name="check" size={22} /> Passo 7: Revisão Final
       </h2>
       <p style={{ color: '#94a3b8', marginBottom: 22, fontSize: '0.92rem' }}>
-        Confira todos os números calculados do seu personagem antes de abrir a ficha completa!
+        Confira todos os números calculados do seu personagem e configure seu equipamento inicial antes de abrir a ficha completa!
       </p>
 
       {/* Identidade */}
@@ -43,11 +67,56 @@ export function StepRevisao({ ficha, onFinish }: StepProps) {
           <div><span style={{ color: '#94a3b8' }}>Nome:</span> <strong>{ficha.cabecalho?.nome || '—'}</strong></div>
           <div><span style={{ color: '#94a3b8' }}>Raça:</span> <strong>{ficha.cabecalho?.raca || '—'}</strong></div>
           <div><span style={{ color: '#94a3b8' }}>Classe:</span> <strong>{classeLabel}</strong></div>
-          <div><span style={{ color: '#94a3b8' }}>Nível:</span> <strong>{ficha.cabecalho?.nivel_total || 1}</strong></div>
+          <div><span style={{ color: '#94a3b8' }}>Nível:</span> <strong>{Math.max(Number(classe0?.nivel || 1), Number(ficha.cabecalho?.nivel_total || 1))}</strong></div>
           <div><span style={{ color: '#94a3b8' }}>Origem:</span> <strong>{ficha.cabecalho?.origem || 'Nenhuma'}</strong></div>
           <div><span style={{ color: '#94a3b8' }}>Divindade:</span> <strong style={{ color: '#ffd700' }}>{ficha.cabecalho?.deus || 'Nenhuma'}</strong></div>
         </div>
       </div>
+
+      {/* Equipamento Inicial & Dinheiro */}
+      {updateFicha && dadosEquipamentos && (
+        <div
+          style={{
+            background: '#1a1d2e',
+            border: equipamentos.length === 0 ? '1px solid #ffb74d' : '1px solid #32385a',
+            borderRadius: 10,
+            padding: 16,
+            marginBottom: 16,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.82rem', color: '#ffd700', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
+              🎒 Equipamento Inicial &amp; Tibares (T20 p. 140)
+            </div>
+            <div style={{ fontSize: '0.86rem', color: '#cbd5e1' }}>
+              {equipamentos.length === 0
+                ? 'Nenhum equipamento inicial adicionado ainda.'
+                : `${equipamentos.length} item(ns) no inventário · T$ ${dinheiroTp.toLocaleString('pt-BR')}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setModalKitAberto(true)}
+            style={{
+              background: '#37474f',
+              border: '1px solid #ffd700',
+              color: '#ffd700',
+              padding: '9px 16px',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '0.88rem',
+            }}
+          >
+            🎒 Configurar Equipamento Inicial &amp; T$
+          </button>
+        </div>
+      )}
 
       {/* Status + Atributos */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 16 }}>
@@ -137,6 +206,18 @@ export function StepRevisao({ ficha, onFinish }: StepProps) {
       >
         <T20Icon name="check" size={20} /> Finalizar Personagem e Abrir Ficha
       </button>
+
+      {dadosEquipamentos && (
+        <EquipamentoInicialModal
+          aberto={modalKitAberto}
+          onFechar={() => setModalKitAberto(false)}
+          ficha={ficha}
+          dadosEquipamentos={dadosEquipamentos}
+          dadosOrigens={dadosOrigens}
+          dadosClasses={dadosClasses}
+          onAplicar={handleAplicarKit}
+        />
+      )}
     </div>
   );
 }

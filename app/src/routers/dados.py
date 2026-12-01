@@ -198,7 +198,13 @@ def get_dados_escolhas():
 
 @router.get("/dados/equipamentos", tags=["Dados Estáticos"])
 async def get_equipamentos():
-    """Catálogo de armas (T3-3), armaduras/escudos (T3-5), itens gerais, itens mágicos e litúrgicos de suplementos."""
+    """Catálogo de armas (T3-3), armaduras/escudos (T3-5), itens gerais, melhorias (T3-8), materiais (T3-9) e dinheiro inicial (T3-1)."""
+    from src.dados_equipamentos import (
+        DADOS_MATERIAIS_ESPECIAIS,
+        DADOS_MELHORIAS,
+        DINHEIRO_INICIAL_POR_NIVEL,
+        PRECO_MELHORIAS,
+    )
     from src.dados_equipamentos_herois import DADOS_ITENS_MAGICOS_HEROIS
     from src.dados_equipamentos_deuses import DADOS_ITENS_LITURGICOS_DEUSES
     return {
@@ -207,6 +213,10 @@ async def get_equipamentos():
         "gerais": DADOS_GERAIS,
         "itens_magicos_herois": DADOS_ITENS_MAGICOS_HEROIS,
         "itens_liturgicos_deuses": DADOS_ITENS_LITURGICOS_DEUSES,
+        "melhorias": DADOS_MELHORIAS,
+        "materiais_especiais": DADOS_MATERIAIS_ESPECIAIS,
+        "preco_melhorias": PRECO_MELHORIAS,
+        "dinheiro_inicial": DINHEIRO_INICIAL_POR_NIVEL,
     }
 
 

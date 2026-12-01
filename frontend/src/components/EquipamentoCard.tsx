@@ -1,29 +1,55 @@
 import React, { useState, useMemo } from 'react';
 import { T20Icon, type IconName } from './T20Icon';
-
-interface Item {
-    nome: string;
-    qtd: number;
-    espaco: number;
-    descricao?: string;
-    tipo: string;
-    equipado: boolean;
-}
+import { EquipamentoInicialModal } from './EquipamentoInicialModal';
+import type { Item } from '../types';
 
 interface EquipamentoCardProps {
     inventario: any;
     dadosEquipamentos: any;
     onUpdateInventario: (novoInventario: any) => void;
+    ficha?: any;
+    dadosOrigens?: any;
+    dadosClasses?: any;
 }
 
-const ICONE_GERAL: Record<string, IconName> = { Aventura: 'mochila', Alquímico: 'pocao', Símbolo: 'efeito', Ferramenta: 'ferramenta' };
+const ICONE_GERAL: Record<string, IconName> = {
+    Aventura: 'mochila',
+    Alquímico: 'pocao',
+    Símbolo: 'efeito',
+    Ferramenta: 'ferramenta',
+    Esotérico: 'magia',
+    Vestuário: 'armadura',
+};
+
+const INCOMPATIVEIS: Record<string, string> = {
+    Precisa: 'Maciça',
+    Maciça: 'Precisa',
+    Delicada: 'Reforçada',
+    Reforçada: 'Delicada',
+};
+
+const PRECO_MELHORIAS_FALLBACK: Record<number, number> = {
+    1: 300,
+    2: 3000,
+    3: 9000,
+    4: 18000,
+};
+
+const COSMETICOS_VESTIDOS = new Set(['traje de viajante', 'mochila', 'saco de dormir']);
 
 export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     inventario,
     dadosEquipamentos,
     onUpdateInventario,
+    ficha,
+    dadosOrigens,
+    dadosClasses,
 }) => {
     const [modalAberto, setModalAberto] = useState(false);
+    const [modalKitAberto, setModalKitAberto] = useState(false);
+    const [itemMelhoriaIdx, setItemMelhoriaIdx] = useState<number | null>(null);
+    const [melhoriasTemp, setMelhoriasTemp] = useState<string[]>([]);
+    const [materialTemp, setMaterialTemp] = useState<string>('');
     const [busca, setBusca] = useState('');
     const [filtroCategoria, setFiltroCategoria] = useState('todas');
     const [filtroProposito, setFiltroProposito] = useState('todos');
@@ -31,23 +57,65 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const [filtroGeral, setFiltroGeral] = useState('todos');
     const [tt, setTt] = useState<any>(null);
 
-    const { equipamentos = [], carga_total = 0, carga_maxima = 0, sobrecargado = false, dinheiro } = inventario || {};
+    const { equipamentos = [], carga_total = 0, carga_maxima = 0, sobrecargado = false } = inventario || {};
+    const dinheiro = inventario?.dinheiro || { tl: 0, tp: 0, to: 0 };
     const armas = dadosEquipamentos?.armas || {};
     const armaduras = dadosEquipamentos?.armaduras || {};
     const gerais = dadosEquipamentos?.gerais || {};
+    const catalogoMelhorias = dadosEquipamentos?.melhorias || {};
+    const catalogoMateriais = dadosEquipamentos?.materiais_especiais || {};
+    const precoMelhorias = dadosEquipamentos?.preco_melhorias || {};
+
+    const totalMoedas =
+        Math.max(0, Number(dinheiro.tl || 0)) +
+        Math.max(0, Number(dinheiro.tp || 0)) +
+        Math.max(0, Number(dinheiro.to || 0));
+    const espacosMoedas = Math.floor(totalMoedas / 1000);
+
+    // Determina se um item geral pode ser equipado/vestido (Esotérico, Vestuário, Mochila especial, Símbolo)
+    const itemGeralEquipavel = (item: Item) => {
+        const g = gerais[item.nome];
+        if (!g) return false;
+        const sub = g.subcategoria || '';
+        const low = (item.nome || '').toLowerCase();
+        if (COSMETICOS_VESTIDOS.has(low)) return false;
+        return (
+            sub === 'Esotérico' ||
+            sub === 'Vestuário' ||
+            sub === 'Símbolo' ||
+            low === 'mochila de aventureiro' ||
+            low === 'mochila de carga' ||
+            (item.melhorias && item.melhorias.length > 0)
+        );
+    };
 
     // Limites T20 (p.141)
     const empunhados = equipamentos.filter((i: Item) => {
-        const cat = armas[i.nome] || armaduras[i.nome];
-        return i.equipado && cat?.proposito;
+        if (!i.equipado) return false;
+        const a = armas[i.nome];
+        const arm = armaduras[i.nome];
+        const g = gerais[i.nome];
+        return Boolean(a?.proposito || arm?.tipo_armadura === 'Escudo' || g?.subcategoria === 'Esotérico');
     }).length;
+
     const armadurasVestidas = equipamentos.filter((i: Item) => {
         const cat = armaduras[i.nome];
         return i.equipado && cat && cat.tipo_armadura !== 'Escudo';
     }).length;
+
     const escudosEmpunhados = equipamentos.filter((i: Item) => {
         const cat = armaduras[i.nome];
         return i.equipado && cat?.tipo_armadura === 'Escudo';
+    }).length;
+
+    const itensVestidos = equipamentos.filter((i: Item) => {
+        if (!i.equipado) return false;
+        if (COSMETICOS_VESTIDOS.has((i.nome || '').toLowerCase())) return false;
+        const arm = armaduras[i.nome];
+        const g = gerais[i.nome];
+        if (arm && arm.tipo_armadura !== 'Escudo') return true;
+        if (g && g.subcategoria !== 'Esotérico') return true;
+        return false;
     }).length;
 
     const corCarga = sobrecargado ? '#ff5252' : carga_total > carga_maxima * 0.8 ? '#ffa726' : '#66bb6a';
@@ -91,28 +159,72 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const adicionarItem = (nome: string, tipoCat: string) => {
         const cat = armas[nome] || armaduras[nome] || gerais[nome];
         if (!cat) return;
+        const low = nome.toLowerCase();
+        const espacoInicial = low === 'mochila' || low === 'traje de viajante' ? 0 : (cat.espacos ?? 1);
         const novoItem: Item = {
             nome,
             qtd: 1,
-            espaco: cat.espacos || 1,
+            espaco: espacoInicial,
             descricao: '',
             tipo: tipoCat === 'arma' ? 'Arma' : tipoCat === 'armadura' ? 'Armadura' : 'Geral',
             equipado: false,
+            melhorias: [],
+            material_especial: null,
         };
         onUpdateInventario({ ...inventario, equipamentos: [...equipamentos, novoItem] });
         setModalAberto(false);
     };
 
+    const atualizarMoeda = (campo: 'tl' | 'tp' | 'to', valor: number) => {
+        onUpdateInventario({
+            ...inventario,
+            dinheiro: {
+                ...dinheiro,
+                [campo]: Math.max(0, Math.floor(valor || 0)),
+            },
+        });
+    };
+
+    const handleAplicarKitInicial = (novosItens: Item[], dinheiroTp: number | null, substituir: boolean) => {
+        const listaFinal = substituir ? novosItens : [...equipamentos, ...novosItens];
+        const novoDinheiro =
+            dinheiroTp !== null
+                ? { ...dinheiro, tp: substituir ? dinheiroTp : (dinheiro.tp || 0) + dinheiroTp }
+                : dinheiro;
+        onUpdateInventario({
+            ...inventario,
+            equipamentos: listaFinal,
+            dinheiro: novoDinheiro,
+        });
+    };
+
     const toggleEquipado = (index: number) => {
         const novos = [...equipamentos];
         const item = { ...novos[index] };
-        if (gerais[item.nome]) return; // item geral não é equipável
-        const cat = armas[item.nome] || armaduras[item.nome];
-        if (!cat) return;
+        const a = armas[item.nome];
+        const arm = armaduras[item.nome];
+        const g = gerais[item.nome];
+        if (g && !itemGeralEquipavel(item)) return;
+        if (!a && !arm && !g) return;
+
         if (!item.equipado) {
-            if (cat.proposito && empunhados >= 2) { alert('Limite de 2 itens empunhados (1 por mão).'); return; }
-            if (cat.tipo_armadura && cat.tipo_armadura !== 'Escudo' && armadurasVestidas >= 1) { alert('Limite de 1 armadura vestida.'); return; }
-            if (cat.tipo_armadura === 'Escudo' && escudosEmpunhados >= 1) { alert('Limite de 1 escudo empunhado.'); return; }
+            if ((a?.proposito || g?.subcategoria === 'Esotérico') && empunhados >= 2) {
+                alert('Limite de 2 itens empunhados (1 por mão, T20 p. 141).');
+                return;
+            }
+            if (arm?.tipo_armadura && arm.tipo_armadura !== 'Escudo' && armadurasVestidas >= 1) {
+                alert('Limite de 1 armadura vestida.');
+                return;
+            }
+            if (arm?.tipo_armadura === 'Escudo' && escudosEmpunhados >= 1) {
+                alert('Limite de 1 escudo empunhado.');
+                return;
+            }
+            const seraVestido = (arm && arm.tipo_armadura !== 'Escudo') || (g && g.subcategoria !== 'Esotérico');
+            if (seraVestido && itensVestidos >= 4) {
+                alert('Limite de 4 itens vestidos simultaneamente (T20 p. 141).');
+                return;
+            }
         }
         item.equipado = !item.equipado;
         novos[index] = item;
@@ -131,13 +243,125 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         onUpdateInventario({ ...inventario, equipamentos: novos });
     };
 
+    // --- Lógica de Melhorias & Material Especial ---
+    const getCategoriasItem = (item: Item): string[] => {
+        if (armas[item.nome]) return ['Arma'];
+        const arm = armaduras[item.nome];
+        if (arm) {
+            if (arm.tipo_armadura === 'Escudo') return ['Escudo'];
+            if (arm.tipo_armadura === 'Pesada') return ['Armadura', 'Armadura Pesada'];
+            return ['Armadura', 'Armadura Leve'];
+        }
+        const g = gerais[item.nome];
+        if (g?.subcategoria) return [g.subcategoria];
+        return ['Ferramenta', 'Vestuário'];
+    };
+
+    const getChavePrecoMaterial = (item: Item): string => {
+        if (armas[item.nome]) return 'Arma';
+        const arm = armaduras[item.nome];
+        if (arm) {
+            if (arm.tipo_armadura === 'Escudo') return 'Escudo';
+            if (arm.tipo_armadura === 'Pesada') return 'Armadura Pesada';
+            return 'Armadura Leve';
+        }
+        const g = gerais[item.nome];
+        if (g?.subcategoria === 'Esotérico') return 'Esotérico';
+        return 'Arma';
+    };
+
+    const abrirModalMelhorias = (index: number) => {
+        const it = equipamentos[index];
+        setItemMelhoriaIdx(index);
+        setMelhoriasTemp([...(it.melhorias || [])]);
+        setMaterialTemp(it.material_especial || '');
+    };
+
+    const itemEmMelhoria: Item | null = itemMelhoriaIdx !== null ? equipamentos[itemMelhoriaIdx] : null;
+
+    const melhoriasCompativeis = useMemo(() => {
+        if (!itemEmMelhoria) return [];
+        const cats = new Set(getCategoriasItem(itemEmMelhoria));
+        return Object.entries(catalogoMelhorias)
+            .filter(([, info]: [string, any]) => {
+                const mcats: string[] = info.categorias || [];
+                return mcats.some((c) => cats.has(c));
+            })
+            .sort(([a], [b]) => a.localeCompare(b));
+    }, [itemEmMelhoria, catalogoMelhorias]);
+
+    const toggleMelhoria = (nome: string, info: any) => {
+        if (melhoriasTemp.includes(nome)) {
+            // Remove também melhorias que dependam desta
+            const next = melhoriasTemp.filter((m) => {
+                if (m === nome) return false;
+                const reqs: string[] = catalogoMelhorias[m]?.requisitos || [];
+                return !reqs.includes(nome);
+            });
+            setMelhoriasTemp(next);
+            if (nome === 'Material especial') setMaterialTemp('');
+            return;
+        }
+        if (melhoriasTemp.length >= 4) return;
+        const inc = INCOMPATIVEIS[nome];
+        if (inc && melhoriasTemp.includes(inc)) return;
+        const reqs: string[] = info?.requisitos || [];
+        for (const r of reqs) {
+            if (r === 'Outra melhoria' && melhoriasTemp.length === 0) return;
+            if (r !== 'Outra melhoria' && !melhoriasTemp.includes(r)) return;
+        }
+        setMelhoriasTemp([...melhoriasTemp, nome]);
+    };
+
+    const handleChangeMaterial = (mat: string) => {
+        setMaterialTemp(mat);
+        if (mat && !melhoriasTemp.includes('Material especial')) {
+            if (melhoriasTemp.length < 4) {
+                setMelhoriasTemp([...melhoriasTemp, 'Material especial']);
+            }
+        } else if (!mat && melhoriasTemp.includes('Material especial')) {
+            setMelhoriasTemp(melhoriasTemp.filter((m) => m !== 'Material especial'));
+        }
+    };
+
+    const salvarMelhorias = () => {
+        if (itemMelhoriaIdx === null) return;
+        const novos = [...equipamentos];
+        const melsFinais = materialTemp
+            ? Array.from(new Set([...melhoriasTemp, 'Material especial'])).slice(0, 4)
+            : melhoriasTemp.filter((m) => m !== 'Material especial');
+        novos[itemMelhoriaIdx] = {
+            ...novos[itemMelhoriaIdx],
+            melhorias: melsFinais,
+            material_especial: materialTemp || null,
+        };
+        onUpdateInventario({ ...inventario, equipamentos: novos });
+        setItemMelhoriaIdx(null);
+    };
+
+    const custoEstimadoMelhorias = useMemo(() => {
+        if (!itemEmMelhoria) return 0;
+        const qtd = melhoriasTemp.length;
+        const tabEntry = precoMelhorias[qtd] || precoMelhorias[String(qtd)];
+        let total = tabEntry?.aumento_preco ?? PRECO_MELHORIAS_FALLBACK[qtd] ?? 0;
+        if (materialTemp && catalogoMateriais[materialTemp]) {
+            const chave = getChavePrecoMaterial(itemEmMelhoria);
+            const pMat = catalogoMateriais[materialTemp]?.precos?.[chave];
+            if (typeof pMat === 'number') total += pMat;
+        }
+        return total;
+    }, [itemEmMelhoria, melhoriasTemp, materialTemp, precoMelhorias, catalogoMateriais]);
+
     const getBadgeEstado = (item: Item) => {
-        const cat = armas[item.nome] || armaduras[item.nome];
-        if (gerais[item.nome] || !item.equipado) return { label: 'Guardado', cor: '#666' };
-        if (cat?.proposito) return { label: 'Empunhada', cor: '#ff9800' };
-        if (cat?.tipo_armadura === 'Escudo') return { label: 'Empunhado', cor: '#ff9800' };
-        if (cat?.tipo_armadura) return { label: 'Vestida', cor: '#4caf50' };
-        return { label: 'Equipado', cor: '#2196f3' };
+        const a = armas[item.nome];
+        const arm = armaduras[item.nome];
+        const g = gerais[item.nome];
+        if (!item.equipado) return { label: 'Guardado', cor: '#555' };
+        if (a?.proposito) return { label: 'Empunhada', cor: '#ff9800' };
+        if (arm?.tipo_armadura === 'Escudo') return { label: 'Empunhado', cor: '#ff9800' };
+        if (arm?.tipo_armadura) return { label: 'Vestida', cor: '#4caf50' };
+        if (g?.subcategoria === 'Esotérico') return { label: 'Empunhado', cor: '#9c27b0' };
+        return { label: 'Vestido', cor: '#4caf50' };
     };
 
     const mostrarTooltip = (e: React.MouseEvent<HTMLDivElement>, conteudo: React.ReactNode) => {
@@ -152,7 +376,6 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     };
     const esconderTooltip = () => setTt(null);
 
-    // Tooltips padrão-ouro (mesmo design de perícias/status)
     const tooltipArma = (d: any) => (
         <div className="equip-tooltip-box">
             <div className="tooltip-row"><span>Preço</span><span>T$ {d.preco}</span></div>
@@ -211,6 +434,18 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         if (qual !== 'geral') setFiltroGeral('todos');
     };
 
+    const coinInputStyle: React.CSSProperties = {
+        width: 68,
+        padding: '3px 6px',
+        borderRadius: 4,
+        background: '#1e1e1e',
+        border: '1px solid #444',
+        color: '#fff',
+        fontSize: '0.82rem',
+        fontWeight: 700,
+        textAlign: 'right',
+    };
+
     return (
         <>
             <style>{`
@@ -226,71 +461,183 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
             `}</style>
 
             <div className="section-card" style={{ marginBottom: 20 }}>
-                <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <T20Icon name="mochila" size={18} /> Equipamento
                     </span>
-                    <button className="btn-action" onClick={() => setModalAberto(true)} style={{ padding: '6px 12px', fontSize: '0.85rem' }}>
-                        + Adicionar Item
-                    </button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                        {ficha && (
+                            <button
+                                className="btn-action"
+                                onClick={() => setModalKitAberto(true)}
+                                title="Adicionar kit base, itens da origem, armas, armadura e rolar T$ inicial (p. 140)"
+                                style={{ padding: '6px 10px', fontSize: '0.8rem', background: '#37474f', border: '1px solid #78909c' }}
+                            >
+                                🎒 Kit Inicial
+                            </button>
+                        )}
+                        <button className="btn-action" onClick={() => setModalAberto(true)} style={{ padding: '6px 12px', fontSize: '0.85rem' }}>
+                            + Adicionar Item
+                        </button>
+                    </div>
                 </h3>
 
-                <div style={{ marginBottom: 15 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-                        <span style={{ fontSize: '0.9rem', fontWeight: 'bold' }}>CARGA: {carga_total} / {carga_maxima}</span>
-                        {sobrecargado && (
-                            <span style={{ background: '#ff5252', color: 'white', padding: '2px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 'bold' }}>
-                                SOBRECARGADO
-                            </span>
-                        )}
+                {/* Barra de Carga + Limites de Uso (T20 p. 141) */}
+                <div style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, flexWrap: 'wrap', gap: 6 }}>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 'bold' }}>
+                            CARGA: {carga_total} / {carga_maxima}
+                            {espacosMoedas > 0 && (
+                                <span style={{ fontSize: '0.75rem', color: '#ffd700', fontWeight: 400, marginLeft: 6 }}>
+                                    (+{espacosMoedas} esp. moedas)
+                                </span>
+                            )}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', color: '#aaa' }}>
+                            <span>Empunhados: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong></span>
+                            <span>·</span>
+                            <span>Vestidos: <strong style={{ color: itensVestidos > 4 ? '#ff5252' : '#eee' }}>{itensVestidos}/4</strong></span>
+                            {sobrecargado && (
+                                <span style={{ background: '#ff5252', color: 'white', padding: '2px 7px', borderRadius: 4, fontSize: '0.72rem', fontWeight: 'bold' }}>
+                                    SOBRECARGADO
+                                </span>
+                            )}
+                        </div>
                     </div>
                     <div style={{ width: '100%', height: 8, background: '#1a1a1a', borderRadius: 4, overflow: 'hidden' }}>
                         <div style={{ width: `${percentual}%`, height: '100%', background: corCarga, transition: 'all 0.3s' }} />
                     </div>
                 </div>
 
-                {dinheiro && ((dinheiro.to ?? 0) > 0 || (dinheiro.tl ?? 0) > 0 || (dinheiro.tp ?? 0) > 0) && (
-                    <div style={{ background: 'rgba(0,0,0,0.3)', padding: '8px 12px', borderRadius: 4, marginBottom: 15, display: 'flex', gap: 15, fontSize: '0.85rem' }}>
-                        {(dinheiro.to ?? 0) > 0 && <span style={{ color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><T20Icon name="moedas" size={14} /> {dinheiro.to} TO</span>}
-                        {(dinheiro.tl ?? 0) > 0 && <span style={{ color: '#c0c0c0', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><T20Icon name="moedas" size={14} /> {dinheiro.tl} T$</span>}
-                        {(dinheiro.tp ?? 0) > 0 && <span style={{ color: '#cd7f32', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><T20Icon name="moedas" size={14} /> {dinheiro.tp} TC</span>}
+                {/* Painel Editável de Moedas (TC / T$ / TO — T20 p. 140) */}
+                <div
+                    style={{
+                        background: 'rgba(0,0,0,0.32)',
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        marginBottom: 14,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                        fontSize: '0.82rem',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#cd7f32' }} title="Tibar de Cobre (1/10 de T$)">
+                            <strong>TC</strong>
+                            <input
+                                type="number"
+                                min={0}
+                                value={dinheiro.tl ?? 0}
+                                onChange={(e) => atualizarMoeda('tl', Number(e.target.value))}
+                                style={coinInputStyle}
+                            />
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#e0e0e0' }} title="Tibar de Prata (moeda padrão)">
+                            <strong>T$</strong>
+                            <input
+                                type="number"
+                                min={0}
+                                value={dinheiro.tp ?? 0}
+                                onChange={(e) => atualizarMoeda('tp', Number(e.target.value))}
+                                style={{ ...coinInputStyle, borderColor: '#888' }}
+                            />
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd700' }} title="Tibar de Ouro (vale T$ 10)">
+                            <strong>TO</strong>
+                            <input
+                                type="number"
+                                min={0}
+                                value={dinheiro.to ?? 0}
+                                onChange={(e) => atualizarMoeda('to', Number(e.target.value))}
+                                style={{ ...coinInputStyle, color: '#ffd700' }}
+                            />
+                        </label>
                     </div>
-                )}
+                    <span style={{ fontSize: '0.72rem', color: '#888' }} title="Cada 1.000 moedas ocupam 1 espaço (T20 p. 141)">
+                        {totalMoedas.toLocaleString('pt-BR')} moedas ({espacosMoedas} esp.)
+                    </span>
+                </div>
 
+                {/* Lista de Itens */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {equipamentos.length === 0 ? (
-                        <p style={{ color: '#666', textAlign: 'center', padding: 20, margin: 0 }}>Nenhum item no inventário</p>
+                        <p style={{ color: '#666', textAlign: 'center', padding: 20, margin: 0 }}>
+                            Nenhum item no inventário. {ficha ? 'Use "🎒 Kit Inicial" para adicionar o equipamento base.' : ''}
+                        </p>
                     ) : (
                         equipamentos.map((item: Item, i: number) => {
                             const cat = armas[item.nome] || armaduras[item.nome] || gerais[item.nome];
                             const ehGeral = !!gerais[item.nome];
+                            const podeEquipar = Boolean(armas[item.nome] || armaduras[item.nome] || itemGeralEquipavel(item));
                             const badge = getBadgeEstado(item);
                             const iconName: IconName = ehGeral
                                 ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
                                 : (armas[item.nome] ? 'espada' : 'armadura');
+                            const mels = item.melhorias || [];
+                            const mat = item.material_especial || '';
+                            const espacoExibido =
+                                (item.nome || '').toLowerCase() === 'mochila' || (item.nome || '').toLowerCase() === 'traje de viajante'
+                                    ? 0
+                                    : (cat?.espacos ?? item.espaco);
+
                             return (
                                 <div key={i} style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
                                     <T20Icon name={iconName} size={18} color="#ccc" />
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <strong style={{ fontSize: '0.95rem' }}>{item.nome}</strong>
-                                            <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: 3, background: badge.cor, color: 'white' }}>{badge.label}</span>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                            <strong style={{ fontSize: '0.93rem' }}>{item.nome}</strong>
+                                            <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: badge.cor, color: 'white' }}>
+                                                {badge.label}
+                                            </span>
+                                            {mat && (
+                                                <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', fontWeight: 600 }}>
+                                                    {mat}
+                                                </span>
+                                            )}
+                                            {mels
+                                                .filter((m) => m !== 'Material especial')
+                                                .map((m) => (
+                                                    <span
+                                                        key={m}
+                                                        style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}
+                                                    >
+                                                        {m}
+                                                    </span>
+                                                ))}
                                         </div>
-                                        {cat && (
-                                            <div style={{ fontSize: '0.75rem', color: '#888', marginTop: 2 }}>
-                                                {cat.dano && <span>{cat.dano} {cat.tipo} · </span>}
-                                                {cat.bonus_defesa && <span>+{cat.bonus_defesa} Def · </span>}
-                                                {ehGeral && cat.notas && <span>{cat.notas} · </span>}
-                                                {cat.espacos || item.espaco} espaço(s)
-                                            </div>
-                                        )}
+                                        <div style={{ fontSize: '0.75rem', color: '#888', marginTop: 2 }}>
+                                            {cat?.dano && <span>{cat.dano} {cat.tipo} · </span>}
+                                            {cat?.bonus_defesa && <span>+{cat.bonus_defesa} Def · </span>}
+                                            {ehGeral && cat?.notas && <span>{cat.notas} · </span>}
+                                            {!cat && item.descricao && <span>{item.descricao} · </span>}
+                                            {espacoExibido} espaço(s)
+                                        </div>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                                         <button className="btn-step" onClick={() => alterarQuantidade(i, -1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>−</button>
                                         <span style={{ fontSize: '0.9rem', minWidth: 20, textAlign: 'center' }}>{item.qtd}</span>
                                         <button className="btn-step" onClick={() => alterarQuantidade(i, 1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>+</button>
                                     </div>
-                                    {!ehGeral && (
+                                    <button
+                                        onClick={() => abrirModalMelhorias(i)}
+                                        title="Melhorias e Material Especial (Tabelas 3-7 a 3-9)"
+                                        style={{
+                                            background: mels.length > 0 || mat ? '#6d4c00' : '#333',
+                                            border: mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
+                                            color: '#ffd700',
+                                            height: 26,
+                                            padding: '0 7px',
+                                            borderRadius: 3,
+                                            cursor: 'pointer',
+                                            fontSize: '0.78rem',
+                                        }}
+                                    >
+                                        ⚒️{mels.length > 0 ? ` ${mels.length}` : ''}
+                                    </button>
+                                    {podeEquipar && (
                                         <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '4px 10px', borderRadius: 3, cursor: 'pointer', fontSize: '0.8rem' }}>
                                             {item.equipado ? 'Guardar' : 'Equipar'}
                                         </button>
@@ -305,6 +652,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 </div>
             </div>
 
+            {/* Modal Adicionar Item */}
             {modalAberto && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setModalAberto(false)}>
                     <div style={{ background: '#1e1e1e', borderRadius: 8, padding: 20, maxWidth: '90%', maxHeight: '90vh', width: '850px', display: 'flex', flexDirection: 'column', border: '1px solid #ffd700' }} onClick={(e) => e.stopPropagation()}>
@@ -336,6 +684,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 <option value="todos">Gerais: todos</option>
                                 <option value="Aventura">Aventura</option>
                                 <option value="Alquímico">Alquímico</option>
+                                <option value="Esotérico">Esotérico</option>
+                                <option value="Vestuário">Vestuário</option>
                                 <option value="Símbolo">Símbolo</option>
                                 <option value="Ferramenta">Ferramenta</option>
                             </select>
@@ -376,6 +726,135 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                         </button>
                     </div>
                 </div>
+            )}
+
+            {/* Modal Melhorias & Material Especial */}
+            {itemEmMelhoria && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 16 }} onClick={() => setItemMelhoriaIdx(null)}>
+                    <div style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 620, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                            <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1.05rem' }}>
+                                ⚒️ Itens Superiores — {itemEmMelhoria.nome}
+                            </h3>
+                            <span style={{ fontSize: '0.82rem', color: melhoriasTemp.length >= 4 ? '#ff9800' : '#80deea', fontWeight: 700 }}>
+                                {melhoriasTemp.length} / 4 melhorias
+                            </span>
+                        </div>
+
+                        {/* Material Especial */}
+                        {Object.keys(catalogoMateriais).length > 0 && (
+                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #333', borderRadius: 6, padding: 10, marginBottom: 12 }}>
+                                <label style={{ display: 'block', fontSize: '0.82rem', color: '#80deea', fontWeight: 600, marginBottom: 5 }}>
+                                    Material Especial (conta como 1 melhoria — Tabela 3-9)
+                                </label>
+                                <select
+                                    value={materialTemp}
+                                    onChange={(e) => handleChangeMaterial(e.target.value)}
+                                    style={{ width: '100%', padding: '7px 10px', borderRadius: 5, background: '#2a2a2a', color: '#fff', border: '1px solid #444', fontSize: '0.86rem' }}
+                                >
+                                    <option value="">Nenhum (material comum)</option>
+                                    {Object.entries(catalogoMateriais).map(([nomeMat, infoMat]: [string, any]) => {
+                                        const chave = getChavePrecoMaterial(itemEmMelhoria);
+                                        const preco = infoMat?.precos?.[chave];
+                                        if (preco === null) return null;
+                                        return (
+                                            <option key={nomeMat} value={nomeMat}>
+                                                {nomeMat}{typeof preco === 'number' ? ` (+T$ ${preco.toLocaleString('pt-BR')})` : ''}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                                {materialTemp && catalogoMateriais[materialTemp]?.efeitos && (
+                                    <p style={{ margin: '6px 0 0 0', fontSize: '0.78rem', color: '#bbb' }}>
+                                        {catalogoMateriais[materialTemp].efeitos[
+                                            armas[itemEmMelhoria.nome]
+                                                ? 'Arma'
+                                                : armaduras[itemEmMelhoria.nome]
+                                                    ? 'Armadura/Escudo'
+                                                    : 'Esotérico'
+                                        ] || Object.values(catalogoMateriais[materialTemp].efeitos)[0]}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Lista de Melhorias */}
+                        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
+                            {melhoriasCompativeis
+                                .filter(([nome]) => nome !== 'Material especial')
+                                .map(([nome, info]: [string, any]) => {
+                                    const ativo = melhoriasTemp.includes(nome);
+                                    const inc = INCOMPATIVEIS[nome];
+                                    const bloqueadoInc = Boolean(inc && melhoriasTemp.includes(inc));
+                                    const reqs: string[] = info?.requisitos || [];
+                                    const reqFaltando = reqs.find((r) =>
+                                        r === 'Outra melhoria' ? melhoriasTemp.length === 0 : !melhoriasTemp.includes(r),
+                                    );
+                                    const desabilitado = !ativo && (melhoriasTemp.length >= 4 || bloqueadoInc || Boolean(reqFaltando));
+
+                                    return (
+                                        <label
+                                            key={nome}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: 10,
+                                                padding: '8px 10px',
+                                                borderRadius: 6,
+                                                background: ativo ? 'rgba(255, 215, 0, 0.12)' : 'rgba(255,255,255,0.03)',
+                                                border: ativo ? '1px solid #ffd700' : '1px solid #333',
+                                                opacity: desabilitado ? 0.45 : 1,
+                                                cursor: desabilitado ? 'not-allowed' : 'pointer',
+                                            }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={ativo}
+                                                disabled={desabilitado}
+                                                onChange={() => toggleMelhoria(nome, info)}
+                                                style={{ marginTop: 3 }}
+                                            />
+                                            <div style={{ flex: 1 }}>
+                                                <div style={{ fontSize: '0.88rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
+                                                    {nome}
+                                                    {reqFaltando && <span style={{ fontSize: '0.72rem', color: '#ff9800', marginLeft: 8 }}>(Requer: {reqFaltando})</span>}
+                                                    {bloqueadoInc && <span style={{ fontSize: '0.72rem', color: '#ff5252', marginLeft: 8 }}>(Incompatível com {inc})</span>}
+                                                </div>
+                                                <div style={{ fontSize: '0.76rem', color: '#aaa' }}>{info.efeito}</div>
+                                            </div>
+                                        </label>
+                                    );
+                                })}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #333', paddingTop: 12 }}>
+                            <div style={{ fontSize: '0.84rem', color: '#ffd700' }}>
+                                Aumento de preço: <strong>+T$ {custoEstimadoMelhorias.toLocaleString('pt-BR')}</strong>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <button onClick={() => setItemMelhoriaIdx(null)} style={{ background: '#333', border: '1px solid #555', color: '#ddd', padding: '7px 14px', borderRadius: 5, cursor: 'pointer' }}>
+                                    Cancelar
+                                </button>
+                                <button onClick={salvarMelhorias} style={{ background: '#2e7d32', border: 'none', color: '#fff', padding: '7px 16px', borderRadius: 5, cursor: 'pointer', fontWeight: 700 }}>
+                                    Salvar Melhorias
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Equipamento Inicial */}
+            {ficha && (
+                <EquipamentoInicialModal
+                    aberto={modalKitAberto}
+                    onFechar={() => setModalKitAberto(false)}
+                    ficha={ficha}
+                    dadosEquipamentos={dadosEquipamentos}
+                    dadosOrigens={dadosOrigens}
+                    dadosClasses={dadosClasses}
+                    onAplicar={handleAplicarKitInicial}
+                />
             )}
 
             {tt && (

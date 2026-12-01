@@ -230,7 +230,11 @@ export interface Item {
     qtd: number;
     espaco: number;
     equipado: boolean;
-    local: string;
+    local?: string;
+    descricao?: string;
+    tipo?: string;
+    melhorias?: string[];
+    material_especial?: string | null;
 }
 
 export interface Dinheiro {

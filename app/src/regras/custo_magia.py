@@ -101,6 +101,13 @@ def calcular_limite_pm_magia(ficha: Personagem, como_ritual: bool = False) -> di
                 limite += mod_chave
                 fontes.append({"fonte": f"Magia Ilimitada ({attr_chave[:3].upper()})", "valor": mod_chave})
 
+    # Esotérico equipado com melhoria Canalizador (+1 limite de PM por magia, T20 JdA p.165)
+    for it_can in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if it_can.equipado and "Canalizador" in (getattr(it_can, "melhorias", None) or []):
+            limite += 1
+            fontes.append({"fonte": f"Melhoria Canalizador ({it_can.nome})", "valor": 1})
+            break
+
     tem_celebrar_ritual = any(
         (h.efeitos or {}).get("celebrar_ritual_dobra_limite_pm")
         or (h.nome or "") == "Celebrar Ritual"
@@ -513,6 +520,12 @@ def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:
     from .situacionais import somar_alvo as _somar_sit_cd
     for fonte_sit, val_sit in _somar_sit_cd(ficha, "cd_magias"):
         cd_calc.adicionar_bonus(fonte=f"Situacional: {fonte_sit}", categoria="Situacional", valor=val_sit)
+
+    # Melhoria Poderoso em esotérico equipado (+1 CD de magias, T20 JdA p.165)
+    for it_pod in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if it_pod.equipado and "Poderoso" in (getattr(it_pod, "melhorias", None) or []):
+            cd_calc.adicionar_bonus(fonte=f"Melhoria Poderoso ({it_pod.nome})", categoria="Item", valor=1)
+            break
 
     # Esotéricos e cajados mágicos equipados que aumentam CD de magias arcanas (T20 JdA p.160, 337)
     eh_arcano_ficha = any(

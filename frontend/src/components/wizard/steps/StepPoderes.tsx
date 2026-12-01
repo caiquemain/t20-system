@@ -16,9 +16,23 @@ const ehPoderDeSlotClasse = (h: any): boolean => {
     return tipo.includes('Poder de') || tipo.includes('Poder Geral') || tipo === 'Poder da Tormenta';
 };
 
+const PODERES_REPETIVEIS = new Set([
+    'Aumento de Atributo',
+    'Conhecimento Mágico',
+    'Foco em Arma',
+    'Foco em Magia',
+    'Especialização em Arma',
+    'Aumentar Repertório',
+    'Segredos da Natureza',
+    'Orar',
+]);
+
+const CLASSES_DOIS_CONCEDIDOS = new Set(['Clérigo', 'Frade', 'Paladino', 'Druida']);
+
 export function StepPoderes({
     ficha,
     updateFicha,
+    dadosClasses,
     dadosOrigens,
     dadosDeuses,
     dadosPoderesConcedidos,
@@ -46,25 +60,54 @@ export function StepPoderes({
     }, [infoOrigem]);
     const escolhasOrigem = Array.isArray(ficha.escolhas_origem) ? ficha.escolhas_origem : [];
 
+    const classeNome = ficha.classes[0]?.nome || '';
+    const classeBase = dadosClasses?.[classeNome]?.variante_de || '';
+    const nivel = Math.max(
+        1,
+        Number(ficha.classes[0]?.nivel || 1),
+        Number(ficha.cabecalho?.nivel_total || 1),
+    );
+    const slotsPoderes = Math.max(0, nivel - 1);
+
     const deusNome = ficha.cabecalho.deus || '';
     const infoDeus = dadosDeuses[deusNome];
     const poderesDeus: string[] = Array.isArray(infoDeus?.poderes) ? infoDeus.poderes : [];
-    const poderConcedidoAtual = useMemo(
-        () => (ficha.habilidades || []).find(h => (h.tipo || '').includes('Poder Concedido') || poderesDeus.includes(h.nome))?.nome || '',
+    const ehDeusMenor = Boolean(infoDeus?.menor || infoDeus?.fonte === 'Guia de Deuses Menores');
+    const ehDevotoEspecial =
+        CLASSES_DOIS_CONCEDIDOS.has(classeNome) || (Boolean(classeBase) && CLASSES_DOIS_CONCEDIDOS.has(classeBase));
+    const maxPoderesConcedidos = ehDeusMenor
+        ? 1
+        : (ehDevotoEspecial ? 2 : 1) + (ficha.cabecalho?.fundamentalista ? 1 : 0);
+
+    const poderesConcedidosAtuais = useMemo(
+        () =>
+            (ficha.habilidades || [])
+                .filter(h => (h.tipo || '').includes('Poder Concedido') || poderesDeus.includes(h.nome))
+                .map(h => h.nome),
         [ficha.habilidades, poderesDeus]
     );
 
-    const classeNome = ficha.classes[0]?.nome || '';
-    const nivel = Math.max(1, Number(ficha.classes[0]?.nivel || 1));
-    const slotsPoderes = Math.max(0, nivel - 1);
-    const poderesClasseAtuais = useMemo(
-        () => (ficha.habilidades || []).filter(ehPoderDeSlotClasse).map(h => h.nome),
+    const poderesClasseObjs = useMemo(
+        () => (ficha.habilidades || []).filter(ehPoderDeSlotClasse),
         [ficha.habilidades]
+    );
+    const poderesClasseAtuais = useMemo(
+        () => poderesClasseObjs.map(h => h.nome),
+        [poderesClasseObjs]
     );
 
     const poderesDisponiveisModal = useMemo(() => {
+        const vistos = new Set<string>();
         const daClasse = Object.values(dadosHabilidadesClasse || {})
-            .filter((h: any) => h.classe === classeNome && h.tipo && h.tipo.includes('Poder de'))
+            .filter((h: any) => {
+                const mesmaClasse = h.classe === classeNome || (classeBase && h.classe === classeBase);
+                return mesmaClasse && h.tipo && h.tipo.includes('Poder de');
+            })
+            .filter((h: any) => {
+                if (vistos.has(h.nome)) return false;
+                vistos.add(h.nome);
+                return true;
+            })
             .map((h: any) => ({
                 nome: h.nome,
                 tipo: h.tipo,
@@ -73,7 +116,7 @@ export function StepPoderes({
                 requisitos: h.requisitos || [],
             }));
         return [...daClasse, ...(listaPoderes || [])];
-    }, [dadosHabilidadesClasse, classeNome, listaPoderes]);
+    }, [dadosHabilidadesClasse, classeNome, classeBase, listaPoderes]);
 
     const handleToggleBeneficioOrigem = (beneficio: string) => {
         const jaTem = escolhasOrigem.includes(beneficio);
@@ -88,20 +131,55 @@ export function StepPoderes({
     };
 
     const handleSelectPoderConcedido = (nomePoder: string) => {
-        const dPoder = dadosPoderesConcedidos?.[nomePoder];
         const semAntigos = (ficha.habilidades || []).filter(h => !(h.tipo || '').includes('Poder Concedido'));
-        if (poderConcedidoAtual === nomePoder) {
-            updateFicha({ habilidades: semAntigos }, true);
-            return;
+        let selecionados: string[];
+        if (poderesConcedidosAtuais.includes(nomePoder)) {
+            selecionados = poderesConcedidosAtuais.filter(n => n !== nomePoder);
+        } else if (maxPoderesConcedidos === 1) {
+            selecionados = [nomePoder];
+        } else {
+            if (poderesConcedidosAtuais.length >= maxPoderesConcedidos) return;
+            selecionados = [...poderesConcedidosAtuais, nomePoder];
         }
-        const novo: Habilidade = {
-            nome: dPoder?.nome || nomePoder,
-            tipo: 'Poder Concedido',
-            descricao: dPoder?.descricao || 'Poder concedido pela divindade.',
-            fonte: `Devoção: ${deusNome}`,
-            efeitos: dPoder?.efeitos || {},
-        };
-        updateFicha({ habilidades: [...semAntigos, novo] }, true);
+        const novos: Habilidade[] = selecionados.map(nome => {
+            const dPoder = dadosPoderesConcedidos?.[nome];
+            return {
+                nome: dPoder?.nome || nome,
+                tipo: 'Poder Concedido',
+                descricao: dPoder?.descricao || 'Poder concedido pela divindade.',
+                fonte: `Devoção: ${deusNome}`,
+                efeitos: dPoder?.efeitos || {},
+            };
+        });
+        updateFicha({ habilidades: [...semAntigos, ...novos] }, true);
+    };
+
+    const aplicarListaPoderesNivel = (novosNomes: string[]) => {
+        const baseHabs = (ficha.habilidades || []).filter(h => !ehPoderDeSlotClasse(h));
+        const allClasseHabs = Object.values(dadosHabilidadesClasse || {}) as any[];
+        const novosPoderes: Habilidade[] = novosNomes
+            .map((nome, idx) => {
+                if (!nome) return null;
+                const existente = poderesClasseObjs[idx];
+                if (existente && existente.nome === nome) {
+                    return existente;
+                }
+                let d = allClasseHabs.find(
+                    x => x.nome === nome && (x.classe === classeNome || (classeBase && x.classe === classeBase))
+                );
+                if (!d) d = Object.values(dadosHabilidades || {}).find((x: any) => x.nome === nome);
+                if (!d) d = allClasseHabs.find(x => x.nome === nome);
+                return {
+                    nome,
+                    tipo: d?.tipo || 'Poder de Classe',
+                    descricao: d?.descricao || 'Poder selecionado',
+                    fonte: d?.classe || classeNome || 'Classe',
+                    efeitos: d?.efeitos || {},
+                    escolhas_aplicadas: {},
+                } as Habilidade;
+            })
+            .filter(Boolean) as Habilidade[];
+        updateFicha({ habilidades: [...baseHabs, ...novosPoderes] }, true);
     };
 
     const handleSelectPoderNivel = (valor: string) => {
@@ -109,22 +187,13 @@ export function StepPoderes({
         const novosNomes = [...poderesClasseAtuais];
         while (novosNomes.length <= slotEmEdicao) novosNomes.push('');
         novosNomes[slotEmEdicao] = valor;
-
-        const baseHabs = (ficha.habilidades || []).filter(h => !ehPoderDeSlotClasse(h));
-        const novosPoderes: Habilidade[] = novosNomes.filter(Boolean).map(nome => {
-            let d = Object.values(dadosHabilidadesClasse || {}).find((x: any) => x.nome === nome) as any;
-            if (!d) d = Object.values(dadosHabilidades || {}).find((x: any) => x.nome === nome);
-            return {
-                nome,
-                tipo: d?.tipo || 'Poder de Classe',
-                descricao: d?.descricao || 'Poder selecionado',
-                fonte: d?.classe || classeNome || 'Classe',
-                efeitos: d?.efeitos || {},
-                escolhas_aplicadas: {},
-            };
-        });
-        updateFicha({ habilidades: [...baseHabs, ...novosPoderes] }, true);
+        aplicarListaPoderesNivel(novosNomes);
         setSlotEmEdicao(null);
+    };
+
+    const handleRemoverPoderNivel = (idx: number) => {
+        const novosNomes = poderesClasseAtuais.filter((_, i) => i !== idx);
+        aplicarListaPoderesNivel(novosNomes);
     };
 
     return (
@@ -245,17 +314,24 @@ export function StepPoderes({
             {/* 2. Poder Concedido da Divindade */}
             {deusNome && poderesDeus.length > 0 && (
                 <div style={{ background: '#1a1d2e', border: '1px solid #32385a', borderRadius: 10, padding: 18 }}>
-                    <h3 style={{ margin: '0 0 12px', color: '#ffd700', fontSize: '1rem', fontFamily: 'Tormenta, serif' }}>
-                        Poder Concedido — {deusNome}
-                    </h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1rem', fontFamily: 'Tormenta, serif' }}>
+                            Poder{maxPoderesConcedidos > 1 ? 'es' : ''} Concedido{maxPoderesConcedidos > 1 ? 's' : ''} — {deusNome}
+                        </h3>
+                        <span style={{ fontSize: '0.82rem', color: poderesConcedidosAtuais.length === maxPoderesConcedidos ? '#81c784' : '#ffb74d', fontWeight: 700 }}>
+                            {poderesConcedidosAtuais.length} / {maxPoderesConcedidos} escolhido{maxPoderesConcedidos > 1 ? 's' : ''}
+                        </span>
+                    </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
                         {poderesDeus.map(nomeP => {
-                            const ativo = poderConcedidoAtual === nomeP;
+                            const ativo = poderesConcedidosAtuais.includes(nomeP);
+                            const bloqueado = !ativo && maxPoderesConcedidos > 1 && poderesConcedidosAtuais.length >= maxPoderesConcedidos;
                             const desc = dadosPoderesConcedidos?.[nomeP]?.descricao || '';
                             return (
                                 <button
                                     key={nomeP}
                                     type="button"
+                                    disabled={bloqueado}
                                     onClick={() => handleSelectPoderConcedido(nomeP)}
                                     style={{
                                         textAlign: 'left',
@@ -263,7 +339,8 @@ export function StepPoderes({
                                         borderRadius: 8,
                                         border: ativo ? '2px solid #ffd700' : '1px solid #3a4066',
                                         background: ativo ? 'rgba(255, 215, 0, 0.14)' : '#121524',
-                                        cursor: 'pointer',
+                                        cursor: bloqueado ? 'not-allowed' : 'pointer',
+                                        opacity: bloqueado ? 0.5 : 1,
                                     }}
                                 >
                                     <div style={{ color: ativo ? '#ffd700' : '#f1f5f9', fontWeight: 700, fontSize: '0.92rem', marginBottom: 4 }}>
@@ -305,6 +382,16 @@ export function StepPoderes({
                                     >
                                         {atual ? 'Trocar' : 'Escolher'}
                                     </button>
+                                    {atual && (
+                                        <button
+                                            type="button"
+                                            title="Remover poder deste slot"
+                                            onClick={() => handleRemoverPoderNivel(i)}
+                                            style={{ padding: '9px 11px', borderRadius: 6, border: '1px solid #ff5252', background: 'rgba(255,82,82,0.15)', color: '#ff8a80', fontWeight: 700, cursor: 'pointer' }}
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
                                 </div>
                             );
                         })}
@@ -324,7 +411,9 @@ export function StepPoderes({
                 dadosHabilidadesRaciais={dadosHabilidadesRaciais}
                 tipoEscolha="poder"
                 titulo={slotEmEdicao !== null ? `Poder de Nível ${slotEmEdicao + 2}` : 'Escolher Poder'}
-                itensBloqueados={poderesClasseAtuais.filter((_, idx) => idx !== slotEmEdicao)}
+                itensBloqueados={poderesClasseAtuais.filter(
+                    (nome, idx) => idx !== slotEmEdicao && !PODERES_REPETIVEIS.has(nome),
+                )}
             />
         </div>
     );
