@@ -220,6 +220,18 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                         bonus_dano_arma += val_attr
                         especial.append(f"{hab.nome} (+{val_attr} dano)")
 
+        # Feroz (Orc +2) / Sangue Orc (Meio-Orc +1): bônus de dano em armas corpo a corpo e de arremesso
+        eh_cac_ou_arr = (
+            cat.get("proposito") == "Corpo a Corpo"
+            or "arremesso" in [str(h).lower() for h in (cat.get("habilidades") or [])]
+        )
+        if eh_cac_ou_arr:
+            for hab in ficha.habilidades:
+                v_cac = (hab.efeitos or {}).get("bonus_dano_corpo_a_corpo")
+                if v_cac:
+                    bonus_dano_arma += int(v_cac)
+                    especial.append(f"{hab.nome} (+{int(v_cac)} dano)")
+
         # Pistoleiro (Bucaneiro, T20 p.48): +2 nas rolagens de dano com armas de fogo
         if categoria_arma == "Fogo":
             for hab in ficha.habilidades:

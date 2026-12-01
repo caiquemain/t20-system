@@ -154,6 +154,9 @@ def cobertura(nome: str, v: Dict[str, Any]) -> Optional[str]:
         return None
     if nome in NARRATIVOS:
         return "narrativo"
+    from ..dados_escolhas import PODERES_COM_ESCOLHA
+    if nome in PODERES_COM_ESCOLHA:
+        return "escolha"
     lits = _literais_motor()
     if nome in lits or nome.lower() in _literais_lower():
         return "nome"

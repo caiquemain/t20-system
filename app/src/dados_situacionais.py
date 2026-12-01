@@ -457,6 +457,64 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "mods": {"deslocamento": 3}, "custo_pm": 1,
     }],
 
+    # ─── Fase 2: Ameaças de Arton ─────────────────────────────────────────────
+    "Abraço Gélido": [{
+        "id": "agarrar_frio", "rotulo": "Agarrando ou ataque desarmado/natural (+2 Luta agarrar, +2 dano frio)",
+        "mods": {"pericias": {"Luta": 2}, "dano": 2},
+    }],
+    "Asas Desorientadoras": [{
+        "id": "fintar", "rotulo": "Sem voar (+5 Enganação para fintar se já tiver Finta Aprimorada)",
+        "mods": {"pericias": {"Enganação": 5}},
+    }],
+    "Constritor": [{
+        "id": "agarrando", "rotulo": "Agarrando (+2 Luta para agarrar e +2 dano contra alvo agarrado)",
+        "mods": {"pericias": {"Luta": 2}, "dano": 2},
+    }],
+    "Cria das Águas": [{
+        "id": "submerso", "rotulo": "Dentro d'água (+2 Defesa, Furtividade e Sobrevivência; percepção às cegas)",
+        "mods": {"defesa": 2, "pericias": {"Furtividade": 2, "Sobrevivência": 2}},
+    }],
+    "Destemor": [{
+        "id": "vs_maior", "rotulo": "Contra criatura maior (+2 dano e +2 resistências)",
+        "mods": {"dano": 2, "resistencias": 2},
+    }],
+    "Feroz": [{
+        "id": "ferido", "rotulo": "Sofreu dano de inimigo (+2 dano extra corpo a corpo/arremesso, total +4)",
+        "mods": {"dano": 2},
+    }],
+    "Ginete Natural": [{
+        "id": "carregando", "rotulo": "Carregando cavaleiro (−2 em todos os testes)",
+        "mods": {"pericias_todas": -2},
+    }],
+    "Habitante das Cavernas": [{
+        "id": "subterraneo", "rotulo": "No subterrâneo (+2 Percepção e Sobrevivência)",
+        "mods": {"pericias": {"Percepção": 2, "Sobrevivência": 2}},
+    }],
+    "…Maior a Porrada!": [{
+        "id": "ativo", "rotulo": "Acerto corpo a corpo (1 PM: +1d8 de dano do mesmo tipo)",
+        "mods": {"dano_dados": "1d8"}, "custo_pm": 1,
+    }],
+    "Oportunista": [{
+        "id": "alvo_ferido", "rotulo": "Contra alvo que sofreu dano de outro aliado (+2 dano)",
+        "mods": {"dano": 2},
+    }],
+    "Rendição": [{
+        "id": "inimigo_rendeu", "rotulo": "Inimigo se rendeu (+1d4 PM temporários cumulativos)",
+        "mods": {"pm_temp": "1d4", "texto": "1d4 PM temporários cumulativos"}, "rolagem": "1d4",
+    }],
+    "Rugido Imponente": [{
+        "id": "ativo", "rotulo": "Rugido Imponente (1 PM: inimigos em alcance curto sofrem –2 dano por 1 rodada)",
+        "mods": {"texto": "Inimigos em alcance curto sofrem –2 dano (1 rodada, Medo)"}, "custo_pm": 1, "apenas_lembrete": True,
+    }],
+    "Saltador": [{
+        "id": "saltar", "rotulo": "Saltando (+10 Atletismo para saltar)",
+        "mods": {"pericias": {"Atletismo": 10}},
+    }],
+    "Táticas de Matilha": [{
+        "id": "flanqueando", "rotulo": "Flanqueando oponente (+2 dano e +2 margem de ameaça)",
+        "mods": {"dano": 2, "margem_ameaca": 2},
+    }],
+
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -488,4 +546,7 @@ NARRATIVOS: Dict[str, str] = {
     "Dom da Imortalidade": "Ressurreição automática após 3d6 dias ao morrer (regra narrativa).",
     "Dom da Ressurreição": "Ressuscita morto há menos de 1 ano com 1 PV/0 PM (regra narrativa).",
     "Voz dos Monstros": "Comunicação com monstros (Int -4 ou menor é critério qualitativo).",
+    # Fase 2: Ameaças de Arton (regras de exceção/narrativas)
+    "Ligação Natural": "Ligação mental com criatura inteligente (Int -3 ou mais é critério qualitativo).",
+    "Mãos Rudimentares": "Itens precisam ser mágicos ou adaptados (+50% preço, 1 dia — regra econômica).",
 }
