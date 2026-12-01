@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchPersonagens, createPersonagem, deletePersonagem } from '../services/api';
 import { T20Icon } from '../components/T20Icon';
+import { ChangelogSection } from '../components/ChangelogSection';
+import { CHANGELOG } from '../data/changelog';
 import '../Ficha.css';
 
 const Home = () => {
@@ -51,8 +53,27 @@ const Home = () => {
     return (
         <div className="ficha-container" style={{ maxWidth: '800px', margin: '0 auto', paddingTop: '40px' }}>
             {/* Header com criação rápida */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-                <h1 style={{ color: '#ffd700', margin: 0 }}>Grimório T20</h1>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: '30px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <h1 style={{ color: '#ffd700', margin: 0 }}>Grimório T20</h1>
+                    <a
+                        href="#changelog-section"
+                        style={{
+                            fontFamily: 'var(--font-leitura)',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            color: '#ffd700',
+                            background: 'rgba(255, 215, 0, 0.12)',
+                            border: '1px solid rgba(255, 215, 0, 0.45)',
+                            borderRadius: 999,
+                            padding: '3px 10px',
+                            textDecoration: 'none',
+                        }}
+                        title="Ver novidades desta versão"
+                    >
+                        {CHANGELOG[0].versao} • Novidades
+                    </a>
+                </div>
                 <button className="btn-action" onClick={handleNovoPersonagem} style={{ fontSize: '1rem', padding: '10px 20px' }}>
                     + Novo Personagem (Rápido)
                 </button>
@@ -291,6 +312,8 @@ const Home = () => {
                     )}
                 </div>
             )}
+
+            <ChangelogSection />
         </div>
     );
 };
