@@ -505,6 +505,14 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                 valor=2
             )
 
+        # Conforto do Aço (Heróis de Arton): +2 Defesa usando armadura pesada
+        if usa_pesada and efeitos.get("defesa_bonus_armadura_pesada"):
+            defesa_calc.adicionar_bonus(
+                fonte=f"Poder: {hab.nome}",
+                categoria="Poder",
+                valor=int(efeitos["defesa_bonus_armadura_pesada"]),
+            )
+
         # Explorador (Caçador, T20 p.51): +Sab (mínimo +1) na Defesa no terreno escolhido
         if efeitos.get("explorador_terreno") and ({"terreno_explorador", "sit:explorador:terreno"} & set(condicoes_ativas)):
             mod_sab = max(1, calcular_modificador(ficha.atributos.sabedoria))

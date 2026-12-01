@@ -232,6 +232,20 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                     bonus_dano_arma += int(v_cac)
                     especial.append(f"{hab.nome} (+{int(v_cac)} dano)")
 
+        # Ferreiro Militar (+2 dano martelos/marretas) e Padeiro (+1 dano armas de impacto)
+        nome_low_eq = item.nome.strip().lower()
+        tipo_dano_eq = str(cat.get("tipo") or "").strip().lower()
+        for hab in ficha.habilidades:
+            ef_eq = hab.efeitos or {}
+            if ef_eq.get("dano_martelos_marretas") and ("martelo" in nome_low_eq or "marreta" in nome_low_eq):
+                v_mm = int(ef_eq["dano_martelos_marretas"])
+                bonus_dano_arma += v_mm
+                especial.append(f"{hab.nome} (+{v_mm} dano)")
+            if ef_eq.get("dano_armas_impacto") and "impacto" in tipo_dano_eq:
+                v_imp = int(ef_eq["dano_armas_impacto"])
+                bonus_dano_arma += v_imp
+                especial.append(f"{hab.nome} (+{v_imp} dano)")
+
         # Pistoleiro (Bucaneiro, T20 p.48): +2 nas rolagens de dano com armas de fogo
         if categoria_arma == "Fogo":
             for hab in ficha.habilidades:

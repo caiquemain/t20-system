@@ -632,3 +632,10 @@ NARRATIVOS: Dict[str, str] = {
     "Ligação Natural": "Ligação mental com criatura inteligente (Int -3 ou mais é critério qualitativo).",
     "Mãos Rudimentares": "Itens precisam ser mágicos ou adaptados (+50% preço, 1 dia — regra econômica).",
 }
+
+# Mescla módulos de suplementos (Fase 4+)
+from .dados_situacionais_herois import NARRATIVOS_HEROIS, SITUACIONAIS_HEROIS  # noqa: E402
+
+SITUACIONAIS.update(SITUACIONAIS_HEROIS)
+NARRATIVOS.update(NARRATIVOS_HEROIS)
+

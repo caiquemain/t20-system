@@ -496,6 +496,19 @@ def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:
             cd_calc.adicionar_bonus(fonte="Poder: Força da Natureza", categoria="Poder", valor=val_fn)
             break
 
+    # Xamã Místico e outros poderes com cd_magias_bonus passivo
+    for hab in ficha.habilidades:
+        v_cd_b = (hab.efeitos or {}).get("cd_magias_bonus")
+        if v_cd_b:
+            cd_calc.adicionar_bonus(fonte=f"Poder: {hab.nome}", categoria="Poder", valor=int(v_cd_b))
+
+    # Força da Devoção (Clérigo, Heróis de Arton): +1 CD a cada 2 poderes concedidos
+    if any((h.nome or "") == "Força da Devoção" for h in ficha.habilidades):
+        qtd_conc = sum(1 for h in ficha.habilidades if "Concedido" in (h.tipo or ""))
+        bonus_dev = qtd_conc // 2
+        if bonus_dev > 0:
+            cd_calc.adicionar_bonus(fonte=f"Poder: Força da Devoção ({qtd_conc} concedidos)", categoria="Poder", valor=bonus_dev)
+
     # Modificadores situacionais de CD de magias
     from .situacionais import somar_alvo as _somar_sit_cd
     for fonte_sit, val_sit in _somar_sit_cd(ficha, "cd_magias"):
