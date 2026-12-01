@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES } from '../../ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem } from '../../ToggleRestricaoDeuses';
 import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
@@ -35,20 +35,18 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
         const semFlag = atuais.filter((r: string) => r !== REGRA_DEUSES_LIVRES);
         updateFicha({ regras_opcionais_ativas: ativo ? [...semFlag, REGRA_DEUSES_LIVRES] : semFlag }, true);
     };
+    const incluirDeusesMenores = suplementosAtivos.includes(FONTE_DEUSES_MENORES);
+    const alternarDeusesMenores = (ativo: boolean) => {
+        const semFlag = suplementosAtivos.filter((s: string) => s !== FONTE_DEUSES_MENORES);
+        updateFicha({ suplementos_ativos: ativo ? [...semFlag, FONTE_DEUSES_MENORES] : semFlag }, true);
+    };
 
     const getDeusesPermitidos = () => {
         const raca = ficha.cabecalho.raca;
-        const classe = ficha.classes[0]?.nome;
-        const base = (deusesLivres || raca === 'Humano' || classe === 'Clérigo')
-            ? listaDeuses
-            : listaDeuses.filter(nomeDeus => {
-                const dados = dadosDeuses[nomeDeus];
-                if (!dados) return false;
-                const permitidos = dados.devotos || [];
-                if (permitidos.includes("Todos") || permitidos.includes("Quaisquer") || permitidos.includes(raca) || permitidos.includes(classe)) return true;
-                if (nomeDeus === "Thwor" && ["Goblin", "Hobgoblin", "Bugbear", "Orc", "Ogro"].includes(raca)) return true;
-                return false;
-            });
+        const classe = ficha.classes[0]?.nome || '';
+        const base = listaDeuses.filter(nomeDeus =>
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres)
+        );
         return base.filter(d => entidadePermitidaPorSuplementos(dadosDeuses[d]?.fonte, suplementosAtivos));
     };
 
@@ -219,7 +217,14 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 title="Escolha sua Divindade"
                 icon="deus"
                 selected={ficha.cabecalho.deus}
-                extraHeader={<ToggleRestricaoDeuses ativo={deusesLivres} onChange={alternarDeusesLivres} />}
+                extraHeader={
+                    <ToggleRestricaoDeuses
+                        ativo={deusesLivres}
+                        onChange={alternarDeusesLivres}
+                        incluirMenores={incluirDeusesMenores}
+                        onToggleMenores={alternarDeusesMenores}
+                    />
+                }
                 items={[
                     { nome: '', descricao: 'Remover devoção' },
                     ...getDeusesPermitidos().map(d => {

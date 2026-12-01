@@ -209,6 +209,20 @@ def calcular_pv_pm(ficha: Personagem):
             valor=2 * patamares,
         )
 
+    # Guia de Deuses Menores (p. 4): devotos de classes divinas recebem 1 poder
+    # concedido e, no lugar do 2º poder, PM adicionais = min(nível, 1 + status_divino).
+    from ..dados_deuses_menores import DADOS_DEUSES_MENORES
+    _deus_nome_pm = (ficha.cabecalho.deus or "").strip()
+    _dm_info = DADOS_DEUSES_MENORES.get(_deus_nome_pm)
+    if _dm_info and (_nomes_classes & {"Clérigo", "Druida", "Frade", "Paladino"}):
+        _st_div = int(_dm_info.get("status_divino") or 1)
+        _pm_dm = min(nivel_total, 1 + _st_div)
+        if _pm_dm > 0:
+            pm_calc.adicionar_bonus(
+                fonte=f"Devoção a Deus Menor ({_deus_nome_pm}, Status {_st_div})",
+                categoria="Devoção",
+                valor=_pm_dm,
+            )
 
     # Armadura de folhas (Heróis de Arton): +2 PM se treinado em Sobrevivência
     per_sobrev = ficha.pericias.get("Sobrevivência")

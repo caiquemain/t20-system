@@ -1,5 +1,5 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES } from '../components/ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem } from '../components/ToggleRestricaoDeuses';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
@@ -398,19 +398,20 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         const semFlag = atuais.filter((r: string) => r !== REGRA_DEUSES_LIVRES);
         updateFicha({ regras_opcionais_ativas: ativo ? [...semFlag, REGRA_DEUSES_LIVRES] : semFlag }, true);
     };
+    const incluirDeusesMenores = (ficha?.suplementos_ativos || []).includes(FONTE_DEUSES_MENORES);
+    const alternarDeusesMenores = (ativo: boolean) => {
+        if (!ficha) return;
+        const atuais = ficha.suplementos_ativos || [];
+        const semFlag = atuais.filter((s: string) => s !== FONTE_DEUSES_MENORES);
+        updateFicha({ suplementos_ativos: ativo ? [...semFlag, FONTE_DEUSES_MENORES] : semFlag }, true);
+    };
     const getDeusesPermitidos = () => {
         if (!ficha) return [];
         const raca = ficha.cabecalho.raca;
-        const classe = ficha.classes[0]?.nome;
-        if (deusesLivres || raca === 'Humano' || classe === 'Clérigo') return listaDeuses;
-        return listaDeuses.filter(nomeDeus => {
-            const dados = dadosDeuses[nomeDeus];
-            if (!dados) return false;
-            const permitidos = dados.devotos || [];
-            if (permitidos.includes("Todos") || permitidos.includes("Quaisquer") || permitidos.includes(raca) || permitidos.includes(classe)) return true;
-            if (nomeDeus === "Thwor" && ["Goblin", "Hobgoblin", "Bugbear", "Orc", "Ogro"].includes(raca)) return true;
-            return false;
-        });
+        const classe = ficha.classes[0]?.nome || '';
+        return listaDeuses.filter(nomeDeus =>
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres)
+        );
     };
     const deusesDisponiveis = getDeusesPermitidos();
         // 📖 Limite de magias conhecidas (badge do Grimório)
@@ -1046,7 +1047,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 selecionado={ficha.cabecalho.deus || ''}
                 permitirVazio={true}
                 labelVazio="Sem Devoção"
-                extraHeader={<ToggleRestricaoDeuses ativo={deusesLivres} onChange={alternarDeusesLivres} />}
+                extraHeader={
+                    <ToggleRestricaoDeuses
+                        ativo={deusesLivres}
+                        onChange={alternarDeusesLivres}
+                        incluirMenores={incluirDeusesMenores}
+                        onToggleMenores={alternarDeusesMenores}
+                    />
+                }
                 itens={deusesDisponiveis
                     .filter(d => entidadePermitidaPorSuplementos((dadosDeuses as any)?.[d]?.fonte, ficha.suplementos_ativos))
                     .map((d): EntityItem => {

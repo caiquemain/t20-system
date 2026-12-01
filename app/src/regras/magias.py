@@ -154,10 +154,26 @@ def calcular_circulo_maximo(classe: str, nivel: int) -> int:
 
 
 def calcular_circulo_maximo_ficha(ficha: Personagem) -> int:
-    """Maior círculo entre todas as classes do personagem (multiclasse) e poderes de magia racial (Glamour)."""
-    circ_classes = max(
-        [calcular_circulo_maximo(c.nome, c.nivel) for c in ficha.classes] or [0]
-    )
+    """Maior círculo entre todas as classes do personagem (multiclasse) e poderes de magia racial (Glamour).
+
+    Regra oficial (Guia de Deuses Menores, p. 4): conjuradores divinos (Clérigo,
+    Druida, Frade) devotos de um Deus Menor só acessam até o círculo igual ao
+    ``status_divino`` (1–5) da divindade.
+    """
+    from ..dados_deuses_menores import DADOS_DEUSES_MENORES
+    deus_nome = (getattr(ficha.cabecalho, "deus", "") or "").strip()
+    deus_menor = DADOS_DEUSES_MENORES.get(deus_nome)
+    teto_divino = int(deus_menor.get("status_divino") or 1) if deus_menor else None
+    classes_divinas = {"Clérigo", "Druida", "Frade"}
+
+    circs = []
+    for c in (ficha.classes or []):
+        circ = calcular_circulo_maximo(c.nome, c.nivel)
+        if teto_divino is not None and (c.nome or "") in classes_divinas:
+            circ = min(circ, teto_divino)
+        circs.append(circ)
+    circ_classes = max(circs or [0])
+
     nomes_habs = {h.nome for h in (ficha.habilidades or [])}
     circ_poderes = 0
     if "Glamour Maior" in nomes_habs:

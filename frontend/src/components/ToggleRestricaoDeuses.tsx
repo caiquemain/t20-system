@@ -1,33 +1,110 @@
 export const REGRA_DEUSES_LIVRES = 'deuses_sem_restricao_raca';
+export const FONTE_DEUSES_MENORES = 'Guia de Deuses Menores';
 
 interface Props {
     ativo: boolean;
     onChange: (ativo: boolean) => void;
+    incluirMenores?: boolean;
+    onToggleMenores?: (ativo: boolean) => void;
 }
 
-/** Regra de mesa: ignora a restrição de devoção por raça/classe. */
-export function ToggleRestricaoDeuses({ ativo, onChange }: Props) {
+const norm = (s: string) =>
+    (s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, '');
+
+const PLURAIS_CONHECIDOS: Record<string, string[]> = {
+    anao: ['anoes'],
+    cacador: ['cacadores'],
+    lutador: ['lutadores'],
+    treinador: ['treinadores'],
+    inventor: ['inventores'],
+    meioelfo: ['meioselfos'],
+    meioorc: ['meiosorcs'],
+    golem: ['golens'],
+    sereia: ['sereias', 'sereiastritoes'],
+    tritao: ['tritoes', 'sereiastritoes'],
+    moreau: ['moreaus'],
+};
+
+function casaDevoto(permitidoRaw: string, alvo: string): boolean {
+    if (!alvo) return false;
+    const p = norm(permitidoRaw);
+    const a = norm(alvo);
+    if (!p || !a) return false;
+    if (p === a || p === `${a}s` || p === `${a}es` || `${p}s` === a) return true;
+    const extras = PLURAIS_CONHECIDOS[a] || [];
+    if (extras.some(e => p === e || p.includes(e))) return true;
+    // Raças compostas como "Moreau (Lobo)" casam com "Moreau"
+    if (a.startsWith('moreau') && p.startsWith('moreau')) return true;
+    if (a.startsWith('nagah') && p.startsWith('nagah')) return true;
+    return false;
+}
+
+/** Verifica se a divindade (Maior ou Menor) aceita a raça/classe conforme T20 + Guia de Deuses Menores. */
+export function deusPermitidoParaPersonagem(
+    nomeDeus: string,
+    dados: any,
+    raca: string,
+    classe: string,
+    deusesLivres: boolean,
+): boolean {
+    if (!dados) return false;
+    if (deusesLivres || raca === 'Humano' || classe === 'Clérigo') return true;
+    const ehMenor = Boolean(dados.eh_deus_menor || dados.fonte === FONTE_DEUSES_MENORES);
+    // Guia de Deuses Menores (p. 4): todos os deuses menores podem ter clérigos e frades.
+    if (ehMenor && classe === 'Frade') return true;
+    const permitidos: string[] = dados.devotos || [];
+    for (const p of permitidos) {
+        const pl = (p || '').trim().toLowerCase();
+        if (pl === 'todos' || pl.startsWith('quaisquer')) return true;
+        if (casaDevoto(p, raca) || casaDevoto(p, classe)) return true;
+    }
+    if (nomeDeus === 'Thwor' && ['Goblin', 'Hobgoblin', 'Bugbear', 'Orc', 'Ogro'].includes(raca)) return true;
+    return false;
+}
+
+/** Controles do modal de Devoção: regra de mesa (sem restrição) + ativação de Deuses Menores. */
+export function ToggleRestricaoDeuses({ ativo, onChange, incluirMenores, onToggleMenores }: Props) {
+    const itemStyle = (marcado: boolean): React.CSSProperties => ({
+        display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 10,
+        padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
+        flex: '1 1 260px', boxSizing: 'border-box',
+        background: marcado ? 'rgba(255,215,0,0.12)' : 'rgba(255,255,255,0.04)',
+        border: marcado ? '1px solid #ffd700' : '1px solid #32385a',
+        color: marcado ? '#ffd700' : '#cbd5e1',
+        fontFamily: "'Inter Variable', system-ui, sans-serif",
+        fontSize: '0.84rem', textTransform: 'none',
+    });
+    const cbStyle: React.CSSProperties = {
+        width: 16, height: 16, minWidth: 16, margin: 0,
+        flex: '0 0 auto', accentColor: '#ffd700', cursor: 'pointer',
+    };
     return (
-        <label
-            title="No livro, cada divindade só aceita certas raças/classes. Marque para liberar todas (regra de mesa)."
-            style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 10,
-                margin: '8px 0', padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
-                width: '100%', boxSizing: 'border-box',
-                background: ativo ? 'rgba(255,215,0,0.12)' : 'rgba(255,255,255,0.04)',
-                border: ativo ? '1px solid #ffd700' : '1px solid #32385a',
-                color: ativo ? '#ffd700' : '#cbd5e1',
-                fontFamily: "'Inter Variable', system-ui, sans-serif",
-                fontSize: '0.85rem', textTransform: 'none',
-            }}
-        >
-            <input
-                type="checkbox"
-                checked={ativo}
-                onChange={e => onChange(e.target.checked)}
-                style={{ width: 16, height: 16, minWidth: 16, margin: 0, flex: '0 0 auto', accentColor: '#ffd700', cursor: 'pointer' }}
-            />
-            <span style={{ flex: 1, textAlign: 'left' }}>Remover restrição de divindades por raça/classe</span>
-        </label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '8px 0', width: '100%' }}>
+            <label
+                title="No livro, cada divindade só aceita certas raças/classes. Marque para liberar todas (regra de mesa)."
+                style={itemStyle(ativo)}
+            >
+                <input type="checkbox" checked={ativo} onChange={e => onChange(e.target.checked)} style={cbStyle} />
+                <span style={{ flex: 1, textAlign: 'left' }}>Remover restrição por raça/classe</span>
+            </label>
+            {onToggleMenores && (
+                <label
+                    title="Ativa o suplemento Guia de Deuses Menores (60 divindades). Conjuradores divinos ficam limitados ao círculo = Status Divino (1–5) e classes divinas ganham +(1+Status) PM no lugar do 2º poder."
+                    style={itemStyle(Boolean(incluirMenores))}
+                >
+                    <input
+                        type="checkbox"
+                        checked={Boolean(incluirMenores)}
+                        onChange={e => onToggleMenores(e.target.checked)}
+                        style={cbStyle}
+                    />
+                    <span style={{ flex: 1, textAlign: 'left' }}>Incluir Deuses Menores (Guia de Deuses Menores)</span>
+                </label>
+            )}
+        </div>
     );
 }

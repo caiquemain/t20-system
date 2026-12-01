@@ -85,15 +85,19 @@ def listar_itens():
 
 @router.get("/deuses")
 def listar_nomes_deuses():
-    return sorted(list(DADOS_DEUSES.keys()))
+    from src.dados_deuses_menores import DADOS_DEUSES_MENORES
+    return sorted(list(DADOS_DEUSES.keys()) + list(DADOS_DEUSES_MENORES.keys()))
 
 @router.get("/dados/deuses", tags=["Dados Estáticos"])
 def obter_detalhes_deuses():
-    return enriquecer_catalogo_com_fonte(DADOS_DEUSES, "deus")
+    from src.dados_deuses_menores import DADOS_DEUSES_MENORES
+    menores = {k: {**v, "eh_deus_menor": True} for k, v in DADOS_DEUSES_MENORES.items()}
+    return enriquecer_catalogo_com_fonte({**DADOS_DEUSES, **menores}, "deus")
 
 @router.get("/dados/poderes-concedidos", tags=["Dados Estáticos"])
 def listar_poderes_concedidos():
-    return enriquecer_catalogo_com_fonte(DADOS_PODERES_CONCEDIDOS, "poder_concedido")
+    from src.dados_deuses_menores import DADOS_PODERES_CONCEDIDOS_MENORES
+    return enriquecer_catalogo_com_fonte({**DADOS_PODERES_CONCEDIDOS, **DADOS_PODERES_CONCEDIDOS_MENORES}, "poder_concedido")
 
 @router.get("/poderes")
 def listar_poderes_categorizados():
