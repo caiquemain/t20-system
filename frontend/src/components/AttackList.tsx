@@ -170,11 +170,22 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
         const danoExibido = cfg?.formulaEfetiva || a.dano;
         const linhas: TooltipLinha[] = [];
 
+        const qtdDadosEfetivos = (ehMagia && cfg?.formulaEfetiva)
+            ? Array.from(cfg.formulaEfetiva.matchAll(/(\d+)d\d+/g))
+                .reduce((acc, m) => acc + parseInt(m[1], 10), 0)
+            : 0;
+
         if (a.dano_fontes && a.dano_fontes.length > 0) {
             const semTotal = a.dano_fontes.filter(f => !f.startsWith('Total:'));
             for (const f of semTotal) {
+                const texto = qtdDadosEfetivos > 0
+                    ? f.replace(
+                        /\(\+(\d+)\/dado × \d+\): \+\d+/,
+                        (_, porDado) => `(+${porDado}/dado × ${qtdDadosEfetivos}): +${Number(porDado) * qtdDadosEfetivos}`
+                    )
+                    : f;
                 linhas.push({
-                    texto: f,
+                    texto,
                     cor: f.startsWith('Base') || f.startsWith('Dado base') ? '#ffcc80' : '#81c784',
                 });
             }

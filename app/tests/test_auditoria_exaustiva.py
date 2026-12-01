@@ -386,3 +386,117 @@ def test_situacionais_pericias_rd_e_escala_tormenta():
     atualizar_ficha(f2)
     assert f2.pericias["Luta"].total == luta_off + 2
     assert len(SITUACIONAIS) >= 90
+
+
+def test_fase_1_5_foco_em_arma_lobo_solitario_abencoar_arma():
+    # Foco em Arma (+2 ataque só na arma escolhida) + Abençoar Arma (+1 passo) + Lobo Solitário (+1 Def/Perícias)
+    f = _ficha(classe="Guerreiro", nivel=5)
+    f.classes.append(ClasseInfo(nome="Clérigo", nivel=2))
+    f.inventario.equipamentos = [Item(nome="Espada longa", tipo="Arma", equipado=True)]
+    atualizar_ficha(f)
+    atq_sem_foco = int(next(a for a in f.combate.ataques if a.nome == "Espada longa").bonus_ataque)
+
+    f.habilidades.extend([
+        Habilidade(
+            nome="Foco em Arma", tipo="Poder Geral (Combate)",
+            efeitos={"arma_escolha_bonus_ataque": 2},
+            escolhas_aplicadas={"arma": "Espada longa"},
+        ),
+        Habilidade(nome="Lobo Solitário", tipo="Poder Geral (Destino)"),
+        Habilidade(nome="Abençoar Arma", tipo="Poder de Clérigo"),
+    ])
+    atualizar_ficha(f)
+    esp_off = next(a for a in f.combate.ataques if a.nome == "Espada longa")
+    assert int(esp_off.bonus_ataque) == atq_sem_foco + 2
+    assert esp_off.dano == "1d8"
+    def_off = f.status.defesa.total
+    perc_off = f.pericias["Percepção"].total
+
+    f.condicoes_ativas.extend([
+        id_toggle("Lobo Solitário", "sem_aliados"),
+        id_toggle("Abençoar Arma", "ativo"),
+    ])
+    atualizar_ficha(f)
+    esp_on = next(a for a in f.combate.ataques if a.nome == "Espada longa")
+    assert f.status.defesa.total == def_off + 1
+    assert f.pericias["Percepção"].total == perc_off + 1
+    assert esp_on.dano == "1d10"
+
+
+def test_fase_1_5_desejos_aspecto_inverno_bravata_explorador():
+    from src.regras.custo_magia import calcular_custo_magia
+
+    # Desejos (−1 PM com aprimoramento) + Aspecto do Inverno (+1/dado frio)
+    f = _ficha(raca="Qareen", classe="Druida", nivel=5)
+    f.habilidades.append(Habilidade(
+        nome="Aspecto do Inverno", tipo="Poder de Druida",
+        efeitos={"bonus_dano_dado_frio": 1},
+    ))
+    f.combate.magias.append(Magia(
+        nome="Seta Infalível de Talude", circulo=1, tipo="Arcana", escola="Evocação", custo_pm=1,
+        rolagem={"formula": "2d8", "tipo": "dano", "tipo_dano": "Frio"},
+    ))
+    atualizar_ficha(f)
+    atk_frio = next(a for a in f.combate.ataques if a.nome == "Seta Infalível de Talude")
+    assert atk_frio.dano == "2d8+2"
+    assert any("Aspecto do Inverno" in s for s in atk_frio.dano_fontes)
+
+    m = f.combate.magias[0]
+    custo_off = calcular_custo_magia(f, m, aprimoramentos_pm=3).total
+    f.condicoes_ativas.append(id_toggle("Desejos", "pedido"))
+    atualizar_ficha(f)
+    assert calcular_custo_magia(f, m, aprimoramentos_pm=3).total == custo_off - 1
+
+    # Bravata Audaz (+2 PM/nv Bucaneiro via toggle sit:)
+    fb = _ficha(classe="Bucaneiro", nivel=4)
+    fb.habilidades.append(Habilidade(
+        nome="Bravata Audaz", tipo="Poder de Bucaneiro",
+        efeitos={"pm_por_nivel_se_cumprida": 2},
+    ))
+    atualizar_ficha(fb)
+    pm_off = fb.status.pm.maximo
+    fb.condicoes_ativas.append(id_toggle("Bravata Audaz", "cumprida"))
+    atualizar_ficha(fb)
+    assert fb.status.pm.maximo == pm_off + 8
+
+    # Explorador (+SAB Defesa e 5 perícias via toggle sit:)
+    fc = _ficha(classe="Caçador", nivel=3)
+    fc.atributos_base.sabedoria = 4
+    fc.habilidades.append(Habilidade(
+        nome="Explorador", tipo="Habilidade de Classe",
+        efeitos={"explorador_terreno": True},
+    ))
+    atualizar_ficha(fc)
+    def_off = fc.status.defesa.total
+    sob_off = fc.pericias["Sobrevivência"].total
+    fc.condicoes_ativas.append(id_toggle("Explorador", "terreno"))
+    atualizar_ficha(fc)
+    assert fc.status.defesa.total == def_off + 4
+    assert fc.pericias["Sobrevivência"].total == sob_off + 4
+
+
+def test_fase_1_5_persistencia_round_trip():
+    """Simula salvar -> recarregar (F5): toggles, regras de mesa, escolhas e spell_configs sobrevivem."""
+    f = _ficha(raca="Humano", classe="Frade", nivel=3, deus="Lena")
+    f.regras_opcionais_ativas = ["deuses_sem_restricao_raca"]
+    f.condicoes_ativas = [id_toggle("Lobo Solitário", "sem_aliados")]
+    f.escolhas_atributos_raciais = ["sab", "car", "int"]
+    f.combate.spell_configs = {
+        "Curar Ferimentos": {
+            "aprimoramentosQtd": {"1": 2},
+            "metamagiasAtivas": {},
+            "comoRitual": False,
+            "truqueAtivo": False,
+            "formulaEfetiva": "4d8+15",
+            "custoTotalPm": 2,
+        }
+    }
+    atualizar_ficha(f)
+    payload = f.model_dump()
+    recarregada = atualizar_ficha(Personagem(**payload))
+    assert recarregada.regras_opcionais_ativas == ["deuses_sem_restricao_raca"]
+    assert id_toggle("Lobo Solitário", "sem_aliados") in recarregada.condicoes_ativas
+    assert recarregada.escolhas_atributos_raciais == ["sab", "car", "int"]
+    assert recarregada.combate.spell_configs["Curar Ferimentos"]["aprimoramentosQtd"] == {"1": 2}
+    assert recarregada.combate.spell_configs["Curar Ferimentos"]["custoTotalPm"] == 2
+

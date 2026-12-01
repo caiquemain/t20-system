@@ -42,6 +42,57 @@ const METAMAGIAS_PODERES = [
     { nome: 'Magia Acelerada', pm: 4, resumo: 'Muda execução para ação livre (1x/rodada)' },
 ];
 
+/** Recalcula formulaEfetiva e custoTotalPm de uma configuração salva usando o estado atual da ficha. */
+export function recalcularSpellRollConfig(magia: Magia, ficha: any, cfg: Partial<SpellRollConfig>): SpellRollConfig {
+    const aprimoramentosQtd = cfg.aprimoramentosQtd || {};
+    const metamagiasAtivas = cfg.metamagiasAtivas || {};
+    const comoRitual = Boolean(cfg.comoRitual);
+    const truqueAtivo = Boolean(cfg.truqueAtivo);
+
+    const nomesHabs = new Set((ficha?.habilidades || []).map((h: any) => (h?.nome || '').trim()));
+    const pmAprimoramentos = truqueAtivo
+        ? 0
+        : (magia.aprimoramentos || []).reduce((acc, ap, idx) => {
+            const qtd = Number((aprimoramentosQtd as any)[idx] || 0);
+            if (!qtd) return acc;
+            return acc + parseCustoAprimoramento(ap.custo).pm * qtd;
+        }, 0);
+    const pmMetamagias = truqueAtivo
+        ? 0
+        : METAMAGIAS_PODERES
+            .filter(m => nomesHabs.has(m.nome))
+            .reduce((acc, m) => acc + (metamagiasAtivas[m.nome] ? m.pm : 0), 0);
+
+    const custoTotalPm = truqueAtivo
+        ? 0
+        : calcularCustoMagiaView(magia, ficha, pmAprimoramentos + pmMetamagias).total;
+
+    const bonusDanoMagias = Number(ficha?.combate?.bonus_dano_magias || 0);
+    const formulaBase = magia.rolagem?.formula || extrairFormulaDeTexto(magia.descricao);
+    const tipoRolagem = magia.rolagem?.tipo || (/cura|recupera/i.test(magia.descricao) ? 'cura' : 'dano');
+    const ataqueCura: any = tipoRolagem === 'cura'
+        ? (ficha?.combate?.ataques || []).find((a: any) => a.nome === magia.nome)
+        : null;
+    const formulaSemBonusCura = aplicarAprimoramentosNaFormula(
+        formulaBase,
+        magia.aprimoramentos || [],
+        aprimoramentosQtd,
+        truqueAtivo,
+        tipoRolagem === 'dano' ? bonusDanoMagias : 0
+    );
+    let bonusCuraExtra = 0;
+    if (ataqueCura && !truqueAtivo && formulaSemBonusCura) {
+        const dados = Array.from(formulaSemBonusCura.matchAll(/(\d+)d\d+/g))
+            .reduce((acc, m) => acc + parseInt(m[1], 10), 0);
+        bonusCuraExtra = Number(ataqueCura.cura_bonus_fixo || 0) + Number(ataqueCura.cura_bonus_por_dado || 0) * dados;
+    }
+    const formulaEfetiva = bonusCuraExtra
+        ? aplicarAprimoramentosNaFormula(formulaBase, magia.aprimoramentos || [], aprimoramentosQtd, truqueAtivo, bonusCuraExtra)
+        : formulaSemBonusCura;
+
+    return { aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaEfetiva, custoTotalPm };
+}
+
 export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
     magia,
     onClose,
@@ -72,7 +123,6 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
         setUltimoRoll(null);
     }, [magia?.nome]);
 
-    const custoBaseView = useMemo(() => (magia ? calcularCustoMagiaView(magia, ficha) : { total: 0, fontes: [] }), [magia, ficha]);
     const limiteView = useMemo(() => calcularLimitePmMagiaView(ficha, comoRitual), [ficha, comoRitual]);
 
     const nomesHabs = useMemo(
@@ -97,14 +147,24 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
         ? 0
         : metamagiasDisponiveis.reduce((acc, m) => acc + (metamagiasAtivas[m.nome] ? m.pm : 0), 0);
 
-    const custoTotalPm = truqueAtivo ? 0 : custoBaseView.total + pmAprimoramentos + pmMetamagias;
+    const custoBaseView = useMemo(
+        () => (magia ? calcularCustoMagiaView(magia, ficha, pmAprimoramentos + pmMetamagias) : { total: 0, fontes: [] }),
+        [magia, ficha, pmAprimoramentos, pmMetamagias]
+    );
+
+    const custoTotalPm = truqueAtivo ? 0 : custoBaseView.total;
     const acimaLimitePm = !truqueAtivo && custoTotalPm > limiteView.limite;
 
     const bonusDanoMagias = Number(ficha?.combate?.bonus_dano_magias || 0);
     const formulaBase = magia ? (magia.rolagem?.formula || extrairFormulaDeTexto(magia.descricao)) : null;
     const tipoRolagem = magia ? (magia.rolagem?.tipo || (/cura|recupera/i.test(magia.descricao) ? 'cura' : 'dano')) : 'dano';
     const tipoDano = magia?.rolagem?.tipo_dano || '';
-    const formulaFinal = magia
+    // Cura: bônus fixos (Cura Gentil) e por dado (Colégio Real, Mago Branco, Aura Restauradora) vindos do backend,
+    // aplicados sobre a fórmula já com aprimoramentos (mais dados => mais bônus por dado).
+    const ataqueCura: any = magia && tipoRolagem === 'cura'
+        ? (ficha?.combate?.ataques || []).find((a: any) => a.nome === magia.nome)
+        : null;
+    const formulaSemBonusCura = magia
         ? aplicarAprimoramentosNaFormula(
             formulaBase,
             magia.aprimoramentos || [],
@@ -112,6 +172,23 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
             truqueAtivo,
             tipoRolagem === 'dano' ? bonusDanoMagias : 0
         )
+        : null;
+    const bonusCuraExtra = (() => {
+        if (!ataqueCura || truqueAtivo || !formulaSemBonusCura) return 0;
+        const dados = Array.from(formulaSemBonusCura.matchAll(/(\d+)d\d+/g))
+            .reduce((acc, m) => acc + parseInt(m[1], 10), 0);
+        return Number(ataqueCura.cura_bonus_fixo || 0) + Number(ataqueCura.cura_bonus_por_dado || 0) * dados;
+    })();
+    const formulaFinal = magia
+        ? (bonusCuraExtra
+            ? aplicarAprimoramentosNaFormula(
+                formulaBase,
+                magia.aprimoramentos || [],
+                aprimoramentosQtd,
+                truqueAtivo,
+                bonusCuraExtra
+            )
+            : formulaSemBonusCura)
         : null;
 
     // Sincroniza configuração atual com a lista externa de Ataques
@@ -365,6 +442,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                                     <>
                                                         <button
                                                             type="button"
+                                                            className="btn-step"
                                                             onClick={() => handleToggleAprimoramento(idx, false, -1)}
                                                             disabled={qtd === 0}
                                                             style={{ width: 22, height: 22, background: '#2a2a2a', color: '#fff', border: '1px solid #444', borderRadius: 3, cursor: qtd ? 'pointer' : 'not-allowed' }}
@@ -372,6 +450,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                                         <span style={{ color: '#ce93d8', fontWeight: 'bold', fontSize: '0.8rem', minWidth: 16, textAlign: 'center' }}>{qtd}</span>
                                                         <button
                                                             type="button"
+                                                            className="btn-step"
                                                             onClick={() => handleToggleAprimoramento(idx, false, 1)}
                                                             style={{ width: 22, height: 22, background: '#2a2a2a', color: '#fff', border: '1px solid #444', borderRadius: 3, cursor: 'pointer' }}
                                                         >+</button>

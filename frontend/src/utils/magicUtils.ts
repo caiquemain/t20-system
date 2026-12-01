@@ -106,11 +106,11 @@ export function calcularLimitePmMagiaView(ficha: any, comoRitual = false) {
     };
 }
 
-export function calcularCustoMagiaView(magia: any, ficha: any) {
+export function calcularCustoMagiaView(magia: any, ficha: any, pmExtras = 0) {
     const circ = parseInt(String(magia?.circulo), 10) || 1;
     const base = CUSTO_POR_CIRCULO[circ] ?? 1;
     const fontes: { label: string; valor: number }[] = [{ label: `Custo do ${circ}º círculo (Tabela 4-1)`, valor: base }];
-    let total = base;
+    let total = base + pmExtras;
     const nomeMagiaLow = (magia?.nome || '').trim().toLowerCase();
     const tipoMagiaLow = (magia?.tipo || '').trim().toLowerCase();
     const escolaMagia = (magia?.escola || '').trim();
@@ -138,6 +138,26 @@ export function calcularCustoMagiaView(magia: any, ficha: any) {
         }
     }
 
+    // Mago Branco (Frade): magias de cura de luz custam −1 PM
+    const rolMagia: any = magia?.rolagem || {};
+    if (String(rolMagia.tipo || '').toLowerCase() === 'cura' && /^luz/i.test(String(rolMagia.tipo_dano || '').trim())) {
+        for (const hab of ficha?.habilidades || []) {
+            const red = Number((hab.efeitos || {}).reducao_pm_cura_luz || 0);
+            if (red) {
+                total -= red;
+                fontes.push({ label: `${hab.nome} (−${red} PM)`, valor: -red });
+                break;
+            }
+        }
+    }
+
+    // Linhagem Dracônica Aprimorada (reducao_pm_tipo)
+    const redTipo = Number(ficha?.combate?.reducao_pm_tipo?.[tipoMagiaLow] || 0);
+    if (redTipo > 0) {
+        total -= redTipo;
+        fontes.push({ label: `Linhagem Dracônica (${tipoMagiaLow}, −${redTipo} PM)`, valor: -redTipo });
+    }
+
     // Mestre em Escola (custo_por_escola negativo)
     const redEscola = Number(ficha?.combate?.custo_por_escola?.[escolaMagia] || 0);
     if (redEscola < 0) {
@@ -153,6 +173,18 @@ export function calcularCustoMagiaView(magia: any, ficha: any) {
     );
     const ehArcana = tipoMagiaLow.includes('arcan') || tipoMagiaLow.includes('universal');
     const ehDivina = tipoMagiaLow.includes('divin') || tipoMagiaLow.includes('universal');
+
+    // Linhagem Abençoada Aprimorada: magias divinas de círculo <= Sabedoria custam -1 PM
+    if (ehDivina && (ficha?.habilidades || []).some(
+        (h: any) => (h?.nome || '') === 'Linhagem Abençoada' && (h?.efeitos || {}).linhagem_abencoada_aprimorada
+    )) {
+        const sabVal = Number(ficha?.atributos?.sabedoria || 0);
+        if (circ <= sabVal) {
+            total -= 1;
+            fontes.push({ label: 'Linhagem Abençoada Aprimorada (−1 PM)', valor: -1 });
+        }
+    }
+
     if (equipados.has('cajado do poder') && ehArcana) {
         total -= 1;
         fontes.push({ label: 'Cajado do poder (−1 PM)', valor: -1 });
@@ -166,8 +198,54 @@ export function calcularCustoMagiaView(magia: any, ficha: any) {
         fontes.push({ label: 'Medalhão de prata (−1 PM)', valor: -1 });
     }
 
-    // Condição Alquebrado (+1 PM)
     const conds: string[] = (ficha?.condicoes_ativas || []).map((c: string) => (c || '').toLowerCase());
+
+    // Símbolo Sagrado Energizado (Clérigo): -1 PM em magias divinas
+    if (conds.includes('simbolo_energizado') && ehDivina) {
+        for (const hab of ficha?.habilidades || []) {
+            const redSimb = Number((hab.efeitos || {}).reducao_pm_magias_divinas_energizado || 0);
+            if (redSimb) {
+                total -= redSimb;
+                fontes.push({ label: `Símbolo Sagrado Energizado (−${redSimb} PM)`, valor: -redSimb });
+                break;
+            }
+        }
+    }
+
+    // Força da Natureza (Druida 20º): -2 PM (-4 PM em terrenos naturais)
+    for (const hab of ficha?.habilidades || []) {
+        if ((hab.efeitos || {}).forca_da_natureza || (hab.nome || '') === 'Força da Natureza') {
+            const redFn = conds.includes('terreno_natural') ? 4 : 2;
+            total -= redFn;
+            fontes.push({ label: `Força da Natureza (−${redFn} PM)`, valor: -redFn });
+            break;
+        }
+    }
+
+    // Artista Completo (Bardo 20º): sob Inspiração, custo reduzido pela metade após aprimoramentos e reduções
+    if (conds.includes('inspiracao')) {
+        const temArtista = (ficha?.habilidades || []).some(
+            (hab: any) => (hab.efeitos || {}).reducao_custo_inspiracao_metade
+                || (hab.efeitos || {}).artista_completo
+                || (hab.nome || '') === 'Artista Completo'
+        );
+        if (temArtista && total > 0) {
+            const antes = total;
+            total = Math.floor(total / 2);
+            fontes.push({ label: 'Artista Completo (×0.5 sob Inspiração)', valor: total - antes });
+        }
+    }
+
+    // Modificadores situacionais ativos com custo_pm_magias (ex.: Desejos −1 PM)
+    for (const sit of ficha?.combate?.situacionais || []) {
+        const deltaPm = Number(sit?.ativo ? sit?.mods?.custo_pm_magias || 0 : 0);
+        if (deltaPm) {
+            total += deltaPm;
+            fontes.push({ label: `${sit.habilidade}: ${sit.rotulo}`, valor: deltaPm });
+        }
+    }
+
+    // Condição Alquebrado (+1 PM)
     if (conds.includes('alquebrado')) {
         total += 1;
         fontes.push({ label: 'Condição: Alquebrado (+1 PM)', valor: 1 });

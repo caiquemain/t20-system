@@ -215,6 +215,9 @@ class Ataque(BaseModel):
     fonte: Optional[str] = None  # Origem: "Racial" | "Poder" | "Classe" | None (manual/equipamento)
     cd_fontes: List[str] = Field(default_factory=list)
     dano_fontes: List[str] = Field(default_factory=list)
+    # Magias de cura: bônus que o frontend soma à fórmula final (já com aprimoramentos)
+    cura_bonus_fixo: int = 0
+    cura_bonus_por_dado: int = 0
     critico_fontes: List[str] = Field(default_factory=list)
 
 class Magia(BaseModel):
@@ -273,6 +276,7 @@ class Combate(BaseModel):
     limite_pm_magia: int = 1
     limite_pm_ritual: Optional[int] = None
     bonus_dano_dado_tipo: Optional[Dict[str, int]] = None
+    spell_configs: Dict[str, Any] = Field(default_factory=dict)
 
     bonus_dano_magias: Optional[int] = None
     # Bônus de dano que se aplicam a QUALQUER ataque (ex.: Instinto Selvagem

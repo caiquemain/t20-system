@@ -209,6 +209,20 @@ def calcular_pv_pm(ficha: Personagem):
             valor=2 * patamares,
         )
 
+    # Guia de Deuses Menores (p. 4): devotos de classes divinas recebem 1 poder
+    # concedido e, no lugar do 2º poder, PM adicionais = min(nível, 1 + status_divino).
+    from ..dados_deuses_menores import DADOS_DEUSES_MENORES
+    _deus_nome_pm = (ficha.cabecalho.deus or "").strip()
+    _dm_info = DADOS_DEUSES_MENORES.get(_deus_nome_pm)
+    if _dm_info and (_nomes_classes & {"Clérigo", "Druida", "Frade", "Paladino"}):
+        _st_div = int(_dm_info.get("status_divino") or 1)
+        _pm_dm = min(nivel_total, 1 + _st_div)
+        if _pm_dm > 0:
+            pm_calc.adicionar_bonus(
+                fonte=f"Devoção a Deus Menor ({_deus_nome_pm}, Status {_st_div})",
+                categoria="Devoção",
+                valor=_pm_dm,
+            )
 
     # Armadura de folhas (Heróis de Arton): +2 PM se treinado em Sobrevivência
     per_sobrev = ficha.pericias.get("Sobrevivência")
@@ -267,7 +281,8 @@ def calcular_pv_pm(ficha: Personagem):
 
         # Bravata Audaz (Bucaneiro, T20 p.47): se cumprida, +2 PM por nível de bucaneiro
         pm_bravata = efeitos.get("pm_por_nivel_se_cumprida")
-        if pm_bravata and "bravata_audaz" in (getattr(ficha, "condicoes_ativas", None) or []):
+        conds_pm = set(getattr(ficha, "condicoes_ativas", None) or [])
+        if pm_bravata and ({"bravata_audaz", "sit:bravata_audaz:cumprida"} & conds_pm):
             nivel_buc = next((int(c.nivel or 0) for c in (ficha.classes or []) if (c.nome or "") == "Bucaneiro"), nivel_total)
             if nivel_buc > 0:
                 pm_calc.adicionar_bonus(
@@ -293,6 +308,12 @@ def calcular_pv_pm(ficha: Personagem):
             categoria="Poder",
             valor=bonus_virtudes
         )
+
+    # Situacionais de PM por patamar (ex.: Nobre Zakharoviano +2 PM/patamar)
+    from .situacionais import somar_alvo as _somar_sit_pm_pat
+    patamar = 1 if nivel_total <= 4 else (2 if nivel_total <= 10 else (3 if nivel_total <= 16 else 4))
+    for fonte_sit, v_pat in _somar_sit_pm_pat(ficha, "pm_por_patamar"):
+        pm_calc.adicionar_bonus(fonte=fonte_sit, categoria="Situacional", valor=int(v_pat) * patamar)
 
     # Chapéu arcano (T20 JdA p.159): +1 PM se possuir Caminho do Arcanista
     equipados_low = {
@@ -498,8 +519,16 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                 valor=2
             )
 
+        # Conforto do Aço (Heróis de Arton): +2 Defesa usando armadura pesada
+        if usa_pesada and efeitos.get("defesa_bonus_armadura_pesada"):
+            defesa_calc.adicionar_bonus(
+                fonte=f"Poder: {hab.nome}",
+                categoria="Poder",
+                valor=int(efeitos["defesa_bonus_armadura_pesada"]),
+            )
+
         # Explorador (Caçador, T20 p.51): +Sab (mínimo +1) na Defesa no terreno escolhido
-        if efeitos.get("explorador_terreno") and "terreno_explorador" in condicoes_ativas:
+        if efeitos.get("explorador_terreno") and ({"terreno_explorador", "sit:explorador:terreno"} & set(condicoes_ativas)):
             mod_sab = max(1, calcular_modificador(ficha.atributos.sabedoria))
             defesa_calc.adicionar_bonus(
                 fonte="Poder: Explorador (terreno)",
@@ -837,7 +866,8 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             for h in ficha.habilidades
         )
         if not tem_imunidade:
-            deslocamento_calc.total -= 3
+            desl = max(0, desl - 3)
+            deslocamento_calc.total = desl
             deslocamento_calc.fontes.append(FonteBonus(
                 fonte="Armadura Pesada", categoria="Equipamento",
                 valor=-3, descricao="Reduz deslocamento em 3m"
@@ -850,7 +880,8 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             for h in ficha.habilidades
         )
         if not tem_imunidade:
-            deslocamento_calc.total -= 3
+            desl = max(0, desl - 3)
+            deslocamento_calc.total = desl
             deslocamento_calc.fontes.append(FonteBonus(
                 fonte="Sobrecarga", categoria="Inventário",
                 valor=-3, descricao="Reduz deslocamento em 3m"

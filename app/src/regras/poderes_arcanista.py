@@ -3,6 +3,7 @@ from ..dados_familiares import FAMILIARES_ARCANOS
 from ..dados_progressao_magias import MAPA_SUBCLASSE_PARA_CLASSE
 from .status import calcular_pv_pm
 from .utils import calcular_modificador
+from .custo_magia import eh_cura_luz
 import logging
 
 logger = logging.getLogger("RegrasT20")
@@ -63,15 +64,22 @@ def aplicar_poderes_arcanista(ficha: Personagem):
         elif nome == "Arcano de Batalha":
             ficha.combate.bonus_dano_magias += mod_attr
         
-        # Aumento de Atributo
+        # Aumento de Atributo (T20 JdA p.129: máx. 1x por patamar no mesmo atributo)
         elif nome == "Aumento de Atributo":
             attr_escolhido = escolhas.get("atributo")
+            nv_tot = int(getattr(ficha.cabecalho, "nivel_total", 1) or 1)
+            lim_pat = 1 if nv_tot <= 4 else (2 if nv_tot <= 10 else (3 if nv_tot <= 16 else 4))
             if attr_escolhido and attr_escolhido in ficha.atributos_calc:
-                ficha.atributos_calc[attr_escolhido].adicionar_bonus(
-                    fonte="Poder: Aumento de Atributo",
-                    categoria="Poder",
-                    valor=1
+                ja_aplicados = sum(
+                    1 for b in ficha.atributos_calc[attr_escolhido].fontes
+                    if b.fonte == "Poder: Aumento de Atributo"
                 )
+                if ja_aplicados < lim_pat:
+                    ficha.atributos_calc[attr_escolhido].adicionar_bonus(
+                        fonte="Poder: Aumento de Atributo",
+                        categoria="Poder",
+                        valor=1
+                    )
         
         # Conhecimento Mágico
         elif nome == "Conhecimento Mágico":
@@ -544,16 +552,38 @@ def sincronizar_ataques_magicos(ficha: Personagem):
 
         if tipo_rol == "cura":
             bonus_cura_total = 0
+            bonus_fixo_cura = 0
+            bonus_por_dado = 0
             dano_fontes: List[str] = [f"Base ({m.nome}): {formula_base}"]
             if tem_cura_gentil and car_mod > 0:
                 bonus_cura_total += car_mod
+                bonus_fixo_cura += car_mod
                 dano_fontes.append(f"Cura Gentil (Carisma): +{car_mod}")
             if tem_colegio_real:
                 m_dados = _re.search(r"(\d+)d\d+", formula_base)
                 qtd_dados_cura = int(m_dados.group(1)) if m_dados else 1
                 bonus_col = 2 * qtd_dados_cura
                 bonus_cura_total += bonus_col
+                bonus_por_dado += 2
                 dano_fontes.append(f"Estudante do Colégio Real (+2/dado × {qtd_dados_cura}): +{bonus_col}")
+            if eh_cura_luz(m):
+                for hab_mb in ficha.habilidades:
+                    v_mb = (hab_mb.efeitos or {}).get("cura_luz_bonus_por_dado")
+                    if v_mb:
+                        m_d = _re.search(r"(\d+)d\d+", formula_base)
+                        qtd_d = int(m_d.group(1)) if m_d else 1
+                        bonus_cura_total += int(v_mb) * qtd_d
+                        bonus_por_dado += int(v_mb)
+                        dano_fontes.append(f"{hab_mb.nome} (+{int(v_mb)}/dado × {qtd_d}): +{int(v_mb) * qtd_d}")
+                        break
+            if "Aura Restauradora" in nomes_habs or any(
+                (h.efeitos or {}).get("cura_bonus_por_dado_aura") for h in (ficha.habilidades or [])
+            ):
+                m_d = _re.search(r"(\d+)d\d+", formula_base)
+                qtd_d = int(m_d.group(1)) if m_d else 1
+                bonus_cura_total += qtd_d
+                bonus_por_dado += 1
+                dano_fontes.append(f"Aura Restauradora (+1/dado × {qtd_d}): +{qtd_d}")
             formula_final = f"{formula_base}+{bonus_cura_total}" if bonus_cura_total > 0 else formula_base
             dano_fontes.append(f"Total: {formula_final}")
 
@@ -568,6 +598,8 @@ def sincronizar_ataques_magicos(ficha: Personagem):
                 especial=f"Magia • {m.circulo}º Círculo ({custo_pm} PM) • Cura",
                 cd_fontes=["Magia de Cura — recupera PV diretamente (sem teste de resistência)."],
                 dano_fontes=dano_fontes,
+                cura_bonus_fixo=bonus_fixo_cura,
+                cura_bonus_por_dado=bonus_por_dado,
             ))
             continue
 
@@ -587,8 +619,34 @@ def sincronizar_ataques_magicos(ficha: Personagem):
             ))
             continue
 
-        dano_final = f"{formula_base}+{bonus_dano_mag}" if bonus_dano_mag > 0 else formula_base
         tipo_dano = str(rol.get("tipo_dano") or "Essência")
+        tipo_dano_low = tipo_dano.strip().lower()
+        bonus_por_dado_elem = 0
+        fontes_elem: List[str] = []
+        m_dados_mag = _re.search(r"(\d+)d\d+", formula_base)
+        qtd_dados_mag = int(m_dados_mag.group(1)) if m_dados_mag else 1
+
+        mapa_elem = getattr(ficha.combate, "bonus_dano_dado_tipo", None) or {}
+        for k_elem, v_elem in mapa_elem.items():
+            if k_elem and k_elem.strip().lower() == tipo_dano_low and int(v_elem or 0) > 0:
+                b_el = int(v_elem) * qtd_dados_mag
+                bonus_por_dado_elem += b_el
+                fontes_elem.append(f"Linhagem Elemental ({k_elem}, +{int(v_elem)}/dado × {qtd_dados_mag}): +{b_el}")
+        if tipo_dano_low == "frio":
+            for hab_f in (ficha.habilidades or []):
+                v_frio = (hab_f.efeitos or {}).get("bonus_dano_dado_frio")
+                if v_frio:
+                    b_fr = int(v_frio) * qtd_dados_mag
+                    bonus_por_dado_elem += b_fr
+                    fontes_elem.append(f"{hab_f.nome} (+{int(v_frio)}/dado × {qtd_dados_mag}): +{b_fr}")
+                    break
+
+        bonus_dano_total = bonus_dano_mag + bonus_por_dado_elem
+        eh_arcana_mag = "arcan" in str(m.tipo or dados_m.get("tipo") or "").lower()
+        if eh_arcana_mag and ("Origem Regional: Recruta Arcano" in nomes_habs or ficha.cabecalho.origem == "Recruta Arcano"):
+            bonus_dano_total += 1
+            fontes_elem.append("Origem Regional: Recruta Arcano (+1 dano arcano): +1")
+        dano_final = f"{formula_base}+{bonus_dano_total}" if bonus_dano_total > 0 else formula_base
         res_txt = (m.resistencia or dados_m.get("resistencia") or "").strip()
         teste = _extrair_teste_resistencia(res_txt)
         cd = calcular_cd_magia(ficha, m) if (m.atributo_chave or "").strip() else int(ficha.combate.cd_magias or 10)
@@ -625,6 +683,7 @@ def sincronizar_ataques_magicos(ficha: Personagem):
         dano_fontes = [f"Base ({m.nome}): {formula_base}"]
         if bonus_dano_mag > 0:
             dano_fontes.append(f"Bônus de dano mágico (poderes/itens): +{bonus_dano_mag}")
+        dano_fontes.extend(fontes_elem)
         dano_fontes.append(f"Total: {dano_final}")
 
         ficha.combate.ataques.append(Ataque(

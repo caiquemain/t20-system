@@ -39,14 +39,15 @@ interface EntitySelectorModalProps {
     permitirVazio?: boolean;
     labelVazio?: string;
     filtroAtributos?: boolean;
+    extraHeader?: React.ReactNode;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
     aberto, titulo, iconeTitulo, itens, selecionado,
     onConfirm, onFechar, permitirVazio = false, labelVazio = 'Nenhum',
-    filtroAtributos = false,
+    filtroAtributos = false, extraHeader,
 }) => {
     const [busca, setBusca] = useState('');
     const [filtroFonte, setFiltroFonte] = useState<string>('TODOS');
@@ -216,6 +217,8 @@ export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
                         })}
                     </div>
                 )}
+
+                {extraHeader}
 
                 {/* Barra de Filtro por Bônus de Atributo */}
                 {filtroAtributos && (

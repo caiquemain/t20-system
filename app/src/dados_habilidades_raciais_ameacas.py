@@ -765,7 +765,7 @@ DADOS_HABILIDADES_RACIAIS_AMEACAS = {
         "tipo": "Racial",
         "fonte": _F,
         "descricao": "Você soma seu Carisma em testes de Constituição para estabilizar sangramento e em Acrobacia e, se estiver consciente em uma queda, reduz o dano dela em 3d6.",
-        "efeitos": {},
+        "efeitos": {"pericia_soma_atributo": {"Acrobacia": "car"}},
     },
     "Sentidos_Felinos_Moreau_Gato": {
         "nome": "Sentidos Felinos",

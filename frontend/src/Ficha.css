@@ -473,6 +473,11 @@
     border-radius: 6px;
     padding: 10px;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
 }
 
 .stat-value {
@@ -483,9 +488,13 @@
 }
 
 .stat-label {
+    display: block;
+    font-family: var(--font-leitura);
     font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #777;
+    color: #888;
 }
 
 /* --- PERÍCIAS --- */

@@ -15,7 +15,7 @@ interface EntityDetailPanelProps {
     onConfirm?: () => void;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /**
  * Painel lateral de detalhes ricos para EntitySelectorModal e SelectionModal.

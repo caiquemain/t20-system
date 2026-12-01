@@ -169,6 +169,8 @@ export interface Ataque {
     alcance: string;
     cd_fontes?: string[];
     dano_fontes?: string[];
+    cura_bonus_fixo?: number;
+    cura_bonus_por_dado?: number;
     critico_fontes?: string[];
 }
 
@@ -218,6 +220,7 @@ circulo_maximo: number;
     fluxo_de_mana?: number;
     foco_vital?: number;
     bonus_ataque_arma?: Record<string, number>;
+    spell_configs?: Record<string, any>;
     bonus_dano_arma?: Record<string, number>;
     passo_dano_arremesso?: number;
 }

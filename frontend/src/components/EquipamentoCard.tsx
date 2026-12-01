@@ -286,9 +286,9 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                         )}
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                        <button onClick={() => alterarQuantidade(i, -1)} style={{ background: '#333', border: 'none', color: 'white', width: 20, height: 20, borderRadius: 3, cursor: 'pointer' }}>−</button>
+                                        <button className="btn-step" onClick={() => alterarQuantidade(i, -1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>−</button>
                                         <span style={{ fontSize: '0.9rem', minWidth: 20, textAlign: 'center' }}>{item.qtd}</span>
-                                        <button onClick={() => alterarQuantidade(i, 1)} style={{ background: '#333', border: 'none', color: 'white', width: 20, height: 20, borderRadius: 3, cursor: 'pointer' }}>+</button>
+                                        <button className="btn-step" onClick={() => alterarQuantidade(i, 1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>+</button>
                                     </div>
                                     {!ehGeral && (
                                         <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '4px 10px', borderRadius: 3, cursor: 'pointer', fontSize: '0.8rem' }}>

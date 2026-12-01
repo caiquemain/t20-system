@@ -123,6 +123,16 @@ def calcular_limite_pm_magia(ficha: Personagem, como_ritual: bool = False) -> di
     }
 
 
+def eh_cura_luz(magia) -> bool:
+    """Magia de cura cujo tipo de dano/energia é luz (alvo do poder Mago Branco)."""
+    rol = getattr(magia, "rolagem", None)
+    if not isinstance(rol, dict) or not rol:
+        from ..dados_magias import DADOS_MAGIAS
+        rol = (DADOS_MAGIAS.get(getattr(magia, "nome", "")) or {}).get("rolagem") or {}
+    return (str(rol.get("tipo") or "").lower() == "cura"
+            and str(rol.get("tipo_dano") or "").strip().lower() in ("luz", "luz sagrada"))
+
+
 def calcular_custo_magia(ficha: Personagem, magia,
                          aprimoramentos_pm: int = 0,
                          eh_truque: bool = False,
@@ -169,6 +179,15 @@ def calcular_custo_magia(ficha: Personagem, magia,
             if alvo_foco and str(alvo_foco).strip().lower() == (magia.nome or "").strip().lower():
                 total -= 1
                 calc.adicionar_bonus("Poder: Foco em Magia (−1 PM)", "Poder", -1)
+
+    # Mago Branco (Frade): magias de cura de luz custam -1 PM
+    if eh_cura_luz(magia):
+        for hab in ficha.habilidades:
+            red_mb = (hab.efeitos or {}).get("reducao_pm_cura_luz")
+            if red_mb:
+                total -= int(red_mb)
+                calc.adicionar_bonus(f"{hab.nome} (−{int(red_mb)} PM)", "Poder", -int(red_mb))
+                break
 
     # Reduções se a magia já é conhecida de outra fonte (Qareen/Sereia/Bardo)
     for hab in ficha.habilidades:
@@ -262,6 +281,12 @@ def calcular_custo_magia(ficha: Personagem, magia,
             antes = total
             total = math.floor(total / 2)
             calc.adicionar_bonus("Artista Completo (×0.5 sob Inspiração)", "Multiplicativo", total - antes)
+
+    # Modificadores situacionais de custo em PM (ex.: Desejos −1 PM)
+    from .situacionais import somar_alvo as _somar_sit_pm
+    for fonte_sit, delta_pm in _somar_sit_pm(ficha, "custo_pm_magias"):
+        total += delta_pm
+        calc.adicionar_bonus(fonte_sit, "Situacional", delta_pm)
 
     # Alquebrado (T20 JdA p.394): +1 PM no custo de habilidades/magias
     from .condicoes import calcular_efeitos_condicoes
@@ -470,6 +495,19 @@ def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:
             val_fn = 4 if "terreno_natural" in condicoes else 2
             cd_calc.adicionar_bonus(fonte="Poder: Força da Natureza", categoria="Poder", valor=val_fn)
             break
+
+    # Xamã Místico e outros poderes com cd_magias_bonus passivo
+    for hab in ficha.habilidades:
+        v_cd_b = (hab.efeitos or {}).get("cd_magias_bonus")
+        if v_cd_b:
+            cd_calc.adicionar_bonus(fonte=f"Poder: {hab.nome}", categoria="Poder", valor=int(v_cd_b))
+
+    # Força da Devoção (Clérigo, Heróis de Arton): +1 CD a cada 2 poderes concedidos
+    if any((h.nome or "") == "Força da Devoção" for h in ficha.habilidades):
+        qtd_conc = sum(1 for h in ficha.habilidades if "Concedido" in (h.tipo or ""))
+        bonus_dev = qtd_conc // 2
+        if bonus_dev > 0:
+            cd_calc.adicionar_bonus(fonte=f"Poder: Força da Devoção ({qtd_conc} concedidos)", categoria="Poder", valor=bonus_dev)
 
     # Modificadores situacionais de CD de magias
     from .situacionais import somar_alvo as _somar_sit_cd

@@ -512,6 +512,14 @@ def atualizar_efeitos_ativos(ficha: Personagem):
             lista_efeitos.append(f"+{efeitos['resistencia_veneno']} em resistências contra veneno")
         if efeitos.get("deslocamento_escalada_igual"):
             lista_efeitos.append(f"Deslocamento de escalada: {ficha.status.deslocamento}m")
+        if efeitos.get("deslocamento_escalada"):
+            lista_efeitos.append(f"Deslocamento de escalada: {efeitos['deslocamento_escalada']}m")
+        if efeitos.get("deslocamento_natacao_igual"):
+            lista_efeitos.append(f"Deslocamento de natação: {ficha.status.deslocamento}m")
+        if efeitos.get("deslocamento_natacao"):
+            lista_efeitos.append(f"Deslocamento de natação: {efeitos['deslocamento_natacao']}m")
+        if efeitos.get("imune_flanqueado"):
+            lista_efeitos.append("Imune a ser flanqueado")
         if efeitos.get("tipo_criatura"):
             lista_efeitos.append(f"Tipo de criatura: {efeitos['tipo_criatura']}")
         ba = efeitos.get("bonus_ataque_arma") or {}

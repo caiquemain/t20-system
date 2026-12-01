@@ -864,7 +864,7 @@ async def gerar_odt(personagem_id: str, db=Depends(get_db)):
 async def exportar_pdf_stateless(personagem: Personagem):
     """Gera PDF diretamente a partir do JSON da ficha (modo localStorage / stateless)."""
     try:
-        pdf_bytes = preencher_pdf_bytes(atualizar_ficha(personagem))
+        pdf_bytes = gerar_pdf_bytes(atualizar_ficha(personagem))
         nome_slug = _sanitizar_nome_arquivo(personagem.cabecalho.nome)
         return Response(
             content=pdf_bytes,

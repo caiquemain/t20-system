@@ -184,7 +184,7 @@ def inicializar_pericias(ficha: Personagem):
                             )
 
         # 1c. Explorador (Caçador, T20 p.51): +Sab (mín +1) nas 5 perícias no terreno escolhido
-        if efeitos.get("explorador_terreno") and "terreno_explorador" in (getattr(ficha, "condicoes_ativas", None) or []):
+        if efeitos.get("explorador_terreno") and ({"terreno_explorador", "sit:explorador:terreno"} & set(getattr(ficha, "condicoes_ativas", None) or [])):
             mod_sab = max(1, calcular_modificador(ficha.atributos.sabedoria))
             for p_nome in (efeitos.get("pericias_terreno") or ["Acrobacia", "Atletismo", "Furtividade", "Percepção", "Sobrevivência"]):
                 detalhamento_bonus.setdefault(p_nome, []).append(

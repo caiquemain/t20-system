@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { T20Icon, type IconName } from '../T20Icon';
 import { EntityDetailPanel } from '../EntityDetailPanel';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -33,14 +33,15 @@ interface SelectionModalProps {
     items: SelectionItem[];
     selected?: string;
     filtroAtributos?: boolean;
+    extraHeader?: ReactNode;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 const normalizar = (s: string) =>
     s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export function SelectionModal({ isOpen, onClose, onSelect, title, icon = 'arco', items, selected, filtroAtributos = false }: SelectionModalProps) {
+export function SelectionModal({ isOpen, onClose, onSelect, title, icon = 'arco', items, selected, filtroAtributos = false, extraHeader }: SelectionModalProps) {
     const [busca, setBusca] = useState('');
     const [filtroFonte, setFiltroFonte] = useState<string>('TODOS');
     const [filtrosAttr, setFiltrosAttr] = useState<string[]>([]);
@@ -205,6 +206,8 @@ export function SelectionModal({ isOpen, onClose, onSelect, title, icon = 'arco'
                 )}
 
                 {/* Barra de Filtro por Bônus de Atributo */}
+                {extraHeader}
+
                 {filtroAtributos && (
                     <div style={{
                         padding: '7px 18px',

@@ -30,7 +30,7 @@ interface EscolhasDinamicasPanelProps {
     titulo?: string;
 }
 
-const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 function normalizarOpcoes(lista: Array<string | OpcaoEscolha>): OpcaoEscolha[] {
     return lista.map(it =>
@@ -342,11 +342,26 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                                                 }}
                                             >
                                                 <option value="">Selecione...</option>
-                                                {opcoes.map(op => (
-                                                    <option key={op.valor} value={op.valor}>
-                                                        {op.rotulo}
-                                                    </option>
-                                                ))}
+                                                {opcoes.map(op => {
+                                                    let bloqueado = false;
+                                                    let sufixo = '';
+                                                    if (hab.nome === 'Aumento de Atributo' && g.chave === 'atributo') {
+                                                        const nv = Number(ficha?.cabecalho?.nivel_total || 1);
+                                                        const limPat = nv <= 4 ? 1 : (nv <= 10 ? 2 : (nv <= 16 ? 3 : 4));
+                                                        const usados = (habilidades || []).filter(
+                                                            h => h !== hab && h.nome === 'Aumento de Atributo' && String(h.escolhas_aplicadas?.atributo || '') === op.valor
+                                                        ).length;
+                                                        if (usados >= limPat && valorAtual !== op.valor) {
+                                                            bloqueado = true;
+                                                            sufixo = ` (máx. ${limPat}/patamar)`;
+                                                        }
+                                                    }
+                                                    return (
+                                                        <option key={op.valor} value={op.valor} disabled={bloqueado}>
+                                                            {op.rotulo}{sufixo}
+                                                        </option>
+                                                    );
+                                                })}
                                             </select>
                                         </div>
                                     );
