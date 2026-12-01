@@ -336,11 +336,14 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             dano_fontes_arma.append(f"Bônus de dano: +{bonus_dano_arma}")
         dano_fontes_arma.append(f"Total: {dano_final_arma}")
 
+        critico_base = cat.get("critico") or "-"
+        critico_fontes_arma = [f"Base ({item.nome}): {critico_base}"] if critico_base != "-" else []
+
         ataques.append(Ataque(
             nome=item.nome,
             bonus_ataque=bonus_atq_str,
             dano=dano_final_arma,
-            critico=cat.get("critico") or "-",
+            critico=critico_base,
             tipo=cat.get("tipo") or "-",
             alcance=cat.get("alcance") or "Curto",
             teste=teste,
@@ -348,6 +351,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             fonte="Equipamento",
             cd_fontes=atq_fontes,
             dano_fontes=dano_fontes_arma,
+            critico_fontes=critico_fontes_arma,
         ))
     return ataques
 

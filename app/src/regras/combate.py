@@ -62,11 +62,14 @@ def sincronizar_ataques(ficha: Personagem):
         raw = efeitos.get("arma_natural")
         if raw:
             if isinstance(raw, dict):
+                nome_nat = raw.get("nome", "Arma")
+                crit_nat = raw.get("critico", "x2")
                 novos.append(Ataque(
-                    nome=raw.get("nome", "Arma"), bonus_ataque=luta_str, teste="Luta",
-                    dano=raw.get("dano", "1d4"), critico=raw.get("critico", "x2"),
+                    nome=nome_nat, bonus_ataque=luta_str, teste="Luta",
+                    dano=raw.get("dano", "1d4"), critico=crit_nat,
                     tipo=raw.get("tipo", "Impacto"), alcance=raw.get("alcance", "Curto"),
                     fonte="Racial", cd_fontes=list(luta_fontes),
+                    critico_fontes=[f"Base ({nome_nat}): {crit_nat}"],
                 ))
             elif isinstance(raw, str):
                 partes = raw.split(" ", 1)
@@ -75,6 +78,7 @@ def sincronizar_ataques(ficha: Personagem):
                     dano=partes[1] if len(partes) > 1 else "1d4",
                     critico="x2", tipo="Impacto", alcance="Curto",
                     fonte="Racial", cd_fontes=list(luta_fontes),
+                    critico_fontes=[f"Base ({partes[0]}): x2"],
                 ))
 
     # Todos os "novos" são da raça atual (limpamos os antigos acima)

@@ -167,6 +167,9 @@ export interface Ataque {
     critico: string;
     tipo: string;
     alcance: string;
+    cd_fontes?: string[];
+    dano_fontes?: string[];
+    critico_fontes?: string[];
 }
 
 export interface Aprimoramento {

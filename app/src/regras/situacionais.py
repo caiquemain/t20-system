@@ -286,11 +286,21 @@ def aplicar_situacionais_ataques(ficha) -> None:
                 atk.dano_fontes = list(atk.dano_fontes or []) + [f"{fonte}: {extra}"]
                 partes.append(f"{extra} dano")
             if margem or mult:
+                crit_antes = atk.critico
                 atk.critico = _ajustar_critico(atk.critico, margem, mult)
+                det_crit = []
                 if margem:
                     partes.append(f"+{margem} margem")
+                    det_crit.append(f"+{margem} margem")
                 if mult:
                     partes.append(f"+{mult} multiplicador")
+                    det_crit.append(f"+{mult} multiplicador")
+                fontes_c = [x for x in (atk.critico_fontes or []) if not x.startswith("Total:")]
+                if not fontes_c and crit_antes:
+                    fontes_c.append(f"Base ({atk.nome}): {crit_antes}")
+                fontes_c.append(f"{fonte}: {', '.join(det_crit)}")
+                fontes_c.append(f"Total: {atk.critico}")
+                atk.critico_fontes = fontes_c
             especial.append(f"{fonte} ({', '.join(partes)})")
         atk.especial = "; ".join(especial)
 

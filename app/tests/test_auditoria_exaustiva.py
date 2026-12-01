@@ -315,6 +315,9 @@ def test_situacionais_automaticos_equipamento_e_critico():
     assert atk.bonus_ataque == f"+{luta_total + 2}"
     # Espada longa (19/x2) -> +2 margem, +1 mult => 17/x3
     assert atk.critico == "17/x3"
+    assert any("Base (Espada longa): 19" in x for x in atk.critico_fontes)
+    assert any("Ataque Preciso" in x for x in atk.critico_fontes)
+    assert any("Total: 17/x3" in x for x in atk.critico_fontes)
 
     # Ao equipar escudo, perde Estilo de Uma Arma e Ataque Preciso automaticamente
     f.inventario.equipamentos.append(Item(nome="Escudo leve", quantidade=1, equipado=True))
@@ -322,6 +325,7 @@ def test_situacionais_automaticos_equipamento_e_critico():
     atk2 = next(a for a in f.combate.ataques if a.nome == "Espada longa")
     assert atk2.bonus_ataque == f"+{luta_total}"
     assert atk2.critico == "19"
+    assert atk2.critico_fontes == ["Base (Espada longa): 19"]
 
 
 def test_issue10_galokk_moreau_escolhas_livres_e_exceto():
