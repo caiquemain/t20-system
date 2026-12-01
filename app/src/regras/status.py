@@ -267,7 +267,8 @@ def calcular_pv_pm(ficha: Personagem):
 
         # Bravata Audaz (Bucaneiro, T20 p.47): se cumprida, +2 PM por nível de bucaneiro
         pm_bravata = efeitos.get("pm_por_nivel_se_cumprida")
-        if pm_bravata and "bravata_audaz" in (getattr(ficha, "condicoes_ativas", None) or []):
+        conds_pm = set(getattr(ficha, "condicoes_ativas", None) or [])
+        if pm_bravata and ({"bravata_audaz", "sit:bravata_audaz:cumprida"} & conds_pm):
             nivel_buc = next((int(c.nivel or 0) for c in (ficha.classes or []) if (c.nome or "") == "Bucaneiro"), nivel_total)
             if nivel_buc > 0:
                 pm_calc.adicionar_bonus(
@@ -499,7 +500,7 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             )
 
         # Explorador (Caçador, T20 p.51): +Sab (mínimo +1) na Defesa no terreno escolhido
-        if efeitos.get("explorador_terreno") and "terreno_explorador" in condicoes_ativas:
+        if efeitos.get("explorador_terreno") and ({"terreno_explorador", "sit:explorador:terreno"} & set(condicoes_ativas)):
             mod_sab = max(1, calcular_modificador(ficha.atributos.sabedoria))
             defesa_calc.adicionar_bonus(
                 fonte="Poder: Explorador (terreno)",

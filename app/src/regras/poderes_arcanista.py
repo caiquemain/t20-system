@@ -612,8 +612,30 @@ def sincronizar_ataques_magicos(ficha: Personagem):
             ))
             continue
 
-        dano_final = f"{formula_base}+{bonus_dano_mag}" if bonus_dano_mag > 0 else formula_base
         tipo_dano = str(rol.get("tipo_dano") or "Essência")
+        tipo_dano_low = tipo_dano.strip().lower()
+        bonus_por_dado_elem = 0
+        fontes_elem: List[str] = []
+        m_dados_mag = _re.search(r"(\d+)d\d+", formula_base)
+        qtd_dados_mag = int(m_dados_mag.group(1)) if m_dados_mag else 1
+
+        mapa_elem = getattr(ficha.combate, "bonus_dano_dado_tipo", None) or {}
+        for k_elem, v_elem in mapa_elem.items():
+            if k_elem and k_elem.strip().lower() == tipo_dano_low and int(v_elem or 0) > 0:
+                b_el = int(v_elem) * qtd_dados_mag
+                bonus_por_dado_elem += b_el
+                fontes_elem.append(f"Linhagem Elemental ({k_elem}, +{int(v_elem)}/dado × {qtd_dados_mag}): +{b_el}")
+        if tipo_dano_low == "frio":
+            for hab_f in (ficha.habilidades or []):
+                v_frio = (hab_f.efeitos or {}).get("bonus_dano_dado_frio")
+                if v_frio:
+                    b_fr = int(v_frio) * qtd_dados_mag
+                    bonus_por_dado_elem += b_fr
+                    fontes_elem.append(f"{hab_f.nome} (+{int(v_frio)}/dado × {qtd_dados_mag}): +{b_fr}")
+                    break
+
+        bonus_dano_total = bonus_dano_mag + bonus_por_dado_elem
+        dano_final = f"{formula_base}+{bonus_dano_total}" if bonus_dano_total > 0 else formula_base
         res_txt = (m.resistencia or dados_m.get("resistencia") or "").strip()
         teste = _extrair_teste_resistencia(res_txt)
         cd = calcular_cd_magia(ficha, m) if (m.atributo_chave or "").strip() else int(ficha.combate.cd_magias or 10)
@@ -650,6 +672,7 @@ def sincronizar_ataques_magicos(ficha: Personagem):
         dano_fontes = [f"Base ({m.nome}): {formula_base}"]
         if bonus_dano_mag > 0:
             dano_fontes.append(f"Bônus de dano mágico (poderes/itens): +{bonus_dano_mag}")
+        dano_fontes.extend(fontes_elem)
         dano_fontes.append(f"Total: {dano_final}")
 
         ficha.combate.ataques.append(Ataque(

@@ -249,6 +249,22 @@ def _somar_bonus_str(bonus: str, extra: int) -> str:
     return f"+{novo}" if novo >= 0 else str(novo)
 
 
+_PASSOS_DANO = [
+    "1d2", "1d3", "1d4", "1d6", "1d8", "1d10", "1d12",
+    "3d6", "4d6", "4d8", "4d10", "4d12",
+]
+_PASSOS_ALT = {"2d4": "1d8", "2d6": "1d12", "2d8": "3d6", "2d10": "3d8", "3d4": "1d12"}
+
+
+def _subir_passo_dano(dado: str, passos: int = 1) -> str:
+    d = dado.strip().lower()
+    d = _PASSOS_ALT.get(d, d)
+    if d not in _PASSOS_DANO:
+        return dado
+    idx = min(len(_PASSOS_DANO) - 1, max(0, _PASSOS_DANO.index(d) + passos))
+    return _PASSOS_DANO[idx]
+
+
 def aplicar_situacionais_ataques(ficha) -> None:
     ativos = mods_ativos(ficha)
     if not ativos:
@@ -263,9 +279,10 @@ def aplicar_situacionais_ataques(ficha) -> None:
             atq += int(mods.get("ataque_cac") or 0) if eh_cac else int(mods.get("ataque_dist") or 0)
             dano = int(mods.get("dano") or 0)
             dados = mods.get("dano_dados")
+            passo = int(mods.get("passo_dano") or 0)
             margem = int(mods.get("margem_ameaca") or 0)
             mult = int(mods.get("multiplicador_critico") or 0)
-            if not any((atq, dano, dados, margem, mult)):
+            if not any((atq, dano, dados, passo, margem, mult)):
                 continue
             partes = []
             if atq:
@@ -275,6 +292,13 @@ def aplicar_situacionais_ataques(ficha) -> None:
                 fontes_atq.append(f"{fonte}: {atq:+d}")
                 fontes_atq.append(f"Total: {atk.bonus_ataque}")
                 atk.cd_fontes = fontes_atq
+            if passo and atk.dano and atk.dano != "-":
+                m_base = re.match(r"^(\d+d\d+)(.*)$", atk.dano.strip())
+                if m_base:
+                    novo_dado = _subir_passo_dano(m_base.group(1), passo)
+                    atk.dano = f"{novo_dado}{m_base.group(2)}"
+                    atk.dano_fontes = list(atk.dano_fontes or []) + [f"{fonte}: +{passo} passo ({m_base.group(1)} → {novo_dado})"]
+                    partes.append(f"+{passo} passo")
             if dano or dados:
                 extra = ""
                 if dados:

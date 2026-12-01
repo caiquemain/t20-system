@@ -74,7 +74,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Estilo Desarmado": [{
         "id": "desarmado", "rotulo": "Ataque desarmado (1d6 letal/não letal)",
-        "mods": {"texto": "Ataque desarmado 1d6"}, "rolagem": "1d6",
+        "mods": {"texto": "Ataque desarmado 1d6"}, "rolagem": "1d6", "apenas_lembrete": True,
     }],
     "Finta Aprimorada": [{
         "id": "fintar", "rotulo": "Fintar (+2 Enganação, ação de movimento)",
@@ -90,7 +90,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Trespassar": [{
         "id": "abate", "rotulo": "Ataque extra ao zerar PV de inimigo (1 PM)",
-        "mods": {"texto": "1 PM: ataque extra"}, "custo_pm": 1,
+        "mods": {"texto": "1 PM: ataque extra"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -106,7 +106,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Foco em Perícia": [{
         "id": "ativo", "rotulo": "Rolar 2 dados na perícia escolhida e usar o melhor (1 PM)",
-        "mods": {"texto": "2d20 pega o melhor"}, "custo_pm": 1,
+        "mods": {"texto": "2d20 pega o melhor"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
     "Torcida": [{
         "id": "ativo", "rotulo": "Com torcida (+2 em perícias e Defesa)",
@@ -130,7 +130,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Rato das Ruas": [{
         "id": "recuperacao", "rotulo": "Recuperação mínima de PV/PM igual ao nível",
-        "mods": {"texto": "Recuperação mínima = nível"}, "automatico": True,
+        "mods": {"texto": "Recuperação mínima = nível"}, "automatico": True, "vinculado_motor": True,
     }],
     "Tatuagem Mística": [{
         "id": "reduz_pm", "rotulo": "Magia da tatuagem aprendida novamente (–1 PM)",
@@ -138,7 +138,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Amigo Especial": [{
         "id": "parceiro", "rotulo": "Parceiro animal (+2 na perícia escolhida)",
-        "mods": {"texto": "+2 em perícia escolhida (exceto Luta/Pontaria)"},
+        "mods": {"texto": "+2 em perícia escolhida (exceto Luta/Pontaria)"}, "apenas_lembrete": True,
     }],
     "Desejo de Liberdade": [{
         "id": "agarrar", "rotulo": "Contra manobra agarrar e efeitos de movimento (+5)",
@@ -170,11 +170,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Bravata Audaz": [{
         "id": "cumprida", "rotulo": "Bravata cumprida (+2 PM/nível de bucaneiro pela aventura)",
-        "mods": {"texto": "Ativa condição bravata_audaz"},
+        "mods": {"texto": "Ativa condição bravata_audaz"}, "vinculado_motor": True,
     }],
     "Explorador": [{
         "id": "terreno", "rotulo": "No terreno predileto (+SAB Defesa, Acrobacia, Atletismo, Furtividade, Percepção, Sobrevivência)",
-        "mods": {"texto": "Ativa condição terreno_explorador"},
+        "mods": {"texto": "Ativa condição terreno_explorador"}, "vinculado_motor": True,
     }],
     "Caminho do Explorador": [{
         "id": "rastrear", "rotulo": "No terreno predileto (+10 CD para rastreá-lo, ignora terreno difícil)",
@@ -186,19 +186,19 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Armadilha: Arataca": [{
         "id": "disparo", "rotulo": "Arataca (3 PM: 2d6 perfuração + agarrada, CD Sab)",
-        "mods": {"texto": "2d6 perfuração"}, "custo_pm": 3, "rolagem": "2d6",
+        "mods": {"texto": "2d6 perfuração"}, "custo_pm": 3, "rolagem": "2d6", "apenas_lembrete": True,
     }],
     "Armadilha: Espinhos": [{
         "id": "disparo", "rotulo": "Espinhos (3 PM: 6d6 perfuração, Reflexos CD Sab metade)",
-        "mods": {"texto": "6d6 perfuração"}, "custo_pm": 3, "rolagem": "6d6",
+        "mods": {"texto": "6d6 perfuração"}, "custo_pm": 3, "rolagem": "6d6", "apenas_lembrete": True,
     }],
     "Escudeiro": [{
         "id": "acao_extra", "rotulo": "Escudeiro (1 PM: ação de movimento extra — levantar, sacar ou trazer montaria)",
-        "mods": {"texto": "+1 ação de movimento (1 PM); +1 dano e +1 Defesa com armadura já passivos"}, "custo_pm": 1,
+        "mods": {"texto": "+1 ação de movimento (1 PM); +1 dano e +1 Defesa com armadura já passivos"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
     "Abençoar Arma": [{
         "id": "ativo", "rotulo": "Arma abençoada (3 PM: mágica, +1 passo, usa SAB ataque/dano)",
-        "mods": {"texto": "Usa Sabedoria em ataque/dano e +1 passo"}, "custo_pm": 3,
+        "mods": {"passo_dano": 1, "texto": "Usa Sabedoria em ataque/dano e +1 passo"}, "custo_pm": 3,
     }],
     "Caminho dos Ermos": [{
         "id": "rastrear", "rotulo": "Em terrenos naturais (+10 CD para rastreá-lo, ignora terreno difícil)",
@@ -206,11 +206,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Aspecto do Inverno": [{
         "id": "frio", "rotulo": "Magias de dano de frio (+1 dano por dado)",
-        "mods": {"texto": "+1 dano/dado em magias de frio (RD frio 5 passiva)"}, "automatico": True,
+        "mods": {"dano_magia_frio_por_dado": 1, "texto": "+1 dano/dado em magias de frio (RD frio 5 passiva)"}, "automatico": True, "vinculado_motor": True,
     }],
     "Aspecto do Outono": [{
         "id": "ativo", "rotulo": "Aura de Outono (1 PM: inimigos em alcance curto sofrem –2 resistências)",
-        "mods": {"texto": "–2 testes de resistência em inimigos (alcance curto)"}, "custo_pm": 1,
+        "mods": {"texto": "–2 testes de resistência em inimigos (alcance curto)"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
     "Aspecto da Primavera": [{
         "id": "reduz_pm", "rotulo": "Magias escolhidas (até Carisma): –1 PM",
@@ -250,7 +250,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Cura pelas Mãos": [{
         "id": "curar", "rotulo": "Cura pelas Mãos (1 PM: 1d8+1 PV de luz; +1 PM/+1d8+1 a cada 4 nv)",
-        "mods": {"texto": "Cura 1d8+1 PV (ou dano em mortos-vivos)"}, "custo_pm": 1, "rolagem": "1d8+1",
+        "mods": {"texto": "Cura 1d8+1 PV (ou dano em mortos-vivos)"}, "custo_pm": 1, "rolagem": "1d8+1", "apenas_lembrete": True,
     }],
     "Julgamento Divino: Coragem": [{
         "id": "ativo", "rotulo": "Coragem (2 PM: imune a medo, +2 ataque vs maior ND)",
@@ -258,7 +258,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Julgamento Divino: Salvação": [{
         "id": "ativo", "rotulo": "Salvação (2 PM: recupera 5 PV ao acertar corpo a corpo no alvo)",
-        "mods": {"texto": "+5 PV por acerto corpo a corpo"}, "custo_pm": 2,
+        "mods": {"texto": "+5 PV por acerto corpo a corpo"}, "custo_pm": 2, "apenas_lembrete": True,
     }],
     "Virtude Paladinesca: Castidade": [{
         "id": "blefe", "rotulo": "Perceber blefes (+5 Intuição)",
@@ -270,7 +270,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     # ═════════════════════════════════════════════════════════════════════════
     "Apostar com o Trapaceiro": [{
         "id": "aposta", "rotulo": "Apostar com Hyninn (1 PM: você e mestre rolam 1d20)",
-        "mods": {"texto": "Escolha entre seu 1d20 ou o oculto do mestre"}, "custo_pm": 1, "rolagem": "1d20",
+        "mods": {"texto": "Escolha entre seu 1d20 ou o oculto do mestre"}, "custo_pm": 1, "rolagem": "1d20", "apenas_lembrete": True,
     }],
     "Armas da Ambição": [{
         "id": "proficiente", "rotulo": "Armas proficientes (+1 ataque e +1 margem de ameaça)",
@@ -282,11 +282,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Aura Restauradora": [{
         "id": "cura", "rotulo": "Efeitos de cura em 9m (+1 PV por dado)",
-        "mods": {"texto": "+1 PV por dado em curas (raio 9m)"}, "automatico": True,
+        "mods": {"cura_por_dado": 1, "texto": "+1 PV por dado em curas (raio 9m)"}, "automatico": True, "vinculado_motor": True,
     }],
     "Carícia Sombria": [{
         "id": "toque", "rotulo": "Carícia Sombria (1 PM: 2d6 trevas, Fort CD Sab metade, cura metade)",
-        "mods": {"texto": "2d6 trevas e recupera metade em PV"}, "custo_pm": 1, "rolagem": "2d6",
+        "mods": {"texto": "2d6 trevas e recupera metade em PV"}, "custo_pm": 1, "rolagem": "2d6", "apenas_lembrete": True,
     }],
     "Conjurar Arma": [{
         "id": "ativo", "rotulo": "Arma conjurada (1 PM: +1 ataque e dano, mágica, cena)",
@@ -330,11 +330,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     ],
     "Poder Oculto": [{
         "id": "ativo", "rotulo": "Poder Oculto (2 PM: 1d6 define +2 For, Des ou Con pela cena)",
-        "mods": {"texto": "1–2 For, 3–4 Des, 5–6 Con (+2)"}, "custo_pm": 2, "rolagem": "1d6",
+        "mods": {"texto": "1–2 For, 3–4 Des, 5–6 Con (+2)"}, "custo_pm": 2, "rolagem": "1d6", "apenas_lembrete": True,
     }],
     "Presas Primordiais": [{
         "id": "mordida", "rotulo": "Mordida primordial (1 PM: 1d6 perfuração, x2, cena)",
-        "mods": {"texto": "Arma natural mordida 1d6"}, "custo_pm": 1, "rolagem": "1d6",
+        "mods": {"texto": "Arma natural mordida 1d6"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
     }],
     "Presas Venenosas": [{
         "id": "veneno", "rotulo": "Arma envenenada (1 PM: próximo acerto causa perda de 1d12 PV)",
@@ -354,15 +354,15 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Servos do Dragão": [{
         "id": "invocar", "rotulo": "Invocar 2d4+1 kobolds capangas (2 PM, cena)",
-        "mods": {"texto": "Invoca 2d4+1 kobolds"}, "custo_pm": 2, "rolagem": "2d4+1",
+        "mods": {"texto": "Invoca 2d4+1 kobolds"}, "custo_pm": 2, "rolagem": "2d4+1", "apenas_lembrete": True,
     }],
     "Sopro do Mar": [{
         "id": "sopro", "rotulo": "Sopro do Mar (1 PM: cone 6m, 2d6 frio, Ref CD Sab metade)",
-        "mods": {"texto": "2d6 frio em cone 6m"}, "custo_pm": 1, "rolagem": "2d6",
+        "mods": {"texto": "2d6 frio em cone 6m"}, "custo_pm": 1, "rolagem": "2d6", "apenas_lembrete": True,
     }],
     "Sorte dos Loucos": [{
         "id": "rerrolar", "rotulo": "Rerrolar teste (1 PM; se falhar perde 1d6 PM)",
-        "mods": {"texto": "Falha perde 1d6 PM"}, "custo_pm": 1, "rolagem": "1d6",
+        "mods": {"texto": "Falha perde 1d6 PM"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
     }],
     "Tradição de Lin-Wu": [{
         "id": "katana", "rotulo": "Com katana (proficiente em marciais: +1 margem de ameaça)",
@@ -370,7 +370,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Tropas Duyshidakk": [{
         "id": "invocar", "rotulo": "Invocar 1d4+1 goblinoides capangas (2 PM, cena)",
-        "mods": {"texto": "Invoca 1d4+1 goblinoides"}, "custo_pm": 2, "rolagem": "1d4+1",
+        "mods": {"texto": "Invoca 1d4+1 goblinoides"}, "custo_pm": 2, "rolagem": "1d4+1", "apenas_lembrete": True,
     }],
     "Urro Divino": [{
         "id": "ativo", "rotulo": "Urro Divino (1 PM: soma Constituição ao dano, mín +1)",
@@ -386,31 +386,31 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     # ═════════════════════════════════════════════════════════════════════════
     "Anatomia Insana": [{
         "id": "ignorar", "rotulo": "Chance de ignorar crítico/furtivo (25% +25%/2 outros poderes Tormenta)",
-        "mods": {"texto": "1 em 1d4 (escala com poderes da Tormenta)"}, "rolagem": "1d4",
+        "mods": {"texto": "1 em 1d4 (escala com poderes da Tormenta)"}, "rolagem": "1d4", "apenas_lembrete": True,
     }],
     "Armamento Aberrante": [{
         "id": "arma", "rotulo": "Arma orgânica (1 PM: proficiente, +1 passo/2 outros poderes Tormenta)",
-        "mods": {"texto": "Arma orgânica pela cena"}, "custo_pm": 1,
+        "mods": {"texto": "Arma orgânica pela cena"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
     "Asas Insetoides": [{
         "id": "voo", "rotulo": "Voo insetoide (1 PM: voo 9m +1,5m/outro poder Tormenta)",
-        "mods": {"texto": "Deslocamento de voo 9m (+1,5m/poder)"}, "custo_pm": 1,
+        "mods": {"texto": "Deslocamento de voo 9m (+1,5m/poder)"}, "custo_pm": 1, "apenas_lembrete": True,
     }],
     "Corpo Aberrante": [{
         "id": "desarmado", "rotulo": "Dano desarmado (+1 passo, +1 a cada 4 outros poderes Tormenta)",
-        "mods": {"texto": "+1 passo dano desarmado"}, "automatico": True,
+        "mods": {"texto": "+1 passo dano desarmado"}, "automatico": True, "apenas_lembrete": True,
     }],
     "Cuspir Enxame": [{
         "id": "enxame", "rotulo": "Enxame rubro (2 PM: 2d6 ácido/turno; +1 PM/+1d6 por 2 outros poderes)",
-        "mods": {"texto": "2d6 ácido sustentado"}, "custo_pm": 2, "rolagem": "2d6",
+        "mods": {"texto": "2d6 ácido sustentado"}, "custo_pm": 2, "rolagem": "2d6", "apenas_lembrete": True,
     }],
     "Dentes Afiados": [{
         "id": "mordida", "rotulo": "Mordida (1d4 corte, x2; 1 PM ataque extra ao agredir)",
-        "mods": {"texto": "Mordida 1d4 corte"}, "custo_pm": 1, "rolagem": "1d4",
+        "mods": {"texto": "Mordida 1d4 corte"}, "custo_pm": 1, "rolagem": "1d4", "apenas_lembrete": True,
     }],
     "Desprezar a Realidade": [{
         "id": "ativo", "rotulo": "Desprezar a Realidade (2 PM: 20%+5%/2 poderes chance falha, ignora terreno difícil)",
-        "mods": {"texto": "Chance de falha 20% (máx 50%)"}, "custo_pm": 2,
+        "mods": {"texto": "Chance de falha 20% (máx 50%)"}, "custo_pm": 2, "apenas_lembrete": True,
     }],
     "Empunhadura Rubra": [{
         "id": "ativo", "rotulo": "Empunhadura Rubra (1 PM: +1 Luta, escala com Tormenta)",
@@ -422,7 +422,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Larva Explosiva": [{
         "id": "explodir", "rotulo": "Alvo da mordida zerou PV (4d4 ácido adjacentes, +2d4/2 poderes)",
-        "mods": {"texto": "Explosão 4d4 ácido"}, "rolagem": "4d4",
+        "mods": {"texto": "Explosão 4d4 ácido"}, "rolagem": "4d4", "apenas_lembrete": True,
     }],
     "Legião Aberrante": [{
         "id": "alvo_unico", "rotulo": "Contra manobras e resistências de alvo único (+1, escala com Tormenta)",
@@ -430,7 +430,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Membros Estendidos": [{
         "id": "alcance", "rotulo": "Alcance natural corpo a corpo (+1,5m +1,5m/4 outros poderes)",
-        "mods": {"texto": "+1,5m alcance corpo a corpo"}, "automatico": True,
+        "mods": {"texto": "+1,5m alcance corpo a corpo"}, "automatico": True, "apenas_lembrete": True,
     }],
     "Membros Extras": [{
         "id": "ativo", "rotulo": "Patas insetoides (2 PM: 2 ataques 1d4 corte ou armas leves –2)",
@@ -444,6 +444,19 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "id": "ativo", "rotulo": "Visco Rubro (1 PM: +1 dano corpo a corpo pela cena, escala com Tormenta)",
         "mods": {"dano": 1, "_escala_tormenta": True}, "custo_pm": 1,
     }],
+    "Lobo Solitário": [{
+        "id": "sem_aliados", "rotulo": "Sem aliados em alcance curto (+1 Defesa e perícias)",
+        "mods": {"defesa": 1, "pericias_todas": 1},
+    }],
+    "Desejos": [{
+        "id": "pedido", "rotulo": "Magia pedida por alguém desde seu último turno (−1 PM)",
+        "mods": {"custo_pm_magias": -1},
+    }],
+    "Asas de Borboleta": [{
+        "id": "voo", "rotulo": "Voando (1 PM: deslocamento de voo 12m)",
+        "mods": {"deslocamento": 3}, "custo_pm": 1,
+    }],
+
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

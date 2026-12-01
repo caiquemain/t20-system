@@ -47,16 +47,21 @@ def pertence_ao_livro(v: Dict[str, Any], livro: str) -> bool:
     return f == livro
 
 
+COBERTURA_UI_MOTOR = frozenset({
+    "Magia Acelerada",
+    "Magia Ampliada",
+    "Magia Discreta",
+})
+
+
 @functools.lru_cache(maxsize=1)
 def _literais_motor() -> frozenset:
-    """Todas as strings literais do motor (backend sem dados_*) + frontend."""
+    """Strings literais exclusivamente do motor de regras (app/src/regras/)."""
     arquivos = [
-        f for f in glob.glob(os.path.join(_RAIZ_APP, "src", "**", "*.py"), recursive=True)
-        if not os.path.basename(f).startswith("dados_")
-        and os.path.basename(f) not in ("auditoria.py", "situacionais.py")
+        f for f in glob.glob(os.path.join(_RAIZ_APP, "src", "regras", "*.py"))
+        if os.path.basename(f) not in ("auditoria.py", "situacionais.py")
     ]
-    arquivos += glob.glob(os.path.join(_RAIZ_REPO, "frontend", "src", "**", "*.ts*"), recursive=True)
-    lits = set()
+    lits = set(COBERTURA_UI_MOTOR)
     for f in arquivos:
         try:
             txt = open(f, encoding="utf-8").read()
@@ -70,6 +75,24 @@ def _literais_motor() -> frozenset:
 @functools.lru_cache(maxsize=1)
 def _literais_lower() -> frozenset:
     return frozenset(x.lower() for x in _literais_motor())
+
+
+def _situacional_valido(entradas: Any) -> Optional[str]:
+    """Classifica lista de entradas situacionais, rejeitando só-texto sem marcação explícita."""
+    if not isinstance(entradas, list) or not entradas:
+        return None
+    tem_mecanico = False
+    for e in entradas:
+        if not isinstance(e, dict):
+            continue
+        mods = e.get("mods") or {}
+        chaves_reais = [k for k in mods if k != "texto"]
+        if chaves_reais or e.get("vinculado_motor"):
+            tem_mecanico = True
+        elif not e.get("apenas_lembrete"):
+            # Entrada só com {"texto": ...} sem justificativa explícita é LACUNA!
+            return None
+    return "situacional" if tem_mecanico else "situacional_lembrete"
 
 
 def catalogos_habilidades() -> Iterator[Tuple[str, Dict[str, Dict[str, Any]]]]:
@@ -123,8 +146,12 @@ def cobertura(nome: str, v: Dict[str, Any]) -> Optional[str]:
     if not NUMERO.search(desc):
         return "sem_numero"
     ef = v.get("efeitos") or {}
-    if ef.get("situacional") or SITUACIONAIS.get(nome):
-        return "situacional"
+    sit_raw = ef.get("situacional") or SITUACIONAIS.get(nome)
+    if sit_raw:
+        res_sit = _situacional_valido(sit_raw)
+        if res_sit:
+            return res_sit
+        return None
     if nome in NARRATIVOS:
         return "narrativo"
     lits = _literais_motor()

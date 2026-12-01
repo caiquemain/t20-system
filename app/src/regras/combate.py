@@ -98,6 +98,12 @@ def _sincronizar_bonus_armas(ficha: Personagem):
             ba[k] = ba.get(k, 0) + int(v)
         for k, v in (efeitos.get("bonus_dano_arma") or {}).items():
             bd[k] = bd.get(k, 0) + int(v)
+        arma_esc = efeitos.get("arma") or efeitos.get("arma_escolhida") or efeitos.get("arma_foco")
+        if arma_esc:
+            if efeitos.get("arma_escolha_bonus_ataque"):
+                ba[arma_esc] = ba.get(arma_esc, 0) + int(efeitos["arma_escolha_bonus_ataque"])
+            if efeitos.get("arma_escolha_bonus_dano"):
+                bd[arma_esc] = bd.get(arma_esc, 0) + int(efeitos["arma_escolha_bonus_dano"])
         if efeitos.get("dano_arma_base"):
             passo += int((efeitos.get("dano_arma_base") or {}).get("passos", 1))
     ficha.combate.bonus_ataque_arma = ba

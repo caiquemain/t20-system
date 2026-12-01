@@ -282,6 +282,12 @@ def calcular_custo_magia(ficha: Personagem, magia,
             total = math.floor(total / 2)
             calc.adicionar_bonus("Artista Completo (×0.5 sob Inspiração)", "Multiplicativo", total - antes)
 
+    # Modificadores situacionais de custo em PM (ex.: Desejos −1 PM)
+    from .situacionais import somar_alvo as _somar_sit_pm
+    for fonte_sit, delta_pm in _somar_sit_pm(ficha, "custo_pm_magias"):
+        total += delta_pm
+        calc.adicionar_bonus(fonte_sit, "Situacional", delta_pm)
+
     # Alquebrado (T20 JdA p.394): +1 PM no custo de habilidades/magias
     from .condicoes import calcular_efeitos_condicoes
     ef_cond_m = calcular_efeitos_condicoes(condicoes)
