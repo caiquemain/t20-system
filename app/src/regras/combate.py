@@ -44,6 +44,11 @@ def sincronizar_ataques(ficha: Personagem):
             if a.fonte != "Racial"
         ]
     
+    p_luta = (ficha.pericias or {}).get("Luta")
+    luta_val = int(p_luta.total) if p_luta else 0
+    luta_str = f"+{luta_val}" if luta_val >= 0 else str(luta_val)
+    luta_fontes = [f"Luta: {luta_str}", f"Total: {luta_str}"]
+
     novos = []
     for hab in ficha.habilidades:
         efeitos = hab.efeitos or {}
@@ -57,17 +62,23 @@ def sincronizar_ataques(ficha: Personagem):
         raw = efeitos.get("arma_natural")
         if raw:
             if isinstance(raw, dict):
+                nome_nat = raw.get("nome", "Arma")
+                crit_nat = raw.get("critico", "x2")
                 novos.append(Ataque(
-                    nome=raw.get("nome", "Arma"), teste="Luta", dano=raw.get("dano", "1d4"),
-                    critico=raw.get("critico", "x2"), tipo=raw.get("tipo", "Impacto"), alcance=raw.get("alcance", "Curto"),
-                    fonte="Racial"
+                    nome=nome_nat, bonus_ataque=luta_str, teste="Luta",
+                    dano=raw.get("dano", "1d4"), critico=crit_nat,
+                    tipo=raw.get("tipo", "Impacto"), alcance=raw.get("alcance", "Curto"),
+                    fonte="Racial", cd_fontes=list(luta_fontes),
+                    critico_fontes=[f"Base ({nome_nat}): {crit_nat}"],
                 ))
             elif isinstance(raw, str):
                 partes = raw.split(" ", 1)
                 novos.append(Ataque(
-                    nome=partes[0], teste="Luta", dano=partes[1] if len(partes) > 1 else "1d4",
+                    nome=partes[0], bonus_ataque=luta_str, teste="Luta",
+                    dano=partes[1] if len(partes) > 1 else "1d4",
                     critico="x2", tipo="Impacto", alcance="Curto",
-                    fonte="Racial"
+                    fonte="Racial", cd_fontes=list(luta_fontes),
+                    critico_fontes=[f"Base ({partes[0]}): x2"],
                 ))
 
     # Todos os "novos" são da raça atual (limpamos os antigos acima)

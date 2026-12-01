@@ -15,6 +15,7 @@ interface AtaqueView {
     tipo: string; alcance: string; teste: string; especial?: string;
     cd_fontes?: string[];
     dano_fontes?: string[];
+    critico_fontes?: string[];
 }
 
 interface AttackListProps {
@@ -111,6 +112,14 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
         }
 
         // Arma / Ataque físico
+        if (a.cd_fontes && a.cd_fontes.length > 0) {
+            return a.cd_fontes.map((f, idx) => ({
+                texto: f,
+                cor: idx === a.cd_fontes!.length - 1 ? '#ffd700' : ehPenalidade(f) ? '#ff8a80' : '#81c784',
+                negrito: idx === a.cd_fontes!.length - 1,
+                separador: idx === a.cd_fontes!.length - 1 && a.cd_fontes!.length > 1,
+            }));
+        }
         const linhas: TooltipLinha[] = [{ texto: `Perícia usada: ${a.teste || 'Luta'}`, cor: '#80deea' }];
         if (a.especial) {
             for (const parte of a.especial.split('; ')) {
@@ -124,6 +133,36 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
             }
         }
         linhas.push({ texto: `Bônus exibido: ${a.bonus_ataque}`, cor: '#ffd700', negrito: true, separador: true });
+        return linhas;
+    };
+
+    const ehCriticoModificado = (a: AtaqueView): boolean =>
+        Boolean(
+            (a.critico_fontes && a.critico_fontes.length > 1) ||
+            (a.especial && /margem|multiplicador|cr[ií]tico/i.test(a.especial))
+        );
+
+    const montarLinhasCritico = (a: AtaqueView): TooltipLinha[] => {
+        if (a.critico_fontes && a.critico_fontes.length > 0) {
+            return a.critico_fontes.map((f, idx) => ({
+                texto: f,
+                cor: f.startsWith('Total:')
+                    ? '#ffd700'
+                    : f.startsWith('Base')
+                        ? '#ffcc80'
+                        : '#81c784',
+                negrito: f.startsWith('Total:'),
+                separador: f.startsWith('Total:') && idx > 0,
+            }));
+        }
+        const linhas: TooltipLinha[] = [{ texto: `Crítico: ${a.critico || '-'}`, cor: '#ffcc80' }];
+        if (a.especial) {
+            for (const parte of a.especial.split('; ')) {
+                if (/margem|multiplicador|cr[ií]tico/i.test(parte)) {
+                    linhas.push({ texto: parte, cor: '#81c784', negrito: true });
+                }
+            }
+        }
         return linhas;
     };
 
@@ -373,7 +412,33 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             </span>
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.critico}</td>
+                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehCriticoModificado(a) ? '#ffd54f' : '#ccc', fontWeight: ehCriticoModificado(a) ? 'bold' : 'normal' }}>
+                                        {a.critico && a.critico !== '-' ? (
+                                            <PortalTooltip
+                                                titulo={`Auditoria de Crítico — ${a.nome}`}
+                                                linhas={montarLinhasCritico(a)}
+                                            >
+                                                <span style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 4,
+                                                    borderBottom: ehCriticoModificado(a)
+                                                        ? '1px dotted rgba(255, 213, 79, 0.75)'
+                                                        : '1px dotted rgba(204, 204, 204, 0.35)',
+                                                    background: ehCriticoModificado(a) ? 'rgba(255, 213, 79, 0.12)' : 'transparent',
+                                                    borderRadius: ehCriticoModificado(a) ? 4 : 0,
+                                                    padding: ehCriticoModificado(a) ? '1px 5px' : 0,
+                                                }}>
+                                                    {a.critico}
+                                                    {ehCriticoModificado(a) && (
+                                                        <span style={{ fontSize: '0.68rem', color: '#81c784' }} aria-label="Crítico modificado">▲</span>
+                                                    )}
+                                                </span>
+                                            </PortalTooltip>
+                                        ) : (
+                                            a.critico
+                                        )}
+                                    </td>
                                     <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc' }}>{a.tipo}</td>
                                     <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
                                     <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>

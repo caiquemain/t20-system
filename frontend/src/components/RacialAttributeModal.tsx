@@ -12,7 +12,7 @@ interface RacialAttributeModalProps {
     escolhasAtuais: string[];
     onToggle: (key: string) => void;
     atributos: Record<string, number>; // Apenas para pegar as chaves (forca, destreza...)
-    infoRacaAtual: { attrs: Record<string, number> };
+    infoRacaAtual: { attrs: Record<string, number>; escolhas_exceto?: string[] };
 }
 
 const MAPA_ATTR_KEY: Record<string, string> = {
@@ -28,6 +28,8 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
     useEscapeKey(isOpen, onClose);
     if (!isOpen) return null;
 
+    const exceto = new Set((infoRacaAtual.escolhas_exceto || []).map(x => x.toLowerCase()));
+
     return (
         <div className="habilidades-panel-overlay">
             <div className="habilidades-panel-content" style={{ maxWidth: '500px' }}>
@@ -40,7 +42,7 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
                 <hr />
 
                 <p style={{ color: '#ccc', margin: '15px 0' }}>
-                    Escolha <strong>{qtdEscolhas}</strong> atributos diferentes para receber +1.
+                    Escolha <strong>{qtdEscolhas}</strong> atributo(s) diferente(s) para receber +1.
                 </p>
 
                 <div className="racial-selector-grid">
@@ -48,12 +50,12 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
                         const label = key.charAt(0).toUpperCase() + key.slice(1);
                         const shortKey = MAPA_ATTR_KEY[key];
 
-                        // Verifica se já tem bônus fixo (impedindo seleção)
                         const valorFixo = infoRacaAtual.attrs?.[shortKey] || 0;
+                        const isExceto = exceto.has(shortKey);
                         const isSelected = escolhasAtuais.includes(key);
 
-                        // Desabilita se tiver fixo OU se atingiu limite (e não é este o selecionado)
-                        const isDisabled = valorFixo !== 0 || (!isSelected && escolhasAtuais.length >= qtdEscolhas);
+                        // Bloqueia apenas se a raça proibir explicitamente (escolhas_exceto) ou se atingiu o limite
+                        const isDisabled = isExceto || (!isSelected && escolhasAtuais.length >= qtdEscolhas);
 
                         return (
                             <div
@@ -66,6 +68,11 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
                                     {valorFixo !== 0 && (
                                         <span style={{ fontSize: '0.7rem', display: 'block', color: valorFixo > 0 ? '#66bb6a' : '#ef5350' }}>
                                             Fixo: {valorFixo > 0 ? `+${valorFixo}` : valorFixo}
+                                        </span>
+                                    )}
+                                    {isExceto && (
+                                        <span style={{ fontSize: '0.68rem', display: 'block', color: '#ef5350' }}>
+                                            Restrito pela raça
                                         </span>
                                     )}
                                 </div>

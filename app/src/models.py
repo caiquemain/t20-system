@@ -172,6 +172,7 @@ class Status(BaseModel):
     detalhes_deslocamento: Optional[DetalhesDeslocamento] = None
     buffs: List[Buff] = []
     efeitos_ativos: List[str] = []
+    situacionais: List[Dict[str, Any]] = []
 
     # 🚀 NOVA PILHA DE MODIFICADORES (FASE 2)
     pv_calc: Optional[StatCalculado] = Field(default=None)
@@ -214,6 +215,7 @@ class Ataque(BaseModel):
     fonte: Optional[str] = None  # Origem: "Racial" | "Poder" | "Classe" | None (manual/equipamento)
     cd_fontes: List[str] = Field(default_factory=list)
     dano_fontes: List[str] = Field(default_factory=list)
+    critico_fontes: List[str] = Field(default_factory=list)
 
 class Magia(BaseModel):
     nome: str

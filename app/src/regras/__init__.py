@@ -149,9 +149,12 @@ def atualizar_ficha(ficha: Personagem) -> Personagem:
     ficha.combate.treinador_calc = calcular_treinador(ficha)
     sincronizar_ataques(ficha)
     sincronizar_ataques_equipamento(ficha)
+    from .situacionais import aplicar_situacionais_ataques, sincronizar_situacionais
+    aplicar_situacionais_ataques(ficha)
     sincronizar_carga(ficha)
     sincronizar_ataques_magicos(ficha)
     atualizar_efeitos_ativos(ficha)
+    sincronizar_situacionais(ficha)
 
     logger.info("✅ Ficha atualizada com sucesso.")
     return ficha

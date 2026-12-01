@@ -110,6 +110,19 @@ export interface Buff {
     duracao?: string;
 }
 
+export interface SituacionalItem {
+    id: string;
+    habilidade: string;
+    rotulo: string;
+    mods: Record<string, any>;
+    custo_pm: number;
+    automatico: boolean;
+    rolagem?: string | null;
+    requer?: string | null;
+    requisito_ok: boolean;
+    ativo: boolean;
+}
+
 export interface Status {
     pv: StatusBarra;
     pm: StatusBarra;
@@ -118,6 +131,7 @@ export interface Status {
     deslocamento: number;
     detalhes_deslocamento?: DetalhesDeslocamento;
     efeitos_ativos?: string[];
+    situacionais?: SituacionalItem[];
     buffs?: Buff[];
     proficiencias: string[];
     imunidades: string[];
@@ -153,6 +167,9 @@ export interface Ataque {
     critico: string;
     tipo: string;
     alcance: string;
+    cd_fontes?: string[];
+    dano_fontes?: string[];
+    critico_fontes?: string[];
 }
 
 export interface Aprimoramento {

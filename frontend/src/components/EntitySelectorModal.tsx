@@ -14,7 +14,19 @@ export interface EntityItem {
     fonte?: string;  // ex: "T20 JdA", "Ameaças de Arton", "Heróis de Arton"
     bloqueado?: boolean;  // ex: origem bloqueada pelo Golem
     motivoBloqueio?: string;
+    attrsBonus?: Record<string, number>;
+    escolhasAttrs?: number;
 }
+
+const ATRIBUTOS_FILTRO = [
+    { id: 'for', label: '+FOR' },
+    { id: 'des', label: '+DES' },
+    { id: 'con', label: '+CON' },
+    { id: 'int', label: '+INT' },
+    { id: 'sab', label: '+SAB' },
+    { id: 'car', label: '+CAR' },
+    { id: 'livre', label: 'Livre' },
+];
 
 interface EntitySelectorModalProps {
     aberto: boolean;
@@ -26,16 +38,19 @@ interface EntitySelectorModalProps {
     onFechar: () => void;
     permitirVazio?: boolean;
     labelVazio?: string;
+    filtroAtributos?: boolean;
 }
 
 const FONT_BODY = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
     aberto, titulo, iconeTitulo, itens, selecionado,
-    onConfirm, onFechar, permitirVazio = false, labelVazio = 'Nenhum'
+    onConfirm, onFechar, permitirVazio = false, labelVazio = 'Nenhum',
+    filtroAtributos = false,
 }) => {
     const [busca, setBusca] = useState('');
     const [filtroFonte, setFiltroFonte] = useState<string>('TODOS');
+    const [filtrosAttr, setFiltrosAttr] = useState<string[]>([]);
     const [hoveredItem, setHoveredItem] = useState<EntityItem | null>(null);
 
     useEscapeKey(aberto, onFechar);
@@ -44,9 +59,14 @@ export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
         if (!aberto) {
             setBusca('');
             setFiltroFonte('TODOS');
+            setFiltrosAttr([]);
             setHoveredItem(null);
         }
     }, [aberto]);
+
+    const toggleFiltroAttr = (id: string) => {
+        setFiltrosAttr(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    };
 
     const fontesDisponiveis = useMemo(() => {
         const set = new Set<string>();
@@ -60,6 +80,13 @@ export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
         const q = busca.trim().toLowerCase();
         return itens.filter(it => {
             if (filtroFonte !== 'TODOS' && (it.fonte || 'T20 JdA') !== filtroFonte) return false;
+            if (filtroAtributos && filtrosAttr.length > 0) {
+                const attrs = it.attrsBonus || {};
+                const ok = filtrosAttr.every(f =>
+                    f === 'livre' ? (it.escolhasAttrs || 0) > 0 : (attrs[f] || 0) > 0
+                );
+                if (!ok) return false;
+            }
             if (!q) return true;
             return (
                 it.nome.toLowerCase().includes(q) ||
@@ -68,7 +95,7 @@ export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
                 (it.fonte || '').toLowerCase().includes(q)
             );
         });
-    }, [itens, busca, filtroFonte]);
+    }, [itens, busca, filtroFonte, filtroAtributos, filtrosAttr]);
 
     const temDetalhesRicos = useMemo(
         () => itens.some(it => Boolean(it.tooltip)),
@@ -187,6 +214,64 @@ export const EntitySelectorModal: React.FC<EntitySelectorModalProps> = ({
                                 </button>
                             );
                         })}
+                    </div>
+                )}
+
+                {/* Barra de Filtro por Bônus de Atributo */}
+                {filtroAtributos && (
+                    <div style={{
+                        padding: '7px 20px',
+                        borderBottom: '1px solid #222742',
+                        display: 'flex',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        background: 'rgba(10, 12, 22, 0.35)',
+                        fontFamily: FONT_BODY,
+                        textTransform: 'none',
+                    }}>
+                        <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginRight: 4 }}>Atributo:</span>
+                        <button
+                            type="button"
+                            onClick={() => setFiltrosAttr([])}
+                            style={{
+                                fontSize: '0.72rem',
+                                padding: '3px 10px',
+                                borderRadius: 999,
+                                cursor: 'pointer',
+                                border: filtrosAttr.length === 0 ? '1px solid #ffd700' : '1px solid #32385a',
+                                background: filtrosAttr.length === 0 ? 'rgba(255,215,0,0.18)' : 'transparent',
+                                color: filtrosAttr.length === 0 ? '#ffd700' : '#cbd5e1',
+                                fontWeight: filtrosAttr.length === 0 ? 700 : 500,
+                            }}
+                        >
+                            Todos
+                        </button>
+                        {ATRIBUTOS_FILTRO.map(attr => {
+                            const ativo = filtrosAttr.includes(attr.id);
+                            return (
+                                <button
+                                    key={attr.id}
+                                    type="button"
+                                    onClick={() => toggleFiltroAttr(attr.id)}
+                                    style={{
+                                        fontSize: '0.72rem',
+                                        padding: '3px 10px',
+                                        borderRadius: 999,
+                                        cursor: 'pointer',
+                                        border: ativo ? '1px solid #4caf50' : '1px solid #32385a',
+                                        background: ativo ? 'rgba(76,175,80,0.22)' : 'transparent',
+                                        color: ativo ? '#a5d6a7' : '#cbd5e1',
+                                        fontWeight: ativo ? 700 : 500,
+                                    }}
+                                >
+                                    {attr.label}
+                                </button>
+                            );
+                        })}
+                        <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: '#64748b' }}>
+                            {itensFiltrados.length} raça(s)
+                        </span>
                     </div>
                 )}
 

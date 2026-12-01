@@ -45,6 +45,7 @@ DADOS_RACAS = {
         # +1 em três atributos diferentes (exceto Carisma)
         "attrs": {"car": -1},
         "escolhas": 3,
+        "escolhas_exceto": ["car"],
         "bonus_por_escolha": 1,
         "tamanho": TamanhoEnum.MEDIO,
         "deslocamento": 9,
@@ -96,6 +97,7 @@ DADOS_RACAS = {
         "fonte": "T20 JdA",
         "attrs": {"con": -1},  # +1 em três atributos (exceto Con)
         "escolhas": 3,
+        "escolhas_exceto": ["con"],
         "bonus_por_escolha": 1,
         "tamanho": TamanhoEnum.MEDIO,
         "deslocamento": 9,
@@ -502,6 +504,7 @@ DADOS_RACAS = {
         "fonte": "Ameaças de Arton",
         "attrs": {"con": -1},
         "escolhas": 3,
+        "escolhas_exceto": ["con"],
         "bonus_por_escolha": 1,
         "tamanho": TamanhoEnum.MEDIO,
         "deslocamento": 9,
@@ -550,6 +553,7 @@ DADOS_RACAS = {
         "fonte": "Ameaças de Arton",
         "attrs": {"car": -2},
         "escolhas": 3,
+        "escolhas_exceto": ["car"],
         "bonus_por_escolha": 1,
         "tamanho": TamanhoEnum.MEDIO,
         "deslocamento": 9,

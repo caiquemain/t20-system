@@ -747,6 +747,15 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                     valor=b.valor
                 )
 
+    # Modificadores situacionais ativos (toggles / automáticos por equipamento)
+    from .situacionais import somar_alvo as _somar_sit
+    for fonte_sit, val_sit in _somar_sit(ficha, "defesa"):
+        defesa_calc.adicionar_bonus(
+            fonte=f"Situacional: {fonte_sit}",
+            categoria="Situacional",
+            valor=val_sit,
+        )
+
     # ═══════════════════════════════════════════
     # 🏃 DESLOCAMENTO - PILHA DE MODIFICADORES
     # ═══════════════════════════════════════════
@@ -854,6 +863,12 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                 deslocamento_calc.adicionar_bonus(
                     fonte=f"Buff: {b.origem}", categoria="Magia", valor=b.valor
                 )
+
+    for fonte_sit, val_sit in _somar_sit(ficha, "deslocamento"):
+        desl += val_sit
+        deslocamento_calc.adicionar_bonus(
+            fonte=f"Situacional: {fonte_sit}", categoria="Situacional", valor=val_sit
+        )
 
     # Complicação Vagaroso (condição lento permanente): deslocamento reduzido à metade
     if any((h.efeitos or {}).get("condicao_permanente") == "lento" for h in ficha.habilidades):
@@ -1579,7 +1594,7 @@ def calcular_descanso(ficha: Personagem) -> Dict[str, Any]:
             bonus_cat += int(ef["descanso_categoria_bonus"])
         if ef.get("descanso_categoria_acima"):
             bonus_cat += int(ef["descanso_categoria_acima"])
-        if ef.get("recuperacao_minima_nivel"):
+        if ef.get("recuperacao_minima_nivel") or ef.get("recuperacao_minima"):
             minimo_nivel = True
         if ef.get("descanso_ao_relento_confortavel") or (h.nome or "") == "Descanso Natural":
             relento_confortavel = True
@@ -1717,6 +1732,11 @@ def calcular_reducoes_dano(ficha: Personagem):
             for h in ficha.habilidades
         ):
             lista_rd.append("geral 20")
+
+    from .situacionais import somar_alvo as _somar_sit_rd
+    for _, val_rd_sit in _somar_sit_rd(ficha, "rd"):
+        if val_rd_sit > 0:
+            lista_rd.append(f"geral {val_rd_sit}")
 
     # Append (nao overwrite): preserva RD vinda de outras fontes (linhagens)
     ficha.status.rd = sorted(set(ficha.status.rd + lista_rd))
