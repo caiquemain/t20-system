@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES } from '../../ToggleRestricaoDeuses';
 import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
@@ -28,10 +29,17 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
         updateFicha({ suplementos_ativos: novos }, true);
     };
 
+    const deusesLivres = (ficha.regras_opcionais_ativas || []).includes(REGRA_DEUSES_LIVRES);
+    const alternarDeusesLivres = (ativo: boolean) => {
+        const atuais = ficha.regras_opcionais_ativas || [];
+        const semFlag = atuais.filter((r: string) => r !== REGRA_DEUSES_LIVRES);
+        updateFicha({ regras_opcionais_ativas: ativo ? [...semFlag, REGRA_DEUSES_LIVRES] : semFlag }, true);
+    };
+
     const getDeusesPermitidos = () => {
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome;
-        const base = (raca === 'Humano' || classe === 'Clérigo')
+        const base = (deusesLivres || raca === 'Humano' || classe === 'Clérigo')
             ? listaDeuses
             : listaDeuses.filter(nomeDeus => {
                 const dados = dadosDeuses[nomeDeus];
@@ -211,6 +219,7 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 title="Escolha sua Divindade"
                 icon="deus"
                 selected={ficha.cabecalho.deus}
+                extraHeader={<ToggleRestricaoDeuses ativo={deusesLivres} onChange={alternarDeusesLivres} />}
                 items={[
                     { nome: '', descricao: 'Remover devoção' },
                     ...getDeusesPermitidos().map(d => {

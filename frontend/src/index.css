@@ -107,3 +107,17 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+/* Botões compactos − / + (quantidade, aprimoramentos): glifo sempre centralizado */
+.btn-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1;
+    font-family: var(--font-leitura);
+    font-size: 1rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+.btn-step:disabled { opacity: 0.45; }

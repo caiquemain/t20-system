@@ -365,6 +365,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                                     <>
                                                         <button
                                                             type="button"
+                                                            className="btn-step"
                                                             onClick={() => handleToggleAprimoramento(idx, false, -1)}
                                                             disabled={qtd === 0}
                                                             style={{ width: 22, height: 22, background: '#2a2a2a', color: '#fff', border: '1px solid #444', borderRadius: 3, cursor: qtd ? 'pointer' : 'not-allowed' }}
@@ -372,6 +373,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                                         <span style={{ color: '#ce93d8', fontWeight: 'bold', fontSize: '0.8rem', minWidth: 16, textAlign: 'center' }}>{qtd}</span>
                                                         <button
                                                             type="button"
+                                                            className="btn-step"
                                                             onClick={() => handleToggleAprimoramento(idx, false, 1)}
                                                             style={{ width: 22, height: 22, background: '#2a2a2a', color: '#fff', border: '1px solid #444', borderRadius: 3, cursor: 'pointer' }}
                                                         >+</button>

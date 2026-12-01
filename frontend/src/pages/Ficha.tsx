@@ -1,4 +1,5 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES } from '../components/ToggleRestricaoDeuses';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
@@ -347,11 +348,18 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         : [];
     const poderesMistos = [...listaPoderes, ...poderesDaClasse, ...poderesDistincoesAdmitidas];
 
+    const deusesLivres = (ficha?.regras_opcionais_ativas || []).includes(REGRA_DEUSES_LIVRES);
+    const alternarDeusesLivres = (ativo: boolean) => {
+        if (!ficha) return;
+        const atuais = ficha.regras_opcionais_ativas || [];
+        const semFlag = atuais.filter((r: string) => r !== REGRA_DEUSES_LIVRES);
+        updateFicha({ regras_opcionais_ativas: ativo ? [...semFlag, REGRA_DEUSES_LIVRES] : semFlag }, true);
+    };
     const getDeusesPermitidos = () => {
         if (!ficha) return [];
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome;
-        if (raca === 'Humano' || classe === 'Clérigo') return listaDeuses;
+        if (deusesLivres || raca === 'Humano' || classe === 'Clérigo') return listaDeuses;
         return listaDeuses.filter(nomeDeus => {
             const dados = dadosDeuses[nomeDeus];
             if (!dados) return false;
@@ -995,6 +1003,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 selecionado={ficha.cabecalho.deus || ''}
                 permitirVazio={true}
                 labelVazio="Sem Devoção"
+                extraHeader={<ToggleRestricaoDeuses ativo={deusesLivres} onChange={alternarDeusesLivres} />}
                 itens={deusesDisponiveis
                     .filter(d => entidadePermitidaPorSuplementos((dadosDeuses as any)?.[d]?.fonte, ficha.suplementos_ativos))
                     .map((d): EntityItem => {
