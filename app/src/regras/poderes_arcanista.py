@@ -569,6 +569,14 @@ def sincronizar_ataques_magicos(ficha: Personagem):
                         bonus_por_dado += int(v_mb)
                         dano_fontes.append(f"{hab_mb.nome} (+{int(v_mb)}/dado × {qtd_d}): +{int(v_mb) * qtd_d}")
                         break
+            if "Aura Restauradora" in nomes_habs or any(
+                (h.efeitos or {}).get("cura_bonus_por_dado_aura") for h in (ficha.habilidades or [])
+            ):
+                m_d = _re.search(r"(\d+)d\d+", formula_base)
+                qtd_d = int(m_d.group(1)) if m_d else 1
+                bonus_cura_total += qtd_d
+                bonus_por_dado += 1
+                dano_fontes.append(f"Aura Restauradora (+1/dado × {qtd_d}): +{qtd_d}")
             formula_final = f"{formula_base}+{bonus_cura_total}" if bonus_cura_total > 0 else formula_base
             dano_fontes.append(f"Total: {formula_final}")
 

@@ -1,6 +1,6 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
 import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES } from '../components/ToggleRestricaoDeuses';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
 import { useFicha } from '../hooks/useFicha';
@@ -12,7 +12,7 @@ import { AbilityConfigModal } from '../components/AbilityConfigModal';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { GrimorioModal } from '../components/GrimorioModal';
 import { FullGrimorioModal } from '../components/FullGrimorioModal';
-import { SpellDetailsModal, type SpellRollConfig } from '../components/SpellDetailsModal';
+import { SpellDetailsModal, recalcularSpellRollConfig, type SpellRollConfig } from '../components/SpellDetailsModal';
 import { SpellSummary } from '../components/SpellSummary';
 import { AttributeCard } from '../components/AttributeCard';
 import { SkillList } from '../components/SkillList';
@@ -104,6 +104,49 @@ function Ficha() {
             setEscolhasRaciais(ficha.escolhas_atributos_raciais || []);
         }
     }, [ficha?.cabecalho.raca, ficha?.escolhas_atributos_raciais]);
+
+    useEffect(() => {
+        if (ficha?.combate?.spell_configs && typeof ficha.combate.spell_configs === 'object') {
+            setSpellConfigs(ficha.combate.spell_configs as Record<string, SpellRollConfig>);
+        }
+    }, [id, ficha?.combate?.spell_configs]);
+
+    const spellConfigsEfetivos = useMemo(() => {
+        if (!ficha) return spellConfigs;
+        const magiasPorNome = new Map((ficha.combate?.magias || []).map((m: any) => [m.nome, m]));
+        const out: Record<string, SpellRollConfig> = {};
+        for (const [nome, cfg] of Object.entries(spellConfigs)) {
+            const magia = magiasPorNome.get(nome);
+            out[nome] = magia ? recalcularSpellRollConfig(magia, ficha, cfg) : cfg;
+        }
+        return out;
+    }, [spellConfigs, ficha]);
+
+    const handleSpellConfigChange = (nomeMagia: string, cfg: SpellRollConfig) => {
+        const atual = spellConfigs[nomeMagia];
+        const mesmoInput = atual
+            && JSON.stringify(atual.aprimoramentosQtd || {}) === JSON.stringify(cfg.aprimoramentosQtd || {})
+            && JSON.stringify(atual.metamagiasAtivas || {}) === JSON.stringify(cfg.metamagiasAtivas || {})
+            && Boolean(atual.comoRitual) === Boolean(cfg.comoRitual)
+            && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo);
+        if (mesmoInput) return;
+
+        const temAlgumAtivo = cfg.truqueAtivo
+            || cfg.comoRitual
+            || Object.values(cfg.aprimoramentosQtd || {}).some(v => Number(v) > 0)
+            || Object.values(cfg.metamagiasAtivas || {}).some(Boolean);
+        if (!atual && !temAlgumAtivo) return;
+        const next = { ...spellConfigs };
+        if (temAlgumAtivo) {
+            next[nomeMagia] = cfg;
+        } else {
+            delete next[nomeMagia];
+        }
+        setSpellConfigs(next);
+        if (ficha) {
+            updateFicha({ combate: { ...ficha.combate, spell_configs: next } }, true);
+        }
+    };
 
     const handleSelecionarEntidade = (tipo: 'raca' | 'origem' | 'deus' | 'classe', nome: string) => {
         if (!ficha) return;
@@ -501,8 +544,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 magia={viewSpell}
                 onClose={() => setViewSpell(null)}
                 onRemove={() => { if (viewSpell) { handleRemoverMagia(viewSpell.nome); setViewSpell(null); } }}
-                configInicial={viewSpell ? spellConfigs[viewSpell.nome] : undefined}
-                onConfigChange={(nomeMagia, cfg) => setSpellConfigs(prev => ({ ...prev, [nomeMagia]: cfg }))}
+                configInicial={viewSpell ? spellConfigsEfetivos[viewSpell.nome] : undefined}
+                onConfigChange={handleSpellConfigChange}
             />
 
             <PowerSelectorModal
@@ -809,7 +852,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             cdMagiasCalc={ficha.combate.cd_magias_calc}
                             fluxoDeMana={Boolean(ficha.combate.fluxo_de_mana)}
                             focoVital={Boolean(ficha.combate.foco_vital)}
-                            spellConfigs={spellConfigs}
+                            spellConfigs={spellConfigsEfetivos}
                             onOpenSpell={(nomeMagia) => {
                                 const encontrada = (ficha.combate.magias || []).find((m: Magia) => m.nome === nomeMagia);
                                 if (encontrada) setViewSpell(encontrada);

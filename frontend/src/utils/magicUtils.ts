@@ -106,11 +106,11 @@ export function calcularLimitePmMagiaView(ficha: any, comoRitual = false) {
     };
 }
 
-export function calcularCustoMagiaView(magia: any, ficha: any) {
+export function calcularCustoMagiaView(magia: any, ficha: any, pmExtras = 0) {
     const circ = parseInt(String(magia?.circulo), 10) || 1;
     const base = CUSTO_POR_CIRCULO[circ] ?? 1;
     const fontes: { label: string; valor: number }[] = [{ label: `Custo do ${circ}º círculo (Tabela 4-1)`, valor: base }];
-    let total = base;
+    let total = base + pmExtras;
     const nomeMagiaLow = (magia?.nome || '').trim().toLowerCase();
     const tipoMagiaLow = (magia?.tipo || '').trim().toLowerCase();
     const escolaMagia = (magia?.escola || '').trim();

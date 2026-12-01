@@ -36,11 +36,33 @@ def test_mago_branco_cura_luz_bonus_por_dado_e_custo():
     assert cura.cura_bonus_por_dado == 1
     assert any("Mago Branco" in s for s in cura.dano_fontes)
     magia = f.combate.magias[0]
-    # 1º círculo = 1 PM, −1 = 0 → mínimo 1 PM; 2º círculo (3 PM) → 2 PM
+    # 1º círculo = 1 PM, −1 = 0 → mínimo 1 PM; com +2 PM de aprimoramento (3 PM) → 2 PM
     assert calcular_custo_magia(f, magia).total == 1
+    assert calcular_custo_magia(f, magia, aprimoramentos_pm=2).total == 2
     m2 = Magia(nome="Curar Ferimentos", circulo=2, tipo="Divina", escola="Evocação", custo_pm=3)
     assert calcular_custo_magia(f, m2).total == 2
     assert calcular_custo_magia(atualizar_ficha(_frade(False)), m2).total == 3
+
+
+def test_aura_restauradora_acumula_com_mago_branco_e_cura_gentil():
+    f = _frade(True)
+    f.atributos_base.carisma = 3
+    f.habilidades.extend([
+        Habilidade(nome="Cura Gentil", tipo="Poder Concedido", descricao="Soma Carisma em magias de cura."),
+        Habilidade(
+            nome="Aura Restauradora", tipo="Poder Concedido",
+            descricao="Efeitos de cura usados por você e seus aliados em um raio de 9m recuperam +1 PV por dado.",
+            efeitos={"cura_bonus_por_dado_aura": 1, "raio_m": 9},
+        ),
+    ])
+    f = atualizar_ficha(f)
+    cura = next(a for a in f.combate.ataques if a.nome == "Curar Ferimentos")
+    # 2d8+2 base + 3 (Cura Gentil) + 2 (Mago Branco ×2) + 2 (Aura Restauradora ×2) = 2d8+2+7
+    assert cura.dano == "2d8+2+7"
+    assert cura.cura_bonus_fixo == 3
+    assert cura.cura_bonus_por_dado == 2
+    assert any("Aura Restauradora" in s for s in cura.dano_fontes)
+    assert any("Mago Branco" in s for s in cura.dano_fontes)
 
 
 def test_mago_branco_ignora_magia_que_nao_e_cura_de_luz():
