@@ -81,8 +81,15 @@ def sincronizar_ataques(ficha: Personagem):
                     critico_fontes=[f"Base ({partes[0]}): x2"],
                 ))
 
-    # Todos os "novos" são da raça atual (limpamos os antigos acima)
+    # Bônus de dano em armas naturais (ex.: Armas da Selvageria +2)
+    bonus_nat_dano = sum(
+        int((h.efeitos or {}).get("dano_armas_naturais_bonus") or 0)
+        for h in ficha.habilidades
+    )
     for n in novos:
+        if bonus_nat_dano > 0 and n.dano and n.dano != "-":
+            n.dano = f"{n.dano}+{bonus_nat_dano}"
+            n.dano_fontes = [f"Base ({n.nome}): {n.dano.rsplit('+', 1)[0]}", f"Bônus armas naturais: +{bonus_nat_dano}", f"Total: {n.dano}"]
         ficha.combate.ataques.append(n)
     _sincronizar_bonus_armas(ficha)
 

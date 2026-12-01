@@ -634,8 +634,11 @@ NARRATIVOS: Dict[str, str] = {
 }
 
 # Mescla módulos de suplementos (Fase 4+)
+from .dados_situacionais_deuses import NARRATIVOS_DEUSES, SITUACIONAIS_DEUSES  # noqa: E402
 from .dados_situacionais_herois import NARRATIVOS_HEROIS, SITUACIONAIS_HEROIS  # noqa: E402
 
 SITUACIONAIS.update(SITUACIONAIS_HEROIS)
+SITUACIONAIS.update(SITUACIONAIS_DEUSES)
 NARRATIVOS.update(NARRATIVOS_HEROIS)
+NARRATIVOS.update(NARRATIVOS_DEUSES)
 
