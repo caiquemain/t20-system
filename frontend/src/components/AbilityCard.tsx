@@ -74,16 +74,11 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, pmAtual, o
 
     return (
         <div style={{ background: '#1e1e1e', borderRadius: '8px', marginBottom: '10px', border: '1px solid #333', overflow: 'hidden' }}>
-            <div style={{ padding: '10px 15px', background: '#252525', borderBottom: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div style={{ padding: '10px 15px', background: '#252525', borderBottom: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontWeight: 'bold', color: '#e0e0e0' }}>{habilidade.nome}</span>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                    {habilidade.nivel_obtido != null && (
-                        <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: 4, background: 'rgba(255, 215, 0, 0.14)', border: '1px solid rgba(255, 215, 0, 0.4)', color: '#ffd700', fontWeight: 700 }}>
-                            Nv {habilidade.nivel_obtido}
-                        </span>
-                    )}
-                    <span style={{ fontSize: '0.75rem', color: '#888', textTransform: 'uppercase' }}>{habilidade.tipo}</span>
-                </div>
+                <span style={{ fontSize: '0.75rem', color: '#888', textTransform: 'uppercase' }}>
+                    {habilidade.tipo}{habilidade.nivel_obtido != null ? ` · Nv ${habilidade.nivel_obtido}` : ''}
+                </span>
             </div>
             <div style={{ padding: '15px', color: '#ccc', fontSize: '0.9rem', lineHeight: '1.5' }}>
                 {habilidade.descricao}
