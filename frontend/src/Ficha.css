@@ -119,8 +119,17 @@
     align-items: start;
 }
 
+.ficha-bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    gap: 20px;
+    align-items: start;
+    margin-top: 20px;
+}
+
 @media (max-width: 1200px) {
-    .ficha-grid {
+    .ficha-grid,
+    .ficha-bottom-grid {
         grid-template-columns: 1fr;
     }
 }

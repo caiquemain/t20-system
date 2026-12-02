@@ -880,7 +880,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     <T20Icon name="config" size={13} /> Configurar
                                 </button>
                             </h3>
-                            <div style={{ maxHeight: '620px', overflowY: 'auto', paddingRight: '5px' }}>
+                            <div style={{ maxHeight: '720px', overflowY: 'auto', paddingRight: '5px' }}>
                                 {ficha.habilidades.map((hab, i) => (
                                     <AbilityCard
                                         key={`${hab.nome}-${i}`}
@@ -898,16 +898,6 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
 
                     <div className="col-skills">
                         <SkillList ficha={ficha} dadosClasses={dadosClasses} updateFicha={updateFicha} listaTodasPericias={listaTodasPericias} />
-                        <div style={{ marginTop: 20 }}>
-                            <EquipamentoCard
-                                inventario={ficha.inventario}
-                                dadosEquipamentos={dadosEquipamentos}
-                                onUpdateInventario={handleUpdateInventario}
-                                ficha={ficha}
-                                dadosOrigens={dadosOrigens}
-                                dadosClasses={dadosClasses}
-                            />
-                        </div>
                     </div>
                 </div>
             )}
@@ -978,30 +968,41 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 />
             )}
 
-            {/* --- SEÇÃO GRIMÓRIO (SEMPRE VISÍVEL) --- */}
-            <div className="section-card" style={{ marginTop: 20 }}>
-                <div className="section-header">
-                    <h3>GRIMÓRIO</h3>
-                    <div className="header-actions">
-                        <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: 10 }}>
-                            PM: {ficha.status.pm.atual} / {ficha.status.pm.maximo}
-                        </span>
-                        <span style={{ fontSize: '0.8rem', color: '#ce93d8', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <T20Icon name="magia" size={14} /> Círculo máx: {ficha.combate?.circulo_maximo ?? 0}º
-                        </span>
-                    <span style={{ fontSize: '0.8rem', color: limiteEstourado ? '#ff5252' : '#8bc34a', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <T20Icon name="grimorio" size={14} /> Magias: {magiasManuais.length} / {limiteMagias ?? '∞'}
-                    </span>
-                        <button className="btn-small" onClick={() => setShowGrimorio(true)}>+ Adicionar</button>
+            {/* --- SEÇÃO INFERIOR: GRIMÓRIO (ESQUERDA/CENTRO) + EQUIPAMENTO (DIREITA, COMO NO PDF) --- */}
+            <div className="ficha-bottom-grid">
+                <div className="section-card" style={{ marginBottom: 0 }}>
+                    <div className="section-header">
+                        <h3>GRIMÓRIO</h3>
+                        <div className="header-actions">
+                            <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: 10 }}>
+                                PM: {ficha.status.pm.atual} / {ficha.status.pm.maximo}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: '#ce93d8', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <T20Icon name="magia" size={14} /> Círculo máx: {ficha.combate?.circulo_maximo ?? 0}º
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: limiteEstourado ? '#ff5252' : '#8bc34a', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <T20Icon name="grimorio" size={14} /> Magias: {magiasManuais.length} / {limiteMagias ?? '∞'}
+                            </span>
+                            <button className="btn-small" onClick={() => setShowGrimorio(true)}>+ Adicionar</button>
+                        </div>
+                    </div>
+                    <div style={{ padding: '15px' }}>
+                        <SpellSummary
+                            magias={ficha.combate.magias}
+                            onOpenDetalhes={() => setShowFullGrimorio(true)}
+                            onSpellClick={(m) => setViewSpell(m)}
+                        />
                     </div>
                 </div>
-                <div style={{ padding: '15px' }}>
-                    <SpellSummary
-                        magias={ficha.combate.magias}
-                        onOpenDetalhes={() => setShowFullGrimorio(true)}
-                        onSpellClick={(m) => setViewSpell(m)}
-                    />
-                </div>
+
+                <EquipamentoCard
+                    inventario={ficha.inventario}
+                    dadosEquipamentos={dadosEquipamentos}
+                    onUpdateInventario={handleUpdateInventario}
+                    ficha={ficha}
+                    dadosOrigens={dadosOrigens}
+                    dadosClasses={dadosClasses}
+                />
             </div>
             {/* ── Modais de seleção de entidade (raça/origem/deus/classe) ── */}
             <EntitySelectorModal
