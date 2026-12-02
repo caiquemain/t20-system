@@ -286,9 +286,40 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
 
                         <span className="badge-pm">{custoTotalPm} PM</span>
 
-                        {magia.resistencia && (
-                            <span style={{ background: 'rgba(255, 183, 77, 0.12)', color: '#ffb74d', border: '1px solid rgba(255, 183, 77, 0.4)', padding: '4px 10px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>
-                                CD {cdMagia}
+                        {(() => {
+                            const nomeLow = magia.nome.trim().toLowerCase();
+                            const temEspec = (ficha?.habilidades || []).some((h: any) =>
+                                h.nome === 'Especialização em Magia' &&
+                                String((h.escolhas_aplicadas || {}).magia || (h.escolhas_aplicadas || {}).magia_escolhida || '').trim().toLowerCase() === nomeLow,
+                            );
+                            const cdFinal = Number(cdMagia) + (temEspec ? 2 : 0);
+                            return magia.resistencia ? (
+                                <span style={{ background: 'rgba(255, 183, 77, 0.12)', color: '#ffb74d', border: '1px solid rgba(255, 183, 77, 0.4)', padding: '4px 10px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>
+                                    CD {cdFinal}
+                                </span>
+                            ) : null;
+                        })()}
+
+                        {(() => {
+                            const nomeLow = magia.nome.trim().toLowerCase();
+                            const qtdFoco = (ficha?.habilidades || []).filter((h: any) =>
+                                ((h.efeitos || {}).foco_magia_reducao_pm || (h.efeitos || {}).foco_em_magia || h.nome === 'Foco em Magia') &&
+                                String((h.escolhas_aplicadas || {}).magia || (h.escolhas_aplicadas || {}).magia_escolhida || (h.escolhas_aplicadas || {}).foco_magia || '').trim().toLowerCase() === nomeLow,
+                            ).length;
+                            if (!qtdFoco) return null;
+                            return (
+                                <span style={{ background: 'rgba(255, 215, 0, 0.14)', color: '#ffd700', border: '1px solid rgba(255, 215, 0, 0.45)', padding: '4px 9px', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                    <T20Icon name="magia" size={12} color="#ffd700" /> Foco em Magia (−{qtdFoco} PM)
+                                </span>
+                            );
+                        })()}
+
+                        {(ficha?.habilidades || []).some((h: any) =>
+                            h.nome === 'Especialização em Magia' &&
+                            String((h.escolhas_aplicadas || {}).magia || (h.escolhas_aplicadas || {}).magia_escolhida || '').trim().toLowerCase() === magia.nome.trim().toLowerCase(),
+                        ) && (
+                            <span style={{ background: 'rgba(255, 152, 0, 0.16)', color: '#ffb74d', border: '1px solid rgba(255, 183, 77, 0.5)', padding: '4px 9px', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <T20Icon name="magia" size={12} color="#ffb74d" /> Especialização em Magia (+2 CD)
                             </span>
                         )}
 
