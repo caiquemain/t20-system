@@ -348,7 +348,7 @@ class Dinheiro(BaseModel):
 class Item(BaseModel):
     nome: str
     qtd: int = 1
-    espaco: int = 1
+    espaco: float = 1
     descricao: str = ""
     tipo: str = "Geral"
     equipado: bool = False
