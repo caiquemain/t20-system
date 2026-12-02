@@ -784,6 +784,7 @@ async function fillRoll20(ficha, isMenace = false) {
 
       const fontesTexto = fontesMagia.map(destacarBonusInline).join(' · ');
       const gifMgMd = formatarGifRoll20(cfg && cfg.gifUrl);
+      const gifAbaixo = (cfg && cfg.gifPosicao) === 'abaixo';
 
       // Constrói fórmula de rolagem com [Tags] nomeadas dentro do [[...]] para destacar cada bônus
       let formulaComTags = formulaEfetiva;
@@ -814,13 +815,14 @@ async function fillRoll20(ficha, isMenace = false) {
       }
 
       const topoRolagem =
-        (gifMgMd ? `${gifMgMd}\n` : '') +
+        (gifMgMd && !gifAbaixo ? `${gifMgMd}\n` : '') +
         (formulaEfetiva
           ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaComTags}]]\n` +
             (fontesTexto ? `Fontes: ${fontesTexto}\n` : '') +
             (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
             '\n'
           : '');
+      const rodapeGif = gifMgMd && gifAbaixo ? `\n\n${gifMgMd}` : '';
 
       const aprimTxt = (mg.aprimoramentos || []).length
         ? '\n\nAprimoramentos:\n' + mg.aprimoramentos.map(ap => `• ${ap.custo}: ${ap.descricao}`).join('\n')
@@ -834,7 +836,7 @@ async function fillRoll20(ficha, isMenace = false) {
         spellduracao: mg.duracao || '',
         spellalvoarea: mg.alvo_area || mg.alvo || '',
         spellresistencia: mg.resistencia || '',
-        spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt),
+        spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt) + rodapeGif,
       });
 
       if (formulaEfetiva || gifMgMd) {
@@ -843,14 +845,15 @@ async function fillRoll20(ficha, isMenace = false) {
           name: `Magia: ${mg.nome}`,
           action:
             `&{template:default} {{name=@{character_name} — Magia: ${mg.nome} (${circ}º Círculo)}}` +
-            (gifMgMd ? ` {{=${gifMgMd}}}` : '') +
+            (gifMgMd && !gifAbaixo ? ` {{=${gifMgMd}}}` : '') +
             ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
             ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo_area || mg.alvo || '—'}}}` +
             ` {{Custo=[[${custoEfetivo}]] PM${redTotal > 0 ? ` ([[-${redTotal}]] PM de redução)` : ''}}}` +
             (formulaEfetiva ? ` {{${tipoRotulo}=[[${formulaComTags} + ?{Bônus extra|0}[Extra]]]}}` : '') +
             (fontesTexto ? ` {{Fontes=${fontesTexto}}}` : '') +
             (aprimsAtivos.length ? ` {{Aprimoramentos=${aprimsAtivos.join(' | ')}}}` : '') +
-            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : ''),
+            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : '') +
+            (gifMgMd && gifAbaixo ? ` {{=${gifMgMd}}}` : ''),
         });
       }
     });

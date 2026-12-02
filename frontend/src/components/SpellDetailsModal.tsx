@@ -25,6 +25,7 @@ export interface SpellRollConfig {
     formulaEfetiva: string | null;
     custoTotalPm: number;
     gifUrl?: string;
+    gifPosicao?: 'topo' | 'abaixo';
 }
 
 interface SpellDetailsModalProps {
@@ -50,6 +51,7 @@ export function recalcularSpellRollConfig(magia: Magia, ficha: any, cfg: Partial
     const comoRitual = Boolean(cfg.comoRitual);
     const truqueAtivo = Boolean(cfg.truqueAtivo);
     const gifUrl = typeof cfg.gifUrl === 'string' ? cfg.gifUrl : '';
+    const gifPosicao: 'topo' | 'abaixo' = cfg.gifPosicao === 'abaixo' ? 'abaixo' : 'topo';
 
     const nomesHabs = new Set((ficha?.habilidades || []).map((h: any) => (h?.nome || '').trim()));
     const pmAprimoramentos = truqueAtivo
@@ -92,7 +94,7 @@ export function recalcularSpellRollConfig(magia: Magia, ficha: any, cfg: Partial
         ? aplicarAprimoramentosNaFormula(formulaBase, magia.aprimoramentos || [], aprimoramentosQtd, truqueAtivo, bonusCuraExtra)
         : formulaSemBonusCura;
 
-    return { aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaEfetiva, custoTotalPm, gifUrl };
+    return { aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaEfetiva, custoTotalPm, gifUrl, gifPosicao };
 }
 
 export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
@@ -109,6 +111,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
     const [comoRitual, setComoRitual] = useState<boolean>(Boolean(configInicial?.comoRitual));
     const [truqueAtivo, setTruqueAtivo] = useState<boolean>(Boolean(configInicial?.truqueAtivo));
     const [gifUrl, setGifUrl] = useState<string>(configInicial?.gifUrl || '');
+    const [gifPosicao, setGifPosicao] = useState<'topo' | 'abaixo'>(configInicial?.gifPosicao === 'abaixo' ? 'abaixo' : 'topo');
     const [ultimoRoll, setUltimoRoll] = useState<{
         resultado: ResultadoExpressao;
         rotulo: string;
@@ -124,6 +127,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
         setComoRitual(Boolean(configInicial?.comoRitual));
         setTruqueAtivo(Boolean(configInicial?.truqueAtivo));
         setGifUrl(configInicial?.gifUrl || '');
+        setGifPosicao(configInicial?.gifPosicao === 'abaixo' ? 'abaixo' : 'topo');
         setUltimoRoll(null);
     }, [magia?.nome]);
 
@@ -206,8 +210,9 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
             formulaEfetiva: formulaFinal,
             custoTotalPm,
             gifUrl: gifUrl.trim(),
+            gifPosicao,
         });
-    }, [magia?.nome, aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaFinal, custoTotalPm, gifUrl]);
+    }, [magia?.nome, aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaFinal, custoTotalPm, gifUrl, gifPosicao]);
 
     if (!magia) return null;
 
@@ -513,10 +518,47 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                     {/* GIF no Roll20 */}
                     {onConfigChange && (
                         <div style={{ marginTop: 18, padding: 12, background: '#17171b', border: '1px solid #333', borderRadius: 6 }}>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: '#ce93d8', fontWeight: 700, marginBottom: 6 }}>
-                                <T20Icon name="visao" size={14} color="#ce93d8" />
-                                GIF da Magia no Roll20 (URL opcional)
-                            </label>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: '#ce93d8', fontWeight: 700, margin: 0 }}>
+                                    <T20Icon name="visao" size={14} color="#ce93d8" />
+                                    GIF da Magia no Roll20 (URL opcional)
+                                </label>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.76rem', color: '#bbb' }}>
+                                    <span>Posição:</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setGifPosicao('topo')}
+                                        style={{
+                                            padding: '3px 9px',
+                                            borderRadius: 4,
+                                            cursor: 'pointer',
+                                            fontSize: '0.75rem',
+                                            fontWeight: gifPosicao === 'topo' ? 700 : 500,
+                                            background: gifPosicao === 'topo' ? 'rgba(156, 39, 176, 0.28)' : '#242428',
+                                            color: gifPosicao === 'topo' ? '#e1bee7' : '#999',
+                                            border: `1px solid ${gifPosicao === 'topo' ? 'rgba(206, 147, 216, 0.65)' : '#444'}`,
+                                        }}
+                                    >
+                                        Acima
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setGifPosicao('abaixo')}
+                                        style={{
+                                            padding: '3px 9px',
+                                            borderRadius: 4,
+                                            cursor: 'pointer',
+                                            fontSize: '0.75rem',
+                                            fontWeight: gifPosicao === 'abaixo' ? 700 : 500,
+                                            background: gifPosicao === 'abaixo' ? 'rgba(156, 39, 176, 0.28)' : '#242428',
+                                            color: gifPosicao === 'abaixo' ? '#e1bee7' : '#999',
+                                            border: `1px solid ${gifPosicao === 'abaixo' ? 'rgba(206, 147, 216, 0.65)' : '#444'}`,
+                                        }}
+                                    >
+                                        Abaixo
+                                    </button>
+                                </div>
+                            </div>
                             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                                 <input
                                     type="url"

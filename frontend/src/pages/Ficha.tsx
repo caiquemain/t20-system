@@ -129,7 +129,8 @@ function Ficha() {
             && JSON.stringify(atual.metamagiasAtivas || {}) === JSON.stringify(cfg.metamagiasAtivas || {})
             && Boolean(atual.comoRitual) === Boolean(cfg.comoRitual)
             && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo)
-            && (atual.gifUrl || '') === (cfg.gifUrl || '');
+            && (atual.gifUrl || '') === (cfg.gifUrl || '')
+            && (atual.gifPosicao || 'topo') === (cfg.gifPosicao || 'topo');
         if (mesmoInput) return;
 
         const temAlgumAtivo = cfg.truqueAtivo
