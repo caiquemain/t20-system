@@ -183,6 +183,14 @@ def inicializar_pericias(ficha: Personagem):
                                 {"fonte": hab.nome, "valor": mod_val}
                             )
 
+        # 1b2. Líder Enérgico (Nobre): soma Carisma em Iniciativa
+        if efeitos.get("iniciativa_soma_car"):
+            mod_car_ini = calcular_modificador(getattr(ficha.atributos, "carisma", 0))
+            if mod_car_ini != 0:
+                detalhamento_bonus.setdefault("Iniciativa", []).append(
+                    {"fonte": f"{hab.nome} (+CAR)", "valor": mod_car_ini}
+                )
+
         # 1c. Explorador (Caçador, T20 p.51): +Sab (mín +1) nas 5 perícias no terreno escolhido
         if efeitos.get("explorador_terreno") and ({"terreno_explorador", "sit:explorador:terreno"} & set(getattr(ficha, "condicoes_ativas", None) or [])):
             mod_sab = max(1, calcular_modificador(ficha.atributos.sabedoria))

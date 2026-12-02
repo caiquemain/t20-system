@@ -885,6 +885,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     <AbilityCard
                                         key={`${hab.nome}-${i}`}
                                         habilidade={{ ...hab, _ficha_habilidades: ficha.habilidades } as any}
+                                        ficha={ficha}
                                         pmAtual={ficha.status.pm.atual}
                                         onAtivar={handleAtivarHabilidade}
                                         updateFicha={updateFicha}

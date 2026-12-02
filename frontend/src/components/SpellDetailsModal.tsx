@@ -286,6 +286,26 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                 CD {cdMagia}
                             </span>
                         )}
+
+                        {(ficha?.habilidades || []).some((h: any) =>
+                            ((h.escolhas_aplicadas || {}).magias_versiculario || []).some(
+                                (m: string) => String(m).trim().toLowerCase() === magia.nome.trim().toLowerCase(),
+                            ),
+                        ) && (
+                            <span style={{ background: 'rgba(156, 39, 176, 0.18)', color: '#ce93d8', border: '1px solid rgba(206, 147, 216, 0.5)', padding: '4px 9px', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <T20Icon name="grimorio" size={12} color="#ce93d8" /> Versiculário (−1 PM aprim.)
+                            </span>
+                        )}
+
+                        {(ficha?.habilidades || []).some((h: any) =>
+                            ((h.escolhas_aplicadas || {}).magias_aspecto_primavera || []).some(
+                                (m: string) => String(m).trim().toLowerCase() === magia.nome.trim().toLowerCase(),
+                            ),
+                        ) && (
+                            <span style={{ background: 'rgba(76, 175, 80, 0.18)', color: '#81c784', border: '1px solid rgba(129, 199, 132, 0.5)', padding: '4px 9px', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <T20Icon name="magia" size={12} color="#81c784" /> Aspecto da Primavera (−1 PM)
+                            </span>
+                        )}
                     </div>
 
                     {/* Painel de Rolagem Rápida da Magia */}

@@ -1865,6 +1865,23 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
                         nome_legivel = "Armas de Fogo"
                     proficiencias.add(nome_legivel)
 
+        # Abençoar Arma (Clérigo): proficiência com a arma preferida da divindade
+        if efeitos.get("proficiencia_arma_divindade"):
+            deus_nome = (getattr(ficha.cabecalho, "deus", "") or "").strip()
+            if deus_nome:
+                from ..dados_deuses import DADOS_DEUSES
+                from ..dados_deuses_menores import DADOS_DEUSES_MENORES
+                info_d = DADOS_DEUSES.get(deus_nome) or DADOS_DEUSES_MENORES.get(deus_nome) or {}
+                arma_fav = (info_d.get("arma") or "").strip()
+                if arma_fav:
+                    proficiencias.add(arma_fav)
+
+        # Invenção Potente (Inventor): +2 na CD de itens/engenhocas
+        if efeitos.get("invencao_potente_cd"):
+            bonus_cd_inv = int(efeitos.get("invencao_potente_cd") or 2)
+            if isinstance(getattr(ficha.combate, "inventor_calc", None), dict):
+                ficha.combate.inventor_calc["cd_bonus"] = bonus_cd_inv
+
         if "imunidade" in efeitos:
             val = efeitos["imunidade"]
             if isinstance(val, list):

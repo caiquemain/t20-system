@@ -219,9 +219,7 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                     nome_hab = dados_hab["nome"]
                     fonte_classe = f"{classe.nome} ({nivel_req})"
                     if nome_hab not in nomes_existentes:
-                        esc_classe = dict(dados_hab.get("efeitos", {}))
-                        if memoria_global.get(nome_hab):
-                            esc_classe.update(memoria_global[nome_hab])
+                        esc_classe = dict(memoria_global.get(nome_hab) or {})
                         novas_habs.append(Habilidade(
                             nome=nome_hab, tipo="Classe", descricao=dados_hab.get("descricao", ""),
                             fonte=fonte_classe, escolhas_aplicadas=esc_classe,
@@ -714,6 +712,9 @@ def atualizar_efeitos_ativos(ficha: Personagem):
             lista_efeitos.append("Língua Rápida: mudar atitude como ação completa sofre -5 em vez de -10")
         if efeitos.get("general_pm_temp"):
             lista_efeitos.append(f"General: aliados direcionados por Estrategista recebem {efeitos['general_pm_temp']} PM temporários")
+        if efeitos.get("invencao_potente_cd"):
+            bonus_cd_inv = int(efeitos.get("invencao_potente_cd") or 2)
+            lista_efeitos.append(f"Invenção Potente: +{bonus_cd_inv} na CD de itens e engenhocas")
 
     ficha.status.efeitos_ativos = sorted(list(set(lista_efeitos)))
 

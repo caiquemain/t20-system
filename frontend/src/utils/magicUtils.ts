@@ -151,6 +151,35 @@ export function calcularCustoMagiaView(magia: any, ficha: any, pmExtras = 0) {
         }
     }
 
+    // Versiculário (Frade): −1 PM em aprimoramentos para magias preparadas
+    if (pmExtras > 0) {
+        for (const hab of ficha?.habilidades || []) {
+            if ((hab.efeitos || {}).versiculario_pm_aprimoramento || (hab.nome || '') === 'Versiculário') {
+                const lista: string[] = (hab.escolhas_aplicadas || {}).magias_versiculario || [];
+                if (lista.some(m => String(m).trim().toLowerCase() === nomeMagiaLow)) {
+                    const red = Number((hab.efeitos || {}).versiculario_pm_aprimoramento || 1);
+                    total -= red;
+                    fontes.push({ label: `Versiculário (−${red} PM aprim.)`, valor: -red });
+                    break;
+                }
+            }
+        }
+    }
+
+    // Aspecto da Primavera (Druida): −1 PM nas magias escolhidas
+    for (const hab of ficha?.habilidades || []) {
+        const rcPrim = (hab.efeitos || {}).reducao_pm_magias_escolhidas;
+        if (rcPrim || (hab.nome || '') === 'Aspecto da Primavera') {
+            const lista: string[] = (hab.escolhas_aplicadas || {}).magias_aspecto_primavera || [];
+            if (lista.some(m => String(m).trim().toLowerCase() === nomeMagiaLow)) {
+                const red = Number(rcPrim?.valor || 1);
+                total -= red;
+                fontes.push({ label: `${hab.nome} (−${red} PM)`, valor: -red });
+                break;
+            }
+        }
+    }
+
     // Linhagem Dracônica Aprimorada (reducao_pm_tipo)
     const redTipo = Number(ficha?.combate?.reducao_pm_tipo?.[tipoMagiaLow] || 0);
     if (redTipo > 0) {

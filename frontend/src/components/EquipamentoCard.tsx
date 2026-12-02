@@ -111,6 +111,13 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         return i.equipado && cat?.tipo_armadura === 'Escudo';
     }).length;
 
+    const limiteVestidos =
+        4 +
+        (ficha?.habilidades || []).reduce(
+            (acc: number, h: any) => acc + Number(h?.efeitos?.itens_vestidos_bonus || 0),
+            0,
+        );
+
     const itensVestidos = equipamentos.filter((i: Item) => {
         if (!i.equipado) return false;
         if (COSMETICOS_VESTIDOS.has((i.nome || '').toLowerCase())) return false;
@@ -224,8 +231,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 return;
             }
             const seraVestido = (arm && arm.tipo_armadura !== 'Escudo') || (g && g.subcategoria !== 'Esotérico');
-            if (seraVestido && itensVestidos >= 4) {
-                alert('Limite de 4 itens vestidos simultaneamente (T20 p. 141).');
+            if (seraVestido && itensVestidos >= limiteVestidos) {
+                alert(`Limite de ${limiteVestidos} itens vestidos simultaneamente (T20 p. 141).`);
                 return;
             }
         }
@@ -523,7 +530,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: '#aaa' }}>
                             <span>Emp: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong></span>
                             <span>·</span>
-                            <span>Vest: <strong style={{ color: itensVestidos > 4 ? '#ff5252' : '#eee' }}>{itensVestidos}/4</strong></span>
+                            <span>Vest: <strong style={{ color: itensVestidos > limiteVestidos ? '#ff5252' : '#eee' }}>{itensVestidos}/{limiteVestidos}</strong></span>
                             {sobrecargado && (
                                 <span style={{ background: '#ff5252', color: 'white', padding: '1px 6px', borderRadius: 4, fontSize: '0.68rem', fontWeight: 'bold' }}>
                                     SOBRECARGA
@@ -727,7 +734,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                             <span style={{ color: '#aaa' }}>
                                 Empunhados: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong>
                                 {' · '}
-                                Vestidos: <strong style={{ color: itensVestidos > 4 ? '#ff5252' : '#eee' }}>{itensVestidos}/4</strong>
+                                Vestidos: <strong style={{ color: itensVestidos > limiteVestidos ? '#ff5252' : '#eee' }}>{itensVestidos}/{limiteVestidos}</strong>
                             </span>
                         </div>
 

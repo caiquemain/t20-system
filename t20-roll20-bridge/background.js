@@ -756,9 +756,30 @@ async function fillRoll20(ficha, isMenace = false) {
       }
       const redCura = tipoRol === 'cura' ? (reducoesPmTipo.cura || reducoesPmTipo.Cura || 0) : 0;
       const redEscola = mg.escola ? (reducoesPmTipo[mg.escola] || 0) : 0;
-      const redTotal = Number(redCura || 0) + Number(redEscola || 0);
-      if (redTotal > 0) {
-        fontesMagia.push(`Redução de custo: -${redTotal} PM`);
+      let redTotal = Number(redCura || 0) + Number(redEscola || 0);
+
+      // Versiculário (Frade): −1 PM em aprimoramentos para magias preparadas
+      const mgLow = String(mg.nome || '').trim().toLowerCase();
+      if (aprimsAtivos.length > 0) {
+        const habVers = (ficha.habilidades || []).find(h => (h.efeitos || {}).versiculario_pm_aprimoramento || h.nome === 'Versiculário');
+        const listaVers = (habVers?.escolhas_aplicadas || {}).magias_versiculario || [];
+        if (listaVers.some(m => String(m).trim().toLowerCase() === mgLow)) {
+          const rv = Number((habVers?.efeitos || {}).versiculario_pm_aprimoramento || 1);
+          redTotal += rv;
+          fontesMagia.push(`Versiculário (-${rv} PM aprim.)`);
+        }
+      }
+      // Aspecto da Primavera (Druida): −1 PM nas magias escolhidas
+      const habPrim = (ficha.habilidades || []).find(h => (h.efeitos || {}).reducao_pm_magias_escolhidas || h.nome === 'Aspecto da Primavera');
+      const listaPrim = (habPrim?.escolhas_aplicadas || {}).magias_aspecto_primavera || [];
+      if (listaPrim.some(m => String(m).trim().toLowerCase() === mgLow)) {
+        const rp = Number((habPrim?.efeitos?.reducao_pm_magias_escolhidas || {}).valor || 1);
+        redTotal += rp;
+        fontesMagia.push(`Aspecto da Primavera (-${rp} PM)`);
+      }
+
+      if (Number(redCura || 0) + Number(redEscola || 0) > 0) {
+        fontesMagia.push(`Redução de custo: -${Number(redCura || 0) + Number(redEscola || 0)} PM`);
       }
 
       const fontesTexto = fontesMagia.map(destacarBonusInline).join(' · ');
