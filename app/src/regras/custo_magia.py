@@ -196,6 +196,29 @@ def calcular_custo_magia(ficha: Personagem, magia,
                 calc.adicionar_bonus(f"{hab.nome} (−{int(red_mb)} PM)", "Poder", -int(red_mb))
                 break
 
+    # Versiculário (Frade, Deuses de Arton): +1 PM p/ aprimoramentos nas magias preparadas
+    nome_magia_low = (getattr(magia, "nome", "") or "").strip().lower()
+    if aprimoramentos_pm > 0:
+        for hab in ficha.habilidades:
+            if (hab.efeitos or {}).get("versiculario_pm_aprimoramento") or (hab.nome or "") == "Versiculário":
+                lista_vers = (hab.escolhas_aplicadas or {}).get("magias_versiculario") or []
+                if any(str(m).strip().lower() == nome_magia_low for m in lista_vers):
+                    red_v = int((hab.efeitos or {}).get("versiculario_pm_aprimoramento") or 1)
+                    total -= red_v
+                    calc.adicionar_bonus(f"Versiculário (−{red_v} PM aprim.)", "Classe", -red_v)
+                    break
+
+    # Aspecto da Primavera (Druida): -1 PM nas magias escolhidas
+    for hab in ficha.habilidades:
+        rc_prim = (hab.efeitos or {}).get("reducao_pm_magias_escolhidas")
+        if rc_prim or (hab.nome or "") == "Aspecto da Primavera":
+            lista_prim = (hab.escolhas_aplicadas or {}).get("magias_aspecto_primavera") or []
+            if any(str(m).strip().lower() == nome_magia_low for m in lista_prim):
+                val_p = int((rc_prim or {}).get("valor", 1)) if isinstance(rc_prim, dict) else 1
+                total -= val_p
+                calc.adicionar_bonus(f"{hab.nome} (−{val_p} PM)", "Poder", -val_p)
+                break
+
     # Reduções se a magia já é conhecida de outra fonte (Qareen/Sereia/Bardo)
     for hab in ficha.habilidades:
         efeitos = {**(hab.efeitos or {}), **(hab.escolhas_aplicadas or {})}

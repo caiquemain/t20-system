@@ -128,11 +128,14 @@ function Ficha() {
             && JSON.stringify(atual.aprimoramentosQtd || {}) === JSON.stringify(cfg.aprimoramentosQtd || {})
             && JSON.stringify(atual.metamagiasAtivas || {}) === JSON.stringify(cfg.metamagiasAtivas || {})
             && Boolean(atual.comoRitual) === Boolean(cfg.comoRitual)
-            && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo);
+            && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo)
+            && (atual.gifUrl || '') === (cfg.gifUrl || '')
+            && (atual.gifPosicao || 'topo') === (cfg.gifPosicao || 'topo');
         if (mesmoInput) return;
 
         const temAlgumAtivo = cfg.truqueAtivo
             || cfg.comoRitual
+            || Boolean((cfg.gifUrl || '').trim())
             || Object.values(cfg.aprimoramentosQtd || {}).some(v => Number(v) > 0)
             || Object.values(cfg.metamagiasAtivas || {}).some(Boolean);
         if (!atual && !temAlgumAtivo) return;
@@ -843,20 +846,20 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     </div>
 
                     <div className="col-inventory">
-                        <EquipamentoCard
-                            inventario={ficha.inventario}
-                            dadosEquipamentos={dadosEquipamentos}
-                            onUpdateInventario={handleUpdateInventario}
-                            ficha={ficha}
-                            dadosOrigens={dadosOrigens}
-                            dadosClasses={dadosClasses}
-                        />
                         <AttackList
                             ataques={(ficha.combate.ataques || []).map((a: any) => ({ ...a, teste: a.teste || '—' }))}
                             cdMagiasCalc={ficha.combate.cd_magias_calc}
                             fluxoDeMana={Boolean(ficha.combate.fluxo_de_mana)}
                             focoVital={Boolean(ficha.combate.foco_vital)}
                             spellConfigs={spellConfigsEfetivos}
+                            attackGifs={ficha.combate.attack_gifs || {}}
+                            onSaveAttackGif={(nomeAtaque, url) => {
+                                const atual = { ...(ficha.combate.attack_gifs || {}) };
+                                const limpo = url.trim();
+                                if (limpo) atual[nomeAtaque] = limpo;
+                                else delete atual[nomeAtaque];
+                                updateFicha({ combate: { ...ficha.combate, attack_gifs: atual } }, true);
+                            }}
                             onOpenSpell={(nomeMagia) => {
                                 const encontrada = (ficha.combate.magias || []).find((m: Magia) => m.nome === nomeMagia);
                                 if (encontrada) setViewSpell(encontrada);
@@ -871,18 +874,19 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                 }
                             }}
                         />
-                        <div className="section-card" style={{ marginTop: '25px' }}>
+                        <div className="section-card" style={{ marginTop: '20px' }}>
                             <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 Habilidades
                                 <button className="btn-toggle-racial" style={{ width: 'auto', padding: '4px 10px', fontSize: '0.8rem', margin: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }} onClick={montarHabilidadesParaPanel}>
                                     <T20Icon name="config" size={13} /> Configurar
                                 </button>
                             </h3>
-                            <div style={{ maxHeight: '500px', overflowY: 'auto', paddingRight: '5px' }}>
+                            <div style={{ maxHeight: '720px', overflowY: 'auto', paddingRight: '5px' }}>
                                 {ficha.habilidades.map((hab, i) => (
                                     <AbilityCard
                                         key={`${hab.nome}-${i}`}
                                         habilidade={{ ...hab, _ficha_habilidades: ficha.habilidades } as any}
+                                        ficha={ficha}
                                         pmAtual={ficha.status.pm.atual}
                                         onAtivar={handleAtivarHabilidade}
                                         updateFicha={updateFicha}
@@ -966,30 +970,41 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 />
             )}
 
-            {/* --- SEÇÃO GRIMÓRIO (SEMPRE VISÍVEL) --- */}
-            <div className="section-card" style={{ marginTop: 20 }}>
-                <div className="section-header">
-                    <h3>GRIMÓRIO</h3>
-                    <div className="header-actions">
-                        <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: 10 }}>
-                            PM: {ficha.status.pm.atual} / {ficha.status.pm.maximo}
-                        </span>
-                        <span style={{ fontSize: '0.8rem', color: '#ce93d8', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <T20Icon name="magia" size={14} /> Círculo máx: {ficha.combate?.circulo_maximo ?? 0}º
-                        </span>
-                    <span style={{ fontSize: '0.8rem', color: limiteEstourado ? '#ff5252' : '#8bc34a', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <T20Icon name="grimorio" size={14} /> Magias: {magiasManuais.length} / {limiteMagias ?? '∞'}
-                    </span>
-                        <button className="btn-small" onClick={() => setShowGrimorio(true)}>+ Adicionar</button>
+            {/* --- SEÇÃO INFERIOR: GRIMÓRIO (ESQUERDA/CENTRO) + EQUIPAMENTO (DIREITA, COMO NO PDF) --- */}
+            <div className="ficha-bottom-grid">
+                <div className="section-card" style={{ marginBottom: 0 }}>
+                    <div className="section-header">
+                        <h3>GRIMÓRIO</h3>
+                        <div className="header-actions">
+                            <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: 10 }}>
+                                PM: {ficha.status.pm.atual} / {ficha.status.pm.maximo}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: '#ce93d8', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <T20Icon name="magia" size={14} /> Círculo máx: {ficha.combate?.circulo_maximo ?? 0}º
+                            </span>
+                            <span style={{ fontSize: '0.8rem', color: limiteEstourado ? '#ff5252' : '#8bc34a', marginRight: 10, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <T20Icon name="grimorio" size={14} /> Magias: {magiasManuais.length} / {limiteMagias ?? '∞'}
+                            </span>
+                            <button className="btn-small" onClick={() => setShowGrimorio(true)}>+ Adicionar</button>
+                        </div>
+                    </div>
+                    <div style={{ padding: '15px' }}>
+                        <SpellSummary
+                            magias={ficha.combate.magias}
+                            onOpenDetalhes={() => setShowFullGrimorio(true)}
+                            onSpellClick={(m) => setViewSpell(m)}
+                        />
                     </div>
                 </div>
-                <div style={{ padding: '15px' }}>
-                    <SpellSummary
-                        magias={ficha.combate.magias}
-                        onOpenDetalhes={() => setShowFullGrimorio(true)}
-                        onSpellClick={(m) => setViewSpell(m)}
-                    />
-                </div>
+
+                <EquipamentoCard
+                    inventario={ficha.inventario}
+                    dadosEquipamentos={dadosEquipamentos}
+                    onUpdateInventario={handleUpdateInventario}
+                    ficha={ficha}
+                    dadosOrigens={dadosOrigens}
+                    dadosClasses={dadosClasses}
+                />
             </div>
             {/* ── Modais de seleção de entidade (raça/origem/deus/classe) ── */}
             <EntitySelectorModal

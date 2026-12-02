@@ -3,9 +3,9 @@
 /* --- LAYOUT GERAL --- */
 .ficha-container {
     width: 100%;
-    max-width: 1400px;
+    max-width: 1760px;
     margin: 0 auto;
-    padding: 20px;
+    padding: 16px 24px;
     color: #e0e0e0;
     box-sizing: border-box;
 }
@@ -113,14 +113,22 @@
 /* --- GRID PRINCIPAL --- */
 .ficha-grid {
     display: grid;
-    grid-template-columns: 340px 1fr 350px;
-    /* Coluna 1 mais larga para atributos */
+    grid-template-columns: 340px minmax(0, 1fr) 390px;
     gap: 20px;
     align-items: start;
 }
 
+.ficha-bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: stretch;
+    margin-top: 20px;
+}
+
 @media (max-width: 1200px) {
-    .ficha-grid {
+    .ficha-grid,
+    .ficha-bottom-grid {
         grid-template-columns: 1fr;
     }
 }

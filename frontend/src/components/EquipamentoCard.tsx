@@ -49,6 +49,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const [modalAberto, setModalAberto] = useState(false);
     const [modalLojaAberto, setModalLojaAberto] = useState(false);
     const [modalKitAberto, setModalKitAberto] = useState(false);
+    const [modalGerenciarAberto, setModalGerenciarAberto] = useState(false);
     const [itemMelhoriaIdx, setItemMelhoriaIdx] = useState<number | null>(null);
     const [melhoriasTemp, setMelhoriasTemp] = useState<string[]>([]);
     const [materialTemp, setMaterialTemp] = useState<string>('');
@@ -109,6 +110,13 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         const cat = armaduras[i.nome];
         return i.equipado && cat?.tipo_armadura === 'Escudo';
     }).length;
+
+    const limiteVestidos =
+        4 +
+        (ficha?.habilidades || []).reduce(
+            (acc: number, h: any) => acc + Number(h?.efeitos?.itens_vestidos_bonus || 0),
+            0,
+        );
 
     const itensVestidos = equipamentos.filter((i: Item) => {
         if (!i.equipado) return false;
@@ -223,8 +231,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 return;
             }
             const seraVestido = (arm && arm.tipo_armadura !== 'Escudo') || (g && g.subcategoria !== 'Esotérico');
-            if (seraVestido && itensVestidos >= 4) {
-                alert('Limite de 4 itens vestidos simultaneamente (T20 p. 141).');
+            if (seraVestido && itensVestidos >= limiteVestidos) {
+                alert(`Limite de ${limiteVestidos} itens vestidos simultaneamente (T20 p. 141).`);
                 return;
             }
         }
@@ -463,64 +471,74 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 }
             `}</style>
 
-            <div className="section-card" style={{ marginBottom: 20 }}>
+            <div className="section-card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
                 <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <T20Icon name="mochila" size={18} /> Equipamento
                     </span>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {ficha && (
-                            <button
-                                className="btn-action"
-                                onClick={() => setModalKitAberto(true)}
-                                title="Adicionar kit base, itens da origem, armas, armadura e rolar T$ inicial (p. 140)"
-                                style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#2d3748', border: '1px solid #4a5568', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            >
-                                <T20Icon name="mochila" size={14} /> Kit Inicial
-                            </button>
-                        )}
-                        <button
-                            className="btn-action"
-                            onClick={() => setModalLojaAberto(true)}
-                            title="Comprar itens, encomendar melhorias na forja ou vender equipamentos usando seus Tibares"
-                            style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                        >
-                            <T20Icon name="loja" size={14} color="#ffd700" /> Loja
-                        </button>
-                        <button
-                            className="btn-action"
-                            onClick={() => setModalAberto(true)}
-                            title="Adicionar item sem custo (tesouro, recompensa de aventura ou loot)"
-                            style={{ padding: '6px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                        >
-                            <T20Icon name="adicionar" size={14} /> Adicionar
-                        </button>
-                    </div>
+                    <button
+                        className="btn-action"
+                        onClick={() => setModalGerenciarAberto(true)}
+                        title="Abrir modal para equipar, guardar, melhorar ou remover itens"
+                        style={{ padding: '5px 10px', fontSize: '0.78rem', background: '#263238', border: '1px solid #607d8b', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    >
+                        <T20Icon name="config" size={13} /> Gerenciar ({equipamentos.length})
+                    </button>
                 </h3>
+
+                {/* Botões de acesso rápido (Loja, Kit Inicial, + Adicionar) bem no começo */}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                    <button
+                        className="btn-action"
+                        onClick={() => setModalLojaAberto(true)}
+                        title="Comprar itens, encomendar melhorias na forja ou vender equipamentos usando seus Tibares"
+                        style={{ flex: 1, minWidth: 90, padding: '6px 10px', fontSize: '0.78rem', background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                    >
+                        <T20Icon name="loja" size={14} color="#ffd700" /> Loja
+                    </button>
+                    {ficha && (
+                        <button
+                            className="btn-action"
+                            onClick={() => setModalKitAberto(true)}
+                            title="Adicionar kit base, itens da origem, armas, armadura e rolar T$ inicial (p. 140)"
+                            style={{ flex: 1, minWidth: 95, padding: '6px 10px', fontSize: '0.78rem', background: '#2d3748', border: '1px solid #4a5568', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                        >
+                            <T20Icon name="mochila" size={14} /> Kit Inicial
+                        </button>
+                    )}
+                    <button
+                        className="btn-action"
+                        onClick={() => setModalAberto(true)}
+                        title="Adicionar item sem custo (tesouro, recompensa de aventura ou loot)"
+                        style={{ flex: 1, minWidth: 95, padding: '6px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                    >
+                        <T20Icon name="adicionar" size={14} /> Adicionar
+                    </button>
+                </div>
 
                 {/* Barra de Carga + Limites de Uso (T20 p. 141) */}
                 <div style={{ marginBottom: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, flexWrap: 'wrap', gap: 6 }}>
-                        <span style={{ fontSize: '0.88rem', fontWeight: 'bold' }}>
+                        <span style={{ fontSize: '0.84rem', fontWeight: 'bold' }}>
                             CARGA: {carga_total} / {carga_maxima}
                             {espacosMoedas > 0 && (
-                                <span style={{ fontSize: '0.75rem', color: '#ffd700', fontWeight: 400, marginLeft: 6 }}>
-                                    (+{espacosMoedas} esp. moedas)
+                                <span style={{ fontSize: '0.72rem', color: '#ffd700', fontWeight: 400, marginLeft: 5 }}>
+                                    (+{espacosMoedas} esp.)
                                 </span>
                             )}
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', color: '#aaa' }}>
-                            <span>Empunhados: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong></span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: '#aaa' }}>
+                            <span>Emp: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong></span>
                             <span>·</span>
-                            <span>Vestidos: <strong style={{ color: itensVestidos > 4 ? '#ff5252' : '#eee' }}>{itensVestidos}/4</strong></span>
+                            <span>Vest: <strong style={{ color: itensVestidos > limiteVestidos ? '#ff5252' : '#eee' }}>{itensVestidos}/{limiteVestidos}</strong></span>
                             {sobrecargado && (
-                                <span style={{ background: '#ff5252', color: 'white', padding: '2px 7px', borderRadius: 4, fontSize: '0.72rem', fontWeight: 'bold' }}>
-                                    SOBRECARGADO
+                                <span style={{ background: '#ff5252', color: 'white', padding: '1px 6px', borderRadius: 4, fontSize: '0.68rem', fontWeight: 'bold' }}>
+                                    SOBRECARGA
                                 </span>
                             )}
                         </div>
                     </div>
-                    <div style={{ width: '100%', height: 8, background: '#1a1a1a', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ width: '100%', height: 7, background: '#1a1a1a', borderRadius: 4, overflow: 'hidden' }}>
                         <div style={{ width: `${percentual}%`, height: '100%', background: corCarga, transition: 'all 0.3s' }} />
                     </div>
                 </div>
@@ -531,57 +549,52 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                         background: 'rgba(0,0,0,0.32)',
                         padding: '8px 10px',
                         borderRadius: 6,
-                        marginBottom: 14,
+                        marginBottom: 12,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
-                        gap: 10,
-                        fontSize: '0.82rem',
+                        gap: 8,
+                        fontSize: '0.8rem',
                     }}
                 >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#cd7f32', margin: 0 }} title="Tibar de Cobre (1/10 de T$)">
-                            <strong>TC</strong>
-                            <input
-                                type="number"
-                                min={0}
-                                value={dinheiro.tl ?? 0}
-                                onChange={(e) => atualizarMoeda('tl', Number(e.target.value))}
-                                style={coinInputStyle}
-                            />
-                        </label>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#e0e0e0', margin: 0 }} title="Tibar de Prata (moeda padrão)">
-                            <strong>T$</strong>
-                            <input
-                                type="number"
-                                min={0}
-                                value={dinheiro.tp ?? 0}
-                                onChange={(e) => atualizarMoeda('tp', Number(e.target.value))}
-                                style={{ ...coinInputStyle, borderColor: '#888' }}
-                            />
-                        </label>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd700', margin: 0 }} title="Tibar de Ouro (vale T$ 10)">
-                            <strong>TO</strong>
-                            <input
-                                type="number"
-                                min={0}
-                                value={dinheiro.to ?? 0}
-                                onChange={(e) => atualizarMoeda('to', Number(e.target.value))}
-                                style={{ ...coinInputStyle, color: '#ffd700' }}
-                            />
-                        </label>
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: '#888' }} title="Cada 1.000 moedas ocupam 1 espaço (T20 p. 141)">
-                        {totalMoedas.toLocaleString('pt-BR')} moedas ({espacosMoedas} esp.)
-                    </span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#cd7f32', margin: 0 }} title="Tibar de Cobre (1/10 de T$)">
+                        <strong>TC</strong>
+                        <input
+                            type="number"
+                            min={0}
+                            value={dinheiro.tl ?? 0}
+                            onChange={(e) => atualizarMoeda('tl', Number(e.target.value))}
+                            style={{ ...coinInputStyle, width: 58 }}
+                        />
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#e0e0e0', margin: 0 }} title="Tibar de Prata (moeda padrão)">
+                        <strong>T$</strong>
+                        <input
+                            type="number"
+                            min={0}
+                            value={dinheiro.tp ?? 0}
+                            onChange={(e) => atualizarMoeda('tp', Number(e.target.value))}
+                            style={{ ...coinInputStyle, width: 64, borderColor: '#888' }}
+                        />
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#ffd700', margin: 0 }} title="Tibar de Ouro (vale T$ 10)">
+                        <strong>TO</strong>
+                        <input
+                            type="number"
+                            min={0}
+                            value={dinheiro.to ?? 0}
+                            onChange={(e) => atualizarMoeda('to', Number(e.target.value))}
+                            style={{ ...coinInputStyle, width: 58, color: '#ffd700' }}
+                        />
+                    </label>
                 </div>
 
-                {/* Lista de Itens */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {/* Lista Limpa com botão rápido Equipar/Guardar (clique na linha ou em Gerenciar para quantidade, melhorias e remoção) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto', paddingRight: 2, flex: 1 }}>
                     {equipamentos.length === 0 ? (
-                        <p style={{ color: '#666', textAlign: 'center', padding: 20, margin: 0 }}>
-                            Nenhum item no inventário. {ficha ? 'Use "Kit Inicial", "Loja" ou "Adicionar" acima.' : ''}
+                        <p style={{ color: '#666', textAlign: 'center', padding: 14, margin: 0, fontSize: '0.82rem' }}>
+                            Nenhum item no inventário.
                         </p>
                     ) : (
                         equipamentos.map((item: Item, i: number) => {
@@ -592,7 +605,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                             const iconName: IconName = ehGeral
                                 ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
                                 : (armas[item.nome] ? 'espada' : 'armadura');
-                            const mels = item.melhorias || [];
+                            const mels = (item.melhorias || []).filter((m) => m !== 'Material especial');
                             const mat = item.material_especial || '';
                             const espacoExibido =
                                 (item.nome || '').toLowerCase() === 'mochila' || (item.nome || '').toLowerCase() === 'traje de viajante'
@@ -600,77 +613,232 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                     : (cat?.espacos ?? item.espaco);
 
                             return (
-                                <div key={i} style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <T20Icon name={iconName} size={18} color="#ccc" />
+                                <div
+                                    key={i}
+                                    onClick={() => setModalGerenciarAberto(true)}
+                                    title="Clique para gerenciar (quantidade, melhorias ou remover)"
+                                    style={{
+                                        background: 'rgba(0,0,0,0.28)',
+                                        padding: '7px 10px',
+                                        borderRadius: 4,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        cursor: 'pointer',
+                                        border: '1px solid transparent',
+                                        transition: 'border-color 0.15s',
+                                    }}
+                                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#444'; }}
+                                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'transparent'; }}
+                                >
+                                    <T20Icon name={iconName} size={15} color="#bbb" />
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                            <strong style={{ fontSize: '0.93rem' }}>{item.nome}</strong>
-                                            <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: badge.cor, color: 'white' }}>
-                                                {badge.label}
-                                            </span>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                            <strong style={{ fontSize: '0.86rem', color: '#eee' }}>
+                                                {item.nome}{item.qtd > 1 ? ` ×${item.qtd}` : ''}
+                                            </strong>
+                                            {item.equipado && (
+                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: badge.cor, color: 'white' }}>
+                                                    {badge.label}
+                                                </span>
+                                            )}
                                             {mat && (
-                                                <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', fontWeight: 600 }}>
+                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd' }}>
                                                     {mat}
                                                 </span>
                                             )}
-                                            {mels
-                                                .filter((m) => m !== 'Material especial')
-                                                .map((m) => (
-                                                    <span
-                                                        key={m}
-                                                        style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}
-                                                    >
-                                                        {m}
-                                                    </span>
-                                                ))}
-                                        </div>
-                                        <div style={{ fontSize: '0.75rem', color: '#888', marginTop: 2 }}>
-                                            {cat?.dano && <span>{cat.dano} {cat.tipo} · </span>}
-                                            {cat?.bonus_defesa && <span>+{cat.bonus_defesa} Def · </span>}
-                                            {ehGeral && cat?.notas && <span>{cat.notas} · </span>}
-                                            {!cat && item.descricao && <span>{item.descricao} · </span>}
-                                            {espacoExibido} espaço(s)
+                                            {mels.length > 0 && (
+                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}>
+                                                    +{mels.length}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                        <button className="btn-step" onClick={() => alterarQuantidade(i, -1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>−</button>
-                                        <span style={{ fontSize: '0.9rem', minWidth: 20, textAlign: 'center' }}>{item.qtd}</span>
-                                        <button className="btn-step" onClick={() => alterarQuantidade(i, 1)} style={{ background: '#333', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 4, cursor: 'pointer' }}>+</button>
-                                    </div>
-                                    <button
-                                        onClick={() => abrirModalMelhorias(i)}
-                                        title="Editar melhorias e material especial sem custo (tesouro / recompensa)"
-                                        style={{
-                                            background: mels.length > 0 || mat ? '#6d4c00' : '#333',
-                                            border: mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
-                                            color: '#ffd700',
-                                            height: 26,
-                                            padding: '0 7px',
-                                            borderRadius: 3,
-                                            cursor: 'pointer',
-                                            fontSize: '0.76rem',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: 4,
-                                        }}
-                                    >
-                                        <T20Icon name="ferramenta" size={13} color="#ffd700" />
-                                        {mels.length > 0 && <span>{mels.length}</span>}
-                                    </button>
+                                    <span style={{ fontSize: '0.73rem', color: '#888', whiteSpace: 'nowrap' }}>{espacoExibido} esp</span>
                                     {podeEquipar && (
-                                        <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '4px 10px', borderRadius: 3, cursor: 'pointer', fontSize: '0.8rem' }}>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                toggleEquipado(i);
+                                            }}
+                                            style={{
+                                                background: item.equipado ? '#ff9800' : '#4caf50',
+                                                border: 'none',
+                                                color: 'white',
+                                                padding: '3px 9px',
+                                                borderRadius: 3,
+                                                cursor: 'pointer',
+                                                fontSize: '0.74rem',
+                                                fontWeight: 600,
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
                                             {item.equipado ? 'Guardar' : 'Equipar'}
                                         </button>
                                     )}
-                                    <button onClick={() => removerItem(i)} title="Remover item" style={{ background: '#ff5252', border: 'none', color: 'white', width: 24, height: 24, borderRadius: 3, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        <T20Icon name="excluir" size={13} />
-                                    </button>
                                 </div>
                             );
                         })
                     )}
                 </div>
             </div>
+
+            {/* Modal Gerenciar Equipamento (Equipar, Guardar, Quantidade, Melhorias, Remover) */}
+            {modalGerenciarAberto && (
+                <div
+                    style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9998, padding: 16 }}
+                    onClick={() => setModalGerenciarAberto(false)}
+                >
+                    <div
+                        style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 740, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee', overflow: 'hidden' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexShrink: 0, flexWrap: 'wrap' }}>
+                            <h2 style={{ margin: 0, fontSize: '1.12rem', color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <T20Icon name="mochila" size={20} color="#ffd700" />
+                                Gerenciar Equipamento
+                            </h2>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button
+                                    className="btn-action"
+                                    onClick={() => setModalLojaAberto(true)}
+                                    style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                >
+                                    <T20Icon name="loja" size={14} color="#ffd700" /> Loja
+                                </button>
+                                {ficha && (
+                                    <button
+                                        className="btn-action"
+                                        onClick={() => setModalKitAberto(true)}
+                                        style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#2d3748', border: '1px solid #4a5568', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                    >
+                                        <T20Icon name="mochila" size={14} /> Kit Inicial
+                                    </button>
+                                )}
+                                <button
+                                    className="btn-action"
+                                    onClick={() => setModalAberto(true)}
+                                    style={{ padding: '6px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                >
+                                    <T20Icon name="adicionar" size={14} /> Adicionar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, padding: '8px 12px', background: '#141416', borderRadius: 6, border: '1px solid #333', fontSize: '0.82rem', flexShrink: 0, flexWrap: 'wrap', gap: 8 }}>
+                            <span>
+                                Carga: <strong style={{ color: corCarga }}>{carga_total} / {carga_maxima}</strong>
+                                {espacosMoedas > 0 && <span style={{ color: '#ffd700', marginLeft: 6 }}>(+{espacosMoedas} esp. moedas)</span>}
+                            </span>
+                            <span style={{ color: '#aaa' }}>
+                                Empunhados: <strong style={{ color: empunhados > 2 ? '#ff5252' : '#eee' }}>{empunhados}/2</strong>
+                                {' · '}
+                                Vestidos: <strong style={{ color: itensVestidos > limiteVestidos ? '#ff5252' : '#eee' }}>{itensVestidos}/{limiteVestidos}</strong>
+                            </span>
+                        </div>
+
+                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 4 }}>
+                            {equipamentos.length === 0 ? (
+                                <p style={{ color: '#777', textAlign: 'center', padding: 30, margin: 0 }}>
+                                    Nenhum item no inventário. Use os botões acima para comprar na Loja, aplicar o Kit Inicial ou adicionar loot.
+                                </p>
+                            ) : (
+                                equipamentos.map((item: Item, i: number) => {
+                                    const cat = armas[item.nome] || armaduras[item.nome] || gerais[item.nome];
+                                    const ehGeral = !!gerais[item.nome];
+                                    const podeEquipar = Boolean(armas[item.nome] || armaduras[item.nome] || itemGeralEquipavel(item));
+                                    const badge = getBadgeEstado(item);
+                                    const iconName: IconName = ehGeral
+                                        ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
+                                        : (armas[item.nome] ? 'espada' : 'armadura');
+                                    const mels = item.melhorias || [];
+                                    const mat = item.material_especial || '';
+                                    const espacoExibido =
+                                        (item.nome || '').toLowerCase() === 'mochila' || (item.nome || '').toLowerCase() === 'traje de viajante'
+                                            ? 0
+                                            : (cat?.espacos ?? item.espaco);
+
+                                    return (
+                                        <div key={i} style={{ background: '#242428', border: '1px solid #35353a', padding: '10px 12px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 10 }}>
+                                            <T20Icon name={iconName} size={18} color="#ccc" />
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                    <strong style={{ fontSize: '0.93rem' }}>{item.nome}</strong>
+                                                    <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: badge.cor, color: 'white' }}>
+                                                        {badge.label}
+                                                    </span>
+                                                    {mat && (
+                                                        <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', fontWeight: 600 }}>
+                                                            {mat}
+                                                        </span>
+                                                    )}
+                                                    {mels
+                                                        .filter((m) => m !== 'Material especial')
+                                                        .map((m) => (
+                                                            <span
+                                                                key={m}
+                                                                style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}
+                                                            >
+                                                                {m}
+                                                            </span>
+                                                        ))}
+                                                </div>
+                                                <div style={{ fontSize: '0.76rem', color: '#999', marginTop: 2 }}>
+                                                    {cat?.dano && <span>{cat.dano} {cat.tipo} · </span>}
+                                                    {cat?.bonus_defesa && <span>+{cat.bonus_defesa} Def · </span>}
+                                                    {ehGeral && cat?.notas && <span>{cat.notas} · </span>}
+                                                    {!cat && item.descricao && <span>{item.descricao} · </span>}
+                                                    {espacoExibido} espaço(s)
+                                                </div>
+                                            </div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                                <button className="btn-step" onClick={() => alterarQuantidade(i, -1)} style={{ background: '#333', border: 'none', color: 'white', width: 26, height: 26, borderRadius: 4, cursor: 'pointer' }}>−</button>
+                                                <span style={{ fontSize: '0.9rem', minWidth: 22, textAlign: 'center' }}>{item.qtd}</span>
+                                                <button className="btn-step" onClick={() => alterarQuantidade(i, 1)} style={{ background: '#333', border: 'none', color: 'white', width: 26, height: 26, borderRadius: 4, cursor: 'pointer' }}>+</button>
+                                            </div>
+                                            <button
+                                                onClick={() => abrirModalMelhorias(i)}
+                                                title="Editar melhorias e material especial sem custo (tesouro / recompensa)"
+                                                style={{
+                                                    background: mels.length > 0 || mat ? '#6d4c00' : '#333',
+                                                    border: mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
+                                                    color: '#ffd700',
+                                                    height: 28,
+                                                    padding: '0 8px',
+                                                    borderRadius: 4,
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.76rem',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 4,
+                                                }}
+                                            >
+                                                <T20Icon name="ferramenta" size={13} color="#ffd700" />
+                                                {mels.length > 0 && <span>{mels.length}</span>}
+                                            </button>
+                                            {podeEquipar && (
+                                                <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '5px 11px', borderRadius: 4, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}>
+                                                    {item.equipado ? 'Guardar' : 'Equipar'}
+                                                </button>
+                                            )}
+                                            <button onClick={() => removerItem(i)} title="Remover item" style={{ background: '#ff5252', border: 'none', color: 'white', width: 28, height: 28, borderRadius: 4, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <T20Icon name="excluir" size={14} />
+                                            </button>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #333', paddingTop: 12, marginTop: 12, flexShrink: 0 }}>
+                            <button onClick={() => setModalGerenciarAberto(false)} style={{ background: '#333', border: '1px solid #555', color: '#eee', padding: '8px 18px', borderRadius: 5, cursor: 'pointer', fontWeight: 600 }}>
+                                Fechar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Modal Adicionar Item */}
             {modalAberto && (

@@ -26,15 +26,17 @@ def test_mochila_traje_zero_espacos_e_moedas_1000_por_espaco():
     f = _ficha_base(
         forca=0,
         itens=[
-            Item(nome="Mochila", qtd=1, espaco=1, equipado=False),
-            Item(nome="Traje de viajante", qtd=1, espaco=1, equipado=False),
+            Item(nome="Mochila", qtd=1, espaco=0, equipado=False),
+            Item(nome="Traje de viajante", qtd=1, espaco=0, equipado=False),
             Item(nome="Saco de dormir", qtd=1, espaco=1, equipado=False),
+            Item(nome="Bálsamo restaurador", qtd=1, espaco=0.5, equipado=False),
+            Item(nome="Essência de mana", qtd=1, espaco=0.5, equipado=False),
         ],
         dinheiro=Dinheiro(tl=500, tp=1500, to=500),  # 2500 moedas = 2 espaços
     )
     assert espacos_item(f.inventario.equipamentos[0]) == 0.0
     assert espacos_item(f.inventario.equipamentos[1]) == 0.0
-    assert f.inventario.carga_total == 1 + 2  # Saco de dormir (1) + 2500 moedas (2)
+    assert f.inventario.carga_total == 1 + 1 + 2  # Saco (1) + 2x0.5 (1) + 2500 moedas (2)
 
 
 def test_discreto_e_mitral_reduzem_espaco_minimo_1():

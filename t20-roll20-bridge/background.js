@@ -1,7 +1,8 @@
-console.log('[bridge:bg] service worker v4 (PJ + Ameaças)');
+console.log('[bridge:bg] service worker v5 (PJ + Ameaças + Macros/Token Actions)');
 
 // =====================================================================
-// FUNÇÃO DE PREENCHIMENTO (PJ e AMEAÇA)
+// FUNÇÃO DE PREENCHIMENTO (PJ e AMEAÇA) + MACROS / TOKEN ACTIONS
+// Executada no MAIN world do Roll20 via chrome.scripting.executeScript
 // =====================================================================
 async function fillRoll20(ficha, isMenace = false) {
   const findCharId = () => {
@@ -58,13 +59,169 @@ async function fillRoll20(ficha, isMenace = false) {
     Object.entries(fields).forEach(([k, v]) => setAttr(`${group}_${id}_${k}`, v));
   };
 
+  // Helper: inline rolls em descrições
+  const inlineRolls = txt => String(txt || '').replace(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/gi, '[[$1]]');
+
+  // Helper: garante que a URL de GIF renderize como imagem animada no chat do Roll20
+  const formatarGifRoll20 = rawUrl => {
+    const u = String(rawUrl || '').trim();
+    if (!u || !/^https?:\/\//i.test(u)) return '';
+    const semQuery = u.split(/[?#]/)[0].toLowerCase();
+    const temExt = /\.(gif|png|jpg|jpeg|webp)$/i.test(semQuery);
+    const urlFinal = temExt ? u : `${u}#.gif`;
+    return `[gif](${urlFinal})`;
+  };
+
+  // Helper: sanitiza rótulos [Tag] usados dentro de inline rolls [[...]]
+  const sanitizarTag = txt => String(txt || '').replace(/[\[\]{}|]/g, '').trim().slice(0, 28);
+
+  // Helper: destaca valores numéricos de bônus/penalidades (+2, -1) em [[+2]] na linha Fontes
+  const destacarBonusInline = txt =>
+    String(txt || '').replace(/([+-]\d+)(?=\s*(?:\/dado|PM|\)|$|\s|·))/gi, '[[$1]]');
+
+  // Helper: separa dano como "1d8+1d6+3" em { dadoBase, dadoExtra, bonusFixo }
+  const parseDano = raw => {
+    const limpo = String(raw || '').replace(/\s+/g, '');
+    if (!limpo || limpo === '-') return { dadoBase: '', dadoExtra: '', bonusFixo: 0 };
+    const tokens = limpo.match(/[+-]?[^+-]+/g) || [];
+    let dadoBase = '';
+    const extras = [];
+    let bonusFixo = 0;
+    tokens.forEach(tok => {
+      if (/d/i.test(tok)) {
+        const semSinal = tok.replace(/^\+/, '');
+        if (!dadoBase) dadoBase = semSinal;
+        else extras.push(semSinal);
+      } else {
+        const num = parseInt(tok, 10);
+        if (!Number.isNaN(num)) bonusFixo += num;
+      }
+    });
+    return { dadoBase, dadoExtra: extras.join('+'), bonusFixo };
+  };
+
+  // Helper: parseia "19/x3", "18", "x3" -> { margem, mult }
+  const parseCritico = raw => {
+    const crit = String(raw || '');
+    let margem = 20, mult = 2;
+    if (crit.includes('/')) {
+      const [m, x] = crit.split('/');
+      if (m && !Number.isNaN(parseInt(m, 10))) margem = parseInt(m, 10);
+      if (x) mult = parseInt(x.replace(/[^0-9]/g, ''), 10) || 2;
+    } else if (crit.toLowerCase().startsWith('x')) {
+      mult = parseInt(crit.replace(/[^0-9]/g, ''), 10) || 2;
+    } else if (crit && !Number.isNaN(parseInt(crit, 10))) {
+      margem = parseInt(crit, 10);
+    }
+    return { margem, mult };
+  };
+
+  // Helper: multiplica dado base no crítico ("1d8" * 3 -> "3d8")
+  const multiplicarDado = (dado, mult) => {
+    const m = String(dado || '').match(/^(\d+)d(\d+)$/i);
+    if (!m) return dado;
+    return `${parseInt(m[1], 10) * Math.max(2, mult)}d${m[2]}`;
+  };
+
+  // Helper: gerencia Token Actions em character.abilities E Macros na aba Coleção > Macros (player.macros)
+  const BRIDGE_TAG = '[T20-BRIDGE]';
+  let macrosCriadas = 0;
+  const slugifyMacro = str =>
+    String(str || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '')
+      .slice(0, 28) || 'Macro';
+
+  const syncAbilities = async (macros, nomePersonagem) => {
+    // 1. Character Abilities (Token Actions — aparecem ao selecionar o token)
+    if (character.abilities) {
+      await new Promise(res => character.abilities.fetch({ success: res, error: res }));
+      const antigas = character.abilities.models.filter(ab =>
+        String(ab.get('description') || '').includes(BRIDGE_TAG)
+      );
+      antigas.forEach(ab => { try { ab.destroy(); } catch (e) {} });
+      macros.forEach(m => {
+        try {
+          character.abilities.create({
+            name: m.name,
+            action: m.action,
+            istokenaction: m.istokenaction !== false,
+            description: BRIDGE_TAG,
+          });
+          macrosCriadas++;
+        } catch (e) {}
+      });
+    }
+
+    // 2. Aba Macros (Coleção > Macros + Barra de Acesso Rápido)
+    try {
+      const players = window.Campaign?.players;
+      const myPlayer =
+        (window.d20_player_id && players?.get(window.d20_player_id)) ||
+        players?.models?.find(p => p.macros) ||
+        null;
+      if (myPlayer && myPlayer.macros) {
+        const prefixo = slugifyMacro(nomePersonagem || 'T20') + '-';
+        const antigasPlayer = myPlayer.macros.models.filter(mc =>
+          String(mc.get('name') || '').startsWith(prefixo)
+        );
+        antigasPlayer.forEach(mc => { try { mc.destroy(); } catch (e) {} });
+
+        const novosIdsBar = [];
+        macros.forEach(m => {
+          const macroName = prefixo + slugifyMacro(m.name.replace(/^(Atq|Magia):\s*/i, ''));
+          // Na aba Macros global, @{character_name} não resolve sem prefixo do personagem,
+          // então substituímos @{attr} por @{NomePersonagem|attr}
+          const charRef = String(nomePersonagem || '').replace(/\|/g, '');
+          const actionGlobal = charRef
+            ? m.action.replace(/@\{([^|}]+)\}/g, `@{${charRef}|$1}`)
+            : m.action;
+          const created = myPlayer.macros.create({
+            name: macroName,
+            action: actionGlobal,
+            visibleto: '',
+            istokenaction: false,
+          });
+          if (created && created.id) {
+            novosIdsBar.push(`${myPlayer.id}|${created.id}`);
+          }
+        });
+
+        // Adiciona na barra de acesso rápido preservando macros de outros personagens
+        if (novosIdsBar.length && typeof myPlayer.get === 'function') {
+          const antigaBar = String(myPlayer.get('macrobar') || '')
+            .split(',')
+            .filter(Boolean)
+            .filter(entry => {
+              const id = entry.split('|')[1];
+              return !antigasPlayer.some(ap => ap.id === id);
+            });
+          const novaBar = [...antigaBar, ...novosIdsBar].join(',');
+          myPlayer.save({ macrobar: novaBar });
+        }
+      }
+    } catch (e) {
+      console.warn('[bridge:bg] aviso ao sincronizar player.macros:', e);
+    }
+  };
+
+  const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
+  const PERICIA_ATQ = {
+    'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
+    'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
+    'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}',
+  };
+
+  const macrosParaCriar = [];
+
   if (isMenace) {
     // ── Lógica para AMEAÇA (Mapeada para Ficha de Jogador) ──
-    setAttr('cstype', 0); // Força aba PJ
+    setAttr('cstype', 0);
     setAttr('character_name', ficha.nome || '');
-    setAttr('trace', `${ficha.tipo}${ficha.subtipo ? ' ('+ficha.subtipo+')' : ''}`);
-    setAttr('tlevel', `ND ${ficha.nd}`);
-    setAttr('charnivel', parseInt(ficha.nd) || 1);
+    setAttr('trace', `${ficha.tipo || ''}${ficha.subtipo ? ' (' + ficha.subtipo + ')' : ''}`);
+    setAttr('tlevel', `ND ${ficha.nd ?? ''}`);
+    const nivelNd = parseInt(ficha.nd, 10) || 1;
+    setAttr('charnivel', nivelNd);
     setAttr('xp', 0);
 
     const at = ficha.atributos || {};
@@ -79,14 +236,13 @@ async function fillRoll20(ficha, isMenace = false) {
     setAttr('manatotal', ficha.pontos_de_mana ?? 0);
     setAttr('mana', ficha.pontos_de_mana ?? 0);
     setAttr('manatemp', 0);
-    
+
     const defesaOutros = (ficha.defesa ?? 10) - 10 - aDes;
     setAttr('defesaoutros', defesaOutros);
     setAttr('modatributodefesa', 'des_mod');
     setAttr('defesaatributo', 1);
 
     setAttr('deslocamento', ficha.deslocamento || '9m');
-    const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
     setAttr('tamanho', TAM[ficha.tamanho] ?? '0');
 
     const SKILL_SLUG = {
@@ -99,7 +255,7 @@ async function fillRoll20(ficha, isMenace = false) {
       'Luta': 'luta', 'Misticismo': 'misticismo', 'Nobreza': 'nobreza',
       'Percepção': 'percepcao', 'Pilotagem': 'pilotagem', 'Pontaria': 'pontaria',
       'Reflexos': 'reflexos', 'Religião': 'religiao', 'Sobrevivência': 'sobrevivencia',
-      'Vontade': 'vontade'
+      'Vontade': 'vontade',
     };
     const DEFAULT_ATTR = {
       acrobacia: 'destreza', adestramento: 'carisma', atletismo: 'forca', atuacao: 'carisma', cavalgar: 'destreza',
@@ -107,38 +263,55 @@ async function fillRoll20(ficha, isMenace = false) {
       furtividade: 'destreza', guerra: 'inteligencia', iniciativa: 'destreza', intimidacao: 'carisma', intuicao: 'sabedoria',
       investigacao: 'inteligencia', jogatina: 'carisma', ladinagem: 'destreza', luta: 'forca', misticismo: 'inteligencia',
       nobreza: 'inteligencia', percepcao: 'sabedoria', pilotagem: 'destreza', pontaria: 'destreza', reflexos: 'destreza',
-      religiao: 'sabedoria', sobrevivencia: 'sabedoria', vontade: 'sabedoria'
+      religiao: 'sabedoria', sobrevivencia: 'sabedoria', vontade: 'sabedoria',
     };
     const modsAttr = { forca: aFor, destreza: aDes, constituicao: aCon, inteligencia: aInt, sabedoria: aSab, carisma: aCar };
-    const metadeNivel = Math.floor((parseInt(ficha.nd) || 1) / 2);
-    
+    const metadeNivel = Math.floor(nivelNd / 2);
+    const bonusTreino = nivelNd >= 15 ? 6 : nivelNd >= 7 ? 4 : 2;
+    const periciasAmeacaMap = {};
+
     (ficha.pericias || []).forEach(p => {
+      periciasAmeacaMap[p.nome] = p.bonus ?? 0;
       const slug = SKILL_SLUG[p.nome];
       if (!slug) return;
       const attrKey = DEFAULT_ATTR[slug] || 'destreza';
       setAttr(`${slug}_treinada`, 1);
-      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + 2;
-      setAttr(`${slug}_outros`, (p.bonus ?? 0) - esperado);
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + bonusTreino;
+      setAttr(`${slug}outros`, (p.bonus ?? 0) - esperado);
     });
 
-    const PERICIA_ATQ = {
-      'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
-      'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
-      'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}'
-    };
-    
     clearGroup('repeating_attacks');
     (ficha.ataques || []).forEach(a => {
+      const margem = a.margem_critico ?? 20;
+      const mult = a.multiplicador_critico ?? 2;
+      const { dadoBase, dadoExtra, bonusFixo } = parseDano(a.dano);
+      const bonusPericia = periciasAmeacaMap[a.pericia] ?? 0;
+      const bonusTotal = parseInt(a.bonus_ataque, 10) || 0;
       addRow('repeating_attacks', {
         nomeataque: a.nome || '',
-        bonusataque: a.bonus_ataque ?? 0,
-        danoataque: a.dano || '',
-        margemcriticoataque: a.margem_critico ?? 20,
-        multiplicadorcriticoataque: a.multiplicador_critico ?? 2,
+        bonusataque: bonusTotal - bonusPericia,
+        danoataque: dadoBase || (a.dano || ''),
+        dadoextraataque: dadoExtra,
+        danoextraataque: bonusFixo,
+        margemcriticoataque: margem,
+        multiplicadorcriticoataque: mult,
         ataquetipodedano: a.tipo_dano || '',
         ataquealcance: a.alcance || '',
         ataquepericia: PERICIA_ATQ[a.pericia] || PERICIA_ATQ['Luta'],
-        ataquedescricao: a.descricao ? a.descricao.replace(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/gi, '[[$1]]') : ''
+        ataquedescricao: inlineRolls(a.descricao),
+      });
+
+      // Macro de Token Action para o ataque da ameaça
+      const critExpr = dadoBase ? multiplicarDado(dadoBase, mult) + (dadoExtra ? `+${dadoExtra}` : '') + (bonusFixo ? (bonusFixo > 0 ? `+${bonusFixo}` : `${bonusFixo}`) : '') : '';
+      const danoExpr = a.dano ? `[[${a.dano}]]` : '—';
+      macrosParaCriar.push({
+        name: `Atq: ${a.nome || 'Ataque'}`,
+        action:
+          `&{template:default} {{name=@{character_name} — ${a.nome || 'Ataque'}}}` +
+          ` {{Acerto=[[1d20cs>=${margem} + ${bonusTotal} + ?{Bônus|0}]]}}` +
+          ` {{Dano=${danoExpr} ${a.tipo_dano || ''}}}` +
+          (critExpr ? ` {{Crítico (${margem}/x${mult})=[[${critExpr}]]}}` : '') +
+          (a.descricao ? ` {{Efeito=${inlineRolls(a.descricao)}}}` : ''),
       });
     });
 
@@ -146,19 +319,18 @@ async function fillRoll20(ficha, isMenace = false) {
     clearGroup('repeating_powers');
     (ficha.habilidades || []).forEach(h => {
       const rollsTxt = (h.rolls && h.rolls.length) ? '\n\n' + h.rolls.map(r => `[[${r}]]`).join(' ') : '';
-      const desc = (h.descricao || '') + rollsTxt;
       addRow('repeating_abilities', {
         nameability: h.nome || '',
-        abilitydescription: desc,
+        abilitydescription: inlineRolls(h.descricao || '') + rollsTxt,
         skillexecucao: h.tipo_acao || '',
         skillpm: h.custo_pm ?? '',
-        skillfonte: 'Ameaça'
+        skillfonte: 'Ameaça',
       });
     });
 
     for (let c = 1; c <= 5; c++) clearGroup('repeating_spells' + c);
     (ficha.magias || []).forEach(mg => {
-      const circ = Math.min(Math.max(parseInt(mg.circulo) || 1, 1), 5);
+      const circ = Math.min(Math.max(parseInt(mg.circulo, 10) || 1, 1), 5);
       addRow('repeating_spells' + circ, {
         namespell: mg.nome || '',
         spelltipo: mg.escola || mg.tipo || '',
@@ -167,33 +339,110 @@ async function fillRoll20(ficha, isMenace = false) {
         spellduracao: mg.duracao || '',
         spellalvoarea: mg.alvo || '',
         spellresistencia: mg.resistencia || '',
-        spelldescription: mg.descricao || ''
+        spelldescription: inlineRolls(mg.descricao || ''),
       });
     });
 
+    // Macros padrão da ameaça (resistências separadas para rolar individualmente)
+    macrosParaCriar.unshift(
+      {
+        name: 'Iniciativa',
+        action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
+      },
+      {
+        name: 'Fortitude',
+        action: '&{template:default} {{name=@{character_name} — Fortitude}} {{Teste=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Reflexos',
+        action: '&{template:default} {{name=@{character_name} — Reflexos}} {{Teste=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Vontade',
+        action: '&{template:default} {{name=@{character_name} — Vontade}} {{Teste=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Percepção',
+        action: '&{template:default} {{name=@{character_name} — Percepção}} {{Teste=[[1d20 + @{percepcaototal} + ?{Bônus|0}]]}}',
+      },
+    );
+
     try { if (ficha.nome) character.save({ name: ficha.nome }); } catch (e) {}
-    
+    await syncAbilities(macrosParaCriar, ficha.nome || 'Ameaca');
   } else {
-    // ── Lógica Original para PERSONAGEM (Mantida intacta) ──
+    // ── Lógica Completa para PERSONAGEM (PJ) ──
     const c = ficha.cabecalho || {}, a = ficha.atributos || {}, s = ficha.status || {};
-    const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
+    const classes = ficha.classes || [];
+    const nivelTotal = Math.max(
+      Number(c.nivel_total || 1),
+      classes.reduce((acc, cl) => acc + Number(cl?.nivel || 0), 0) || 1,
+    );
+    const tlevelStr = classes
+      .map(cl => `${cl.nome || ''}${cl.subclasse ? ` (${cl.subclasse})` : ''} ${cl.nivel || 1}`)
+      .filter(Boolean)
+      .join(' / ') || '1';
+
+    setAttr('cstype', 0);
     setAttr('character_name', c.nome || '');
     setAttr('playername', c.jogador || '');
     setAttr('trace', c.raca || '');
     setAttr('torigin', c.origem || '');
-    setAttr('tlevel', `${ficha.classes?.[0]?.nome || ''} ${ficha.classes?.[0]?.nivel || 1}`);
-    setAttr('charnivel', ficha.classes?.[0]?.nivel || 1);
+    setAttr('tlevel', tlevelStr);
+    setAttr('charnivel', nivelTotal);
     setAttr('xp', c.xp?.atual ?? 0);
     setAttr('divindade', c.deus || '');
-    setAttr('for', a.forca ?? 0); setAttr('des', a.destreza ?? 0); setAttr('con', a.constituicao ?? 0);
-    setAttr('int', a.inteligencia ?? 0); setAttr('sab', a.sabedoria ?? 0); setAttr('car', a.carisma ?? 0);
-    setAttr('vidatotal', s.pv?.maximo ?? 0); setAttr('vida', s.pv?.atual ?? s.pv?.maximo ?? 0);
-    setAttr('manatotal', s.pm?.maximo ?? 0); setAttr('mana', s.pm?.atual ?? s.pm?.maximo ?? 0);
+
+    const aFor = a.forca ?? 0, aDes = a.destreza ?? 0, aCon = a.constituicao ?? 0;
+    const aInt = a.inteligencia ?? 0, aSab = a.sabedoria ?? 0, aCar = a.carisma ?? 0;
+    setAttr('for', aFor); setAttr('des', aDes); setAttr('con', aCon);
+    setAttr('int', aInt); setAttr('sab', aSab); setAttr('car', aCar);
+
+    setAttr('vidatotal', s.pv?.maximo ?? 0);
+    setAttr('vida', s.pv?.atual ?? s.pv?.maximo ?? 0);
+    setAttr('vidatemp', s.pv?.temporario ?? 0);
+    setAttr('manatotal', s.pm?.maximo ?? 0);
+    setAttr('mana', s.pm?.atual ?? s.pm?.maximo ?? 0);
+    setAttr('manatemp', s.pm?.temporario ?? 0);
     setAttr('deslocamento', `${s.deslocamento ?? 9}m`);
     setAttr('tamanho', TAM[ficha.descricao?.tamanho] ?? '0');
-    setAttr('proficiencias', ficha.descricao?.anotacoes || '');
-    setAttr('charnotes', ficha.descricao?.historia || '');
 
+    // Defesa, Armadura e Escudo
+    const equips = ficha.inventario?.equipamentos || [];
+    const armaduraEq = equips.find(eq => eq.equipado && (eq.tipo === 'Armadura') && !String(eq.nome || '').toLowerCase().includes('escudo'));
+    const escudoEq = equips.find(eq => eq.equipado && String(eq.nome || '').toLowerCase().includes('escudo'));
+    const detDef = s.defesa?.detalhes || {};
+    const armDef = Number(detDef.armadura ?? 0);
+    const escDef = Number(detDef.escudo ?? 0);
+    const usaDes = Number(detDef.des_mod ?? 0) !== 0 || (!armaduraEq && aDes === 0);
+    const defOutros = Number(s.defesa?.total ?? 10) - 10 - (usaDes ? aDes : 0) - armDef - escDef;
+
+    setAttr('modatributodefesa', 'des_mod');
+    setAttr('defesaatributo', usaDes ? 1 : 0);
+    setAttr('defesaoutros', defOutros);
+    setAttr('armadura1', armaduraEq ? armaduraEq.nome : '');
+    setAttr('armaduradefesa1', armDef);
+    setAttr('armadurapenalidade1', 0);
+    setAttr('armadura2', escudoEq ? escudoEq.nome : '');
+    setAttr('armaduradefesa2', escDef);
+    setAttr('armadurapenalidade2', 0);
+
+    // Proficiências e Anotações completas (RD, Imunidades, Sentidos, TC)
+    const profsTxt = Array.isArray(s.proficiencias) ? s.proficiencias.join(', ') : (s.proficiencias || '');
+    setAttr('proficiencias', profsTxt);
+
+    const notasPartes = [];
+    if (s.rd && s.rd.length) notasPartes.push(`Redução de Dano: ${s.rd.join(', ')}`);
+    if (s.imunidades && s.imunidades.length) notasPartes.push(`Imunidades: ${s.imunidades.join(', ')}`);
+    if (s.sentidos && s.sentidos.length) notasPartes.push(`Sentidos: ${s.sentidos.join(', ')}`);
+    if (s.vulnerabilidades && s.vulnerabilidades.length) notasPartes.push(`Vulnerabilidades: ${s.vulnerabilidades.join(', ')}`);
+    if (s.resistencia_magia) notasPartes.push(`Resistência a Magia: +${s.resistencia_magia}`);
+    const din = ficha.inventario?.dinheiro || {};
+    if ((din.tl ?? 0) > 0) notasPartes.push(`Tibares de Cobre (TC): ${din.tl}`);
+    if (ficha.descricao?.anotacoes) notasPartes.push(ficha.descricao.anotacoes);
+    if (ficha.descricao?.historia) notasPartes.push(ficha.descricao.historia);
+    setAttr('charnotes', notasPartes.join('\n\n'));
+
+    // Perícias (com bônus de treino por patamar: +2 / +4 / +6)
     const SKILL_MAP = {
       acrobacia: 'Acrobacia', adestramento: 'Adestramento', atletismo: 'Atletismo',
       atuacao: 'Atuação', cavalgar: 'Cavalgar', conhecimento: 'Conhecimento',
@@ -204,7 +453,7 @@ async function fillRoll20(ficha, isMenace = false) {
       luta: 'Luta', misticismo: 'Misticismo', nobreza: 'Nobreza',
       percepcao: 'Percepção', pilotagem: 'Pilotagem', pontaria: 'Pontaria',
       reflexos: 'Reflexos', religiao: 'Religião', sobrevivencia: 'Sobrevivência',
-      vontade: 'Vontade'
+      vontade: 'Vontade',
     };
     const DEFAULT_ATTR = {
       acrobacia: 'destreza', adestramento: 'carisma', atletismo: 'forca',
@@ -216,7 +465,7 @@ async function fillRoll20(ficha, isMenace = false) {
       luta: 'forca', misticismo: 'inteligencia', nobreza: 'inteligencia',
       percepcao: 'sabedoria', pilotagem: 'destreza', pontaria: 'destreza',
       reflexos: 'destreza', religiao: 'sabedoria', sobrevivencia: 'sabedoria',
-      vontade: 'sabedoria'
+      vontade: 'sabedoria',
     };
     const ATTR_OPT = {
       forca: '@{for_mod} + @{condicaoperfisico} + @{condicaocego}',
@@ -224,12 +473,13 @@ async function fillRoll20(ficha, isMenace = false) {
       constituicao: '@{con_mod} + @{condicaoperfisico}',
       inteligencia: '@{int_mod} + @{condicaopermental}',
       sabedoria: '@{sab_mod} + @{condicaopermental}',
-      carisma: '@{car_mod} + @{condicaopermental}'
+      carisma: '@{car_mod} + @{condicaopermental}',
     };
-    const modsAttr = { forca: a.forca ?? 0, destreza: a.destreza ?? 0, constituicao: a.constituicao ?? 0, inteligencia: a.inteligencia ?? 0, sabedoria: a.sabedoria ?? 0, carisma: a.carisma ?? 0 };
-    const metadeNivel = Math.floor((ficha.classes?.[0]?.nivel || 1) / 2);
+    const modsAttr = { forca: aFor, destreza: aDes, constituicao: aCon, inteligencia: aInt, sabedoria: aSab, carisma: aCar };
+    const metadeNivel = Math.floor(nivelTotal / 2);
+    const bonusTreino = nivelTotal >= 15 ? 6 : nivelTotal >= 7 ? 4 : 2;
     const periciasNosso = ficha.pericias || {};
-    
+
     Object.entries(SKILL_MAP).forEach(([slug, nomeNosso]) => {
       const p = periciasNosso[nomeNosso];
       if (!p) return;
@@ -237,79 +487,654 @@ async function fillRoll20(ficha, isMenace = false) {
       const attrKey = p.atributo || DEFAULT_ATTR[slug];
       setAttr(slug + '_treinada', treino ? '1' : '0');
       setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT[DEFAULT_ATTR[slug]]);
-      const esperadoSheet = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? 2 : 0);
-      const diff = (p.total ?? 0) - esperadoSheet;
-      setAttr(slug + 'outros', diff);
+      const esperadoSheet = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      setAttr(slug + 'outros', (p.total ?? 0) - esperadoSheet);
     });
 
-    const PERICIA_ATQ = {
-      'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
-      'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
-      'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}'
-    };
-    clearGroup('repeating_attacks');
-    (ficha.combate?.ataques || []).slice(0, 10).forEach(at => {
-      const crit = String(at.critico || '');
-      let margem = 20, mult = 2;
-      if (crit.includes('/')) {
-        const [m, x] = crit.split('/');
-        if (m && !isNaN(parseInt(m))) margem = parseInt(m);
-        if (x) mult = parseInt(x.replace('x', '')) || 2;
-      } else if (crit.startsWith('x')) mult = parseInt(crit.replace('x', '')) || 2;
-      else if (crit && !isNaN(parseInt(crit))) margem = parseInt(crit);
-      addRow('repeating_attacks', {
-        nomeataque: at.nome || '', bonusataque: at.bonus_ataque ?? 0, danoataque: at.dano || '',
-        margemcriticoataque: margem, multiplicadorcriticoataque: mult,
-        ataquetipodedano: at.tipo || '', ataquealcance: at.alcance || '',
-        ataquepericia: PERICIA_ATQ[at.teste] || PERICIA_ATQ['Luta']
+    // Ofícios (oficio / oficio2) e perícias extras (repeating_skills)
+    const nomesPadrao = new Set(Object.values(SKILL_MAP));
+    const extrasPericias = Object.entries(periciasNosso).filter(([nome]) => !nomesPadrao.has(nome));
+    const oficios = extrasPericias.filter(([nome]) => nome.toLowerCase().startsWith('ofício') || nome.toLowerCase().startsWith('oficio'));
+    const outrasExtras = extrasPericias.filter(([nome]) => !nome.toLowerCase().startsWith('ofício') && !nome.toLowerCase().startsWith('oficio'));
+
+    oficios.slice(0, 2).forEach(([nomeOf, p], idx) => {
+      const slug = idx === 0 ? 'oficio' : 'oficio2';
+      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const attrKey = p.atributo || 'inteligencia';
+      const label = nomeOf.replace(/^Of[ií]cio\s*/i, '').replace(/^\((.*)\)$/, '$1').trim() || nomeOf;
+      setAttr(slug + 'nome', label);
+      setAttr(slug + '_treinada', treino ? '1' : '0');
+      setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT.inteligencia);
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      setAttr(slug + 'outros', (p.total ?? 0) - esperado);
+    });
+
+    clearGroup('repeating_skills');
+    [...oficios.slice(2), ...outrasExtras].forEach(([nomeEx, p]) => {
+      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const attrKey = p.atributo || 'inteligencia';
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      addRow('repeating_skills', {
+        periciaextra: nomeEx,
+        periciaextratreinada: treino ? '1' : '0',
+        periciaextraatributo2: ATTR_OPT[attrKey] || ATTR_OPT.inteligencia,
+        periciaextraoutros: (p.total ?? 0) - esperado,
       });
     });
 
-    clearGroup('repeating_abilities');
-    clearGroup('repeating_powers');
-    (ficha.habilidades || []).forEach(h => {
-      const campos = {
-        skillexecucao: h.execucao || '', skillpm: h.custo_pm ?? h.pm ?? '',
-        skillfonte: h.tipo || ''
-      };
-      if ((h.tipo || '').includes('Poder')) {
-        addRow('repeating_powers', { namepower: h.nome || '', powerdescription: h.descricao || '', ...campos });
-      } else {
-        addRow('repeating_abilities', { nameability: h.nome || '', abilitydescription: h.descricao || '', ...campos });
+    // Ataques (repeating_attacks) — corrige delta de bônus (sem dobrar perícia!) e cria Token Actions
+    const combate = ficha.combate || {};
+    const queriesAtq = [];
+    const queriesDano = [];
+    if (combate.furia_calc?.bonus) {
+      const b = combate.furia_calc.bonus;
+      queriesAtq.push(`?{Fúria (Ataque)|Não,0|Sim (+${b}),${b}}`);
+      queriesDano.push(`?{Fúria (Dano)|Não,0|Sim (+${b}),${b}}`);
+    }
+    if (combate.ataque_especial_calc?.max_bonus) {
+      const opts = ['Não,0'];
+      for (let b = 4; b <= combate.ataque_especial_calc.max_bonus; b += 4) {
+        opts.push(`+${b} (${b / 4} PM),${b}`);
+      }
+      queriesAtq.push(`?{Ataque Especial (Atq)|${opts.join('|')}}`);
+      queriesDano.push(`?{Ataque Especial (Dano)|${opts.join('|')}}`);
+    }
+    if (combate.paladino_calc?.golpe_divino_ataque) {
+      const gdAtq = combate.paladino_calc.golpe_divino_ataque;
+      const gdDano = combate.paladino_calc.golpe_divino_dano || '1d8';
+      queriesAtq.push(`?{Golpe Divino (Atq)|Não,0|Sim (+${gdAtq}),${gdAtq}}`);
+      queriesDano.push(`?{Golpe Divino (Dano)|Não,0|Sim (+${gdDano}),${gdDano}}`);
+    }
+    if (combate.marca_presa_calc?.dado) {
+      const mp = combate.marca_presa_calc.dado;
+      queriesDano.push(`?{Marca da Presa|Não,0|Sim (+${mp}),${mp}}`);
+    }
+    if (combate.ataque_furtivo_calc?.dados) {
+      const af = combate.ataque_furtivo_calc.dados;
+      queriesDano.push(`?{Ataque Furtivo|Não,0|Sim (+${af}),${af}}`);
+    }
+
+    const attackGifs = combate.attack_gifs || {};
+    clearGroup('repeating_attacks');
+    (combate.ataques || []).forEach(at => {
+      // Magias (ex.: Curar Ferimentos, Bola de Fogo) não vão para a lista de ataques físicos,
+      // a menos que peçam explicitamente rolagem de Luta ou Pontaria
+      const ehMagia = at.fonte === 'Magia';
+      const pedeAtaqueFisico = at.teste === 'Luta' || at.teste === 'Pontaria';
+      if (ehMagia && !pedeAtaqueFisico) return;
+
+      const { margem, mult } = parseCritico(at.critico);
+      const { dadoBase, dadoExtra, bonusFixo } = parseDano(at.dano);
+      const periciaNome = at.teste || 'Luta';
+      const totalPericia = Number(periciasNosso[periciaNome]?.total ?? 0);
+      const bonusTotal = parseInt(String(at.bonus_ataque || '0').replace('+', ''), 10) || 0;
+      const deltaAtaque = bonusTotal - totalPericia;
+      const gifAtqMd = formatarGifRoll20(attackGifs[at.nome]);
+
+      addRow('repeating_attacks', {
+        nomeataque: at.nome || '',
+        bonusataque: deltaAtaque,
+        danoataque: dadoBase || (at.dano || ''),
+        dadoextraataque: dadoExtra,
+        danoextraataque: bonusFixo,
+        margemcriticoataque: margem,
+        multiplicadorcriticoataque: mult,
+        ataquetipodedano: at.tipo || '',
+        ataquealcance: at.alcance || '',
+        ataquepericia: PERICIA_ATQ[periciaNome] || PERICIA_ATQ['Luta'],
+        ataquedescricao: (gifAtqMd ? `${gifAtqMd}\n` : '') + inlineRolls(at.especial || ''),
+      });
+
+      if (at.nome) {
+        const periciaRef = periciaNome === 'Pontaria' ? '@{pontariatotal}' : periciaNome === 'Atuação' ? '@{atuacaototal}' : '@{lutatotal}';
+        const tagPericia = sanitizarTag(periciaNome);
+        const fontesAtq = (at.cd_fontes || []).filter(f => !String(f).startsWith('Total:'));
+        const fontesDano = (at.dano_fontes || []).filter(f => !String(f).startsWith('Total:'));
+        const fontesCrit = (at.critico_fontes || []).length > 2
+          ? (at.critico_fontes || []).filter(f => !String(f).startsWith('Total:'))
+          : [];
+
+        const tagDeltaAtq = sanitizarTag(
+          fontesAtq.filter(f => !f.startsWith(`${periciaNome}:`)).map(f => f.split(':')[0]).join('/') || 'Bônus'
+        );
+        const tagBonusDano = sanitizarTag(
+          fontesDano.filter(f => !f.startsWith('Dado base') && !f.startsWith('Base')).map(f => f.split(':')[0]).join('/') || 'Bônus'
+        );
+
+        const extraAtqParts = [
+          deltaAtaque ? (deltaAtaque > 0 ? `+ ${deltaAtaque}[${tagDeltaAtq}]` : `- ${Math.abs(deltaAtaque)}[${tagDeltaAtq}]`) : '',
+          ...queriesAtq.map(q => `+ ${q}`),
+          '+ ?{Bônus extra|0}[Extra]',
+        ].filter(Boolean).join(' ');
+
+        const danoFullParts = [
+          dadoBase ? `${dadoBase}[Base]` : (at.dano !== '-' ? at.dano : ''),
+          dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
+          bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
+          ...queriesDano.map(q => `+ ${q}`),
+        ].filter(Boolean).join(' ');
+
+        const critFullParts = dadoBase
+          ? [
+              `${multiplicarDado(dadoBase, mult)}[Crítico x${mult}]`,
+              dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
+              bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
+              ...queriesDano.map(q => `+ ${q}`),
+            ].filter(Boolean).join(' ')
+          : '';
+
+        const resumoFontes = [
+          fontesAtq.length ? `Acerto: ${fontesAtq.map(destacarBonusInline).join(' · ')}` : '',
+          fontesDano.length ? `Dano: ${fontesDano.map(destacarBonusInline).join(' · ')}` : '',
+          fontesCrit.length ? `Crítico: ${fontesCrit.join(' · ')}` : '',
+        ].filter(Boolean).join(' | ');
+
+        macrosParaCriar.push({
+          name: `Atq: ${at.nome}`,
+          action:
+            `&{template:default} {{name=@{character_name} — ${at.nome}}}` +
+            (gifAtqMd ? ` {{=${gifAtqMd}}}` : '') +
+            ` {{Acerto=[[1d20cs>=${margem} + ${periciaRef}[${tagPericia}] ${extraAtqParts}]]}}` +
+            (danoFullParts ? ` {{Dano=[[${danoFullParts}]] ${at.tipo || ''}}}` : '') +
+            (critFullParts ? ` {{Crítico (${margem}/x${mult})=[[${critFullParts}]]}}` : '') +
+            (at.alcance && at.alcance !== '-' ? ` {{Alcance=${at.alcance}}}` : '') +
+            (resumoFontes ? ` {{Fontes=${resumoFontes}}}` : '') +
+            (at.especial ? ` {{Especial=${inlineRolls(at.especial)}}}` : ''),
+        });
       }
     });
 
+    // Habilidades e Poderes (inclui o nível em que foi obtido)
+    clearGroup('repeating_abilities');
+    clearGroup('repeating_powers');
+    (ficha.habilidades || []).forEach(h => {
+      const nvTag = h.nivel_obtido != null ? `Nv ${h.nivel_obtido}` : '';
+      const fonteFmt = [h.tipo || '', nvTag].filter(Boolean).join(' · ');
+      const campos = {
+        skillexecucao: h.execucao || '',
+        skillpm: h.custo_pm ?? h.pm ?? '',
+        skillfonte: fonteFmt,
+      };
+      const desc = inlineRolls(h.descricao || '');
+      const nomeComNivel = nvTag ? `${h.nome || ''} (${nvTag})` : (h.nome || '');
+      if ((h.tipo || '').includes('Poder')) {
+        addRow('repeating_powers', { namepower: nomeComNivel, powerdescription: desc, ...campos });
+      } else {
+        addRow('repeating_abilities', { nameability: nomeComNivel, abilitydescription: desc, ...campos });
+      }
+    });
+
+    // CD de Magias (attr_cdatributo + attr_cdoutros) — detecta se select usa '@{sab_mod}' ou 'sab_mod'
+    if (Number(combate.circulo_maximo || 0) > 0 || (combate.magias || []).length > 0) {
+      const classe0 = classes[0]?.nome || '';
+      const sub0 = classes[0]?.subclasse || '';
+      let cdAttrKey = 'int_mod';
+      let cdAttrVal = aInt;
+      if (['Clérigo', 'Druida', 'Frade', 'Caçador'].includes(classe0)) {
+        cdAttrKey = 'sab_mod'; cdAttrVal = aSab;
+      } else if (['Bardo', 'Paladino', 'Nobre', 'Bucaneiro'].includes(classe0) || (classe0 === 'Arcanista' && sub0 === 'Feiticeiro')) {
+        cdAttrKey = 'car_mod'; cdAttrVal = aCar;
+      }
+      let cdAttrValue = `@{${cdAttrKey}}`;
+      try {
+        const selCd = document.querySelector('select[name="attr_cdatributo"]');
+        if (selCd && selCd.options) {
+          const optMatch = [...selCd.options].find(o => String(o.value || '').includes(cdAttrKey));
+          if (optMatch) cdAttrValue = optMatch.value;
+        }
+      } catch (e) {}
+      setAttr('cdatributo', cdAttrValue);
+      const cdBaseSheet = 10 + metadeNivel + cdAttrVal;
+      setAttr('cdoutros', Number(combate.cd_magias ?? cdBaseSheet) - cdBaseSheet);
+    }
+
+    // Magias (repeating_spells1..5) + Macros dedicadas de Magia (com fontes de bônus/reduções e sem rolagem de ataque desnecessária)
+    const spellConfigs = combate.spell_configs || {};
+    const ataquesMagiaPorNome = {};
+    (combate.ataques || []).forEach(at => {
+      if (at.fonte === 'Magia' || at.cura_bonus_fixo || at.cura_bonus_por_dado) {
+        ataquesMagiaPorNome[at.nome] = at;
+      }
+    });
+
+    const cdFontesLista = (combate.cd_magias_calc?.fontes || []).map(f => `${f.fonte} (${f.valor >= 0 ? '+' : ''}${f.valor})`);
+    const reducoesPmTipo = combate.reducao_pm_tipo || {};
+
     for (let circ = 1; circ <= 5; circ++) clearGroup('repeating_spells' + circ);
-    (ficha.combate?.magias || []).forEach(mg => {
-      const circ = Math.min(Math.max(parseInt(mg.circulo) || 1, 1), 5);
+    (combate.magias || []).forEach(mg => {
+      const circ = Math.min(Math.max(parseInt(mg.circulo, 10) || 1, 1), 5);
+      const cfg = spellConfigs[mg.nome];
+      const atqMg = ataquesMagiaPorNome[mg.nome];
+
+      const formulaEfetiva =
+        (cfg && cfg.formulaEfetiva) ||
+        (atqMg && atqMg.dano && atqMg.dano !== '-' ? atqMg.dano : null) ||
+        (mg.rolagem && mg.rolagem.formula) ||
+        null;
+      const custoBase = Number(mg.custo_pm ?? circ);
+      const custoEfetivo =
+        cfg && cfg.custoTotalPm != null ? cfg.custoTotalPm : custoBase;
+
+      const tipoRol = mg.rolagem?.tipo || (atqMg && String(atqMg.tipo || '').toLowerCase().includes('cura') ? 'cura' : 'dano');
+      const tipoRotulo =
+        tipoRol === 'cura'
+          ? 'Cura'
+          : tipoRol === 'pv_temp'
+            ? 'PV Temporários'
+            : `Efeito (${mg.rolagem?.tipo_dano || atqMg?.tipo || 'Mágico'})`;
+
+      // Resumo dos aprimoramentos ativos
+      const aprimsAtivos = [];
+      if (cfg && cfg.aprimoramentosQtd && Array.isArray(mg.aprimoramentos)) {
+        Object.entries(cfg.aprimoramentosQtd).forEach(([idxStr, qtd]) => {
+          const nQtd = Number(qtd || 0);
+          const ap = mg.aprimoramentos[Number(idxStr)];
+          if (nQtd > 0 && ap) {
+            aprimsAtivos.push(`[x${nQtd}] ${ap.custo}: ${ap.descricao}`);
+          }
+        });
+      }
+      if (cfg && cfg.truqueAtivo) aprimsAtivos.unshift('[Truque]');
+      if (cfg && cfg.comoRitual) aprimsAtivos.push('[Ritual]');
+
+      // Fontes de bônus e reduções aplicadas a esta magia
+      const fontesMagia = [];
+      if (atqMg && Array.isArray(atqMg.dano_fontes)) {
+        atqMg.dano_fontes.forEach(f => {
+          if (!String(f).startsWith('Total:')) fontesMagia.push(f);
+        });
+      }
+      if (atqMg && atqMg.cura_bonus_por_dado) {
+        if (!fontesMagia.some(f => f.toLowerCase().includes('dado'))) {
+          fontesMagia.push(`Bônus por dado de cura: +${atqMg.cura_bonus_por_dado}/dado`);
+        }
+      }
+      if (atqMg && atqMg.cura_bonus_fixo) {
+        if (!fontesMagia.some(f => f.toLowerCase().includes('fixo') || f.toLowerCase().includes('cura gentil'))) {
+          fontesMagia.push(`Bônus fixo de cura: +${atqMg.cura_bonus_fixo}`);
+        }
+      }
+      const redCura = tipoRol === 'cura' ? (reducoesPmTipo.cura || reducoesPmTipo.Cura || 0) : 0;
+      const redEscola = mg.escola ? (reducoesPmTipo[mg.escola] || 0) : 0;
+      let redTotal = Number(redCura || 0) + Number(redEscola || 0);
+
+      // Versiculário (Frade): −1 PM em aprimoramentos para magias preparadas
+      const mgLow = String(mg.nome || '').trim().toLowerCase();
+      const habVers = (ficha.habilidades || []).find(h => (h.efeitos || {}).versiculario_pm_aprimoramento || h.nome === 'Versiculário');
+      const listaVers = (habVers?.escolhas_aplicadas || {}).magias_versiculario || [];
+      const noVersiculario = listaVers.some(m => String(m).trim().toLowerCase() === mgLow);
+      const redVersValor = noVersiculario ? Number((habVers?.efeitos || {}).versiculario_pm_aprimoramento || 1) : 0;
+      if (noVersiculario && aprimsAtivos.length > 0) {
+        redTotal += redVersValor;
+        fontesMagia.push(`Versiculário (-${redVersValor} PM aprim.)`);
+      }
+      // Aspecto da Primavera (Druida): −1 PM nas magias escolhidas
+      const habPrim = (ficha.habilidades || []).find(h => (h.efeitos || {}).reducao_pm_magias_escolhidas || h.nome === 'Aspecto da Primavera');
+      const listaPrim = (habPrim?.escolhas_aplicadas || {}).magias_aspecto_primavera || [];
+      let redPrimValor = 0;
+      if (listaPrim.some(m => String(m).trim().toLowerCase() === mgLow)) {
+        redPrimValor = Number((habPrim?.efeitos?.reducao_pm_magias_escolhidas || {}).valor || 1);
+        redTotal += redPrimValor;
+        fontesMagia.push(`Aspecto da Primavera (-${redPrimValor} PM)`);
+      }
+
+      if (Number(redCura || 0) + Number(redEscola || 0) > 0) {
+        fontesMagia.push(`Redução de custo: -${Number(redCura || 0) + Number(redEscola || 0)} PM`);
+      }
+
+      const fontesTexto = fontesMagia.map(destacarBonusInline).join(' · ');
+      const gifMgMd = formatarGifRoll20(cfg && cfg.gifUrl);
+      const gifAbaixo = (cfg && cfg.gifPosicao) === 'abaixo';
+
+      // Constrói fórmula de rolagem com [Tags] nomeadas dentro do [[...]] para destacar cada bônus
+      let formulaComTags = formulaEfetiva;
+      if (formulaEfetiva) {
+        const parsedMg = parseDano(formulaEfetiva);
+        if (parsedMg.dadoBase) {
+          const mDados = parsedMg.dadoBase.match(/^(\d+)d\d+$/i);
+          const qtdDados = mDados ? parseInt(mDados[1], 10) : 0;
+          const bPorDadoTotal = (atqMg && atqMg.cura_bonus_por_dado && qtdDados)
+            ? Number(atqMg.cura_bonus_por_dado) * qtdDados
+            : 0;
+          const bFixoHab = (atqMg && atqMg.cura_bonus_fixo) ? Number(atqMg.cura_bonus_fixo) : 0;
+          const bDanoMagia = (tipoRol === 'dano' && combate.bonus_dano_magias) ? Number(combate.bonus_dano_magias) : 0;
+          const somaHabs = bPorDadoTotal + bFixoHab + bDanoMagia;
+          const partes = [`${parsedMg.dadoBase}[Dados]`];
+          if (parsedMg.dadoExtra) partes.push(`+ ${parsedMg.dadoExtra}[Extra]`);
+          if (somaHabs > 0 && parsedMg.bonusFixo >= somaHabs) {
+            const restoBase = parsedMg.bonusFixo - somaHabs;
+            if (restoBase > 0) partes.push(`+ ${restoBase}[Base/Aprim]`);
+            if (bPorDadoTotal > 0) partes.push(`+ ${bPorDadoTotal}[Bônus/Dado]`);
+            if (bFixoHab > 0) partes.push(`+ ${bFixoHab}[Bônus Fixo]`);
+            if (bDanoMagia > 0) partes.push(`+ ${bDanoMagia}[Bônus Magia]`);
+          } else if (parsedMg.bonusFixo !== 0) {
+            partes.push(parsedMg.bonusFixo > 0 ? `+ ${parsedMg.bonusFixo}[Bônus]` : `- ${Math.abs(parsedMg.bonusFixo)}[Penalidade]`);
+          }
+          formulaComTags = partes.join(' ');
+        }
+      }
+
+      const fontesListaDesc = fontesMagia.length
+        ? `\nFontes:\n${fontesMagia.map(f => `• ${destacarBonusInline(f)}`).join('\n')}\n`
+        : '';
+      const aprimAtivosListaDesc = aprimsAtivos.length
+        ? `\nAprimoramentos ativos:\n${aprimsAtivos.map(a => `• ${a}`).join('\n')}\n`
+        : '';
+
+      const topoRolagem =
+        (gifMgMd && !gifAbaixo ? `${gifMgMd}\n\n` : '') +
+        (formulaEfetiva
+          ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaComTags}]]\n` +
+            fontesListaDesc +
+            aprimAtivosListaDesc +
+            '\n'
+          : (aprimAtivosListaDesc
+              ? `Custo: ${custoEfetivo} PM\n${fontesListaDesc}${aprimAtivosListaDesc}\n`
+              : ''));
+      const rodapeGif = gifMgMd && gifAbaixo ? `\n\n${gifMgMd}` : '';
+
+      const aprimTxt = (mg.aprimoramentos || []).length
+        ? '\n\nAprimoramentos:\n' + mg.aprimoramentos.map(ap => `• ${ap.custo}: ${ap.descricao}`).join('\n')
+        : '';
+
       addRow('repeating_spells' + circ, {
-        namespell: mg.nome || '', spelltipo: mg.escola || mg.tipo || '',
-        spellexecucao: mg.execucao || '', spellalcance: mg.alcance || '',
-        spellduracao: mg.duracao || '', spellalvoarea: mg.alvo_area || mg.alvo || '',
-        spellresistencia: mg.resistencia || '', spelldescription: mg.descricao || ''
+        namespell: aprimsAtivos.length ? `${mg.nome} (${custoEfetivo} PM)` : (mg.nome || ''),
+        spelltipo: mg.escola || mg.tipo || '',
+        spellexecucao: mg.execucao || '',
+        spellalcance: mg.alcance || '',
+        spellduracao: mg.duracao || '',
+        spellalvoarea: mg.alvo_area || mg.alvo || '',
+        spellresistencia: mg.resistencia || '',
+        spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt) + rodapeGif,
       });
+
+      const listaAprims = Array.isArray(mg.aprimoramentos) ? mg.aprimoramentos : [];
+      if (formulaEfetiva || gifMgMd || listaAprims.length > 0) {
+        const temResistencia = mg.resistencia && mg.resistencia !== 'Nenhuma' && mg.resistencia !== '-';
+
+        // --- Macro interativa (Modo 2: Completo / Combinável — 1 pop-up por aprimoramento) ---
+        const limparLabelQuery = (txt, maxLen = 54) => {
+          const limpo = String(txt || '')
+            .replace(/[|{}?,[\]]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/\.$/, '');
+          return limpo.length > maxLen ? limpo.slice(0, maxLen - 1).trim() + '…' : limpo;
+        };
+
+        const labelsUsados = new Set();
+        const labelUnico = base => {
+          let l = base;
+          let n = 2;
+          while (labelsUsados.has(l)) {
+            l = `${base} (${n++})`;
+          }
+          labelsUsados.add(l);
+          return l;
+        };
+
+        const queriesDefinidas = new Set();
+        const usarQuery = (label, opcoesStr) => {
+          if (!queriesDefinidas.has(label)) {
+            queriesDefinidas.add(label);
+            return `?{${label}|${opcoesStr}}`;
+          }
+          return `?{${label}}`;
+        };
+
+        // Fórmula base (sem aprimoramentos pré-somados) para escalar dados/bônus dinamicamente
+        const mFormulaDesc = String(mg.descricao || '').match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+        const formulaBaseRaw =
+          (mg.rolagem && mg.rolagem.formula) ||
+          (mFormulaDesc ? mFormulaDesc[1] : null) ||
+          formulaEfetiva;
+        const parsedBase = formulaBaseRaw ? parseDano(formulaBaseRaw) : null;
+        const mBaseDados = parsedBase && parsedBase.dadoBase ? parsedBase.dadoBase.match(/^(\d+)d(\d+)$/i) : null;
+        const baseQtd = mBaseDados ? parseInt(mBaseDados[1], 10) : 0;
+        const baseFaces = mBaseDados ? parseInt(mBaseDados[2], 10) : 0;
+        const baseFixo = parsedBase ? Number(parsedBase.bonusFixo || 0) : 0;
+
+        const limitePmChar = Math.max(1, Number(cab.nivel_total || cab.nivel || 1));
+        const aprimSpecs = [];
+        let truqueSpec = null;
+
+        listaAprims.forEach((ap, idx) => {
+          const custoStr = String(ap.custo || '').trim();
+          const descStr = String(ap.descricao || '').trim();
+          const qtdSalva = Number((cfg && cfg.aprimoramentosQtd && cfg.aprimoramentosQtd[idx]) || 0);
+
+          if (/truque/i.test(custoStr)) {
+            const label = labelUnico(limparLabelQuery(`Truque: ${descStr}`));
+            const opcoes = cfg && cfg.truqueAtivo ? 'Sim,1|Não,0' : 'Não,0|Sim,1';
+            truqueSpec = { label, opcoes };
+            return;
+          }
+
+          const mPm = custoStr.match(/\+?\s*(\d+)\s*PM/i);
+          const custoPm = mPm ? parseInt(mPm[1], 10) : 0;
+          if (!custoPm) return;
+
+          const ehEscalavel = /aumenta|adiciona|\+\s*\d+d\d+/i.test(descStr) && !/^muda\b/i.test(descStr);
+          let deltaDados = 0;
+          let deltaFaces = 0;
+          let deltaFixo = 0;
+
+          if (ehEscalavel) {
+            const mDice = descStr.match(/\+\s*(\d+)d(\d+)(?:\s*\+\s*(\d+))?/i);
+            if (mDice) {
+              deltaDados = parseInt(mDice[1], 10);
+              deltaFaces = parseInt(mDice[2], 10);
+              deltaFixo = mDice[3] ? parseInt(mDice[3], 10) : 0;
+            } else {
+              const mFlat = descStr.match(/(?:dano|cura|pv)[^+\d]*\+\s*(\d+)/i);
+              if (mFlat) deltaFixo = parseInt(mFlat[1], 10);
+            }
+            const maxVezes = Math.max(4, Math.min(10, Math.ceil(limitePmChar / custoPm) + 1));
+            const vals = [];
+            if (qtdSalva > 0 && qtdSalva <= maxVezes) vals.push(qtdSalva);
+            for (let v = 0; v <= maxVezes; v++) {
+              if (!vals.includes(v)) vals.push(v);
+            }
+            const label = labelUnico(limparLabelQuery(`${custoStr}: ${descStr} (vezes)`));
+            aprimSpecs.push({
+              escalavel: true,
+              custoPm,
+              label,
+              opcoes: vals.join('|'),
+              deltaDados,
+              deltaFaces,
+              deltaFixo,
+            });
+          } else {
+            const label = labelUnico(limparLabelQuery(`${custoStr}: ${descStr}`));
+            const opcoes = qtdSalva > 0 ? `Sim,${custoPm}|Não,0` : `Não,0|Sim,${custoPm}`;
+            aprimSpecs.push({
+              escalavel: false,
+              custoPm,
+              label,
+              opcoes,
+              deltaDados: 0,
+              deltaFaces: 0,
+              deltaFixo: 0,
+            });
+          }
+        });
+
+        // Monta expressão de custo em PM dinâmico
+        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0);
+        const aprimPmTermos = aprimSpecs.map(s => {
+          const q = usarQuery(s.label, s.opcoes);
+          if (!s.escalavel) return q;
+          return s.custoPm === 1 ? q : `(${q}*${s.custoPm})`;
+        });
+        const aprimPmSoma = aprimPmTermos.length ? aprimPmTermos.join(' + ') : '0';
+
+        let custoMacroExpr;
+        if (!aprimSpecs.length && !truqueSpec) {
+          custoMacroExpr = `[[${custoEfetivo}]]`;
+        } else {
+          const aprimPmRefTermos = aprimSpecs.map(s => {
+            const q = `?{${s.label}}`;
+            if (!s.escalavel) return q;
+            return s.custoPm === 1 ? q : `(${q}*${s.custoPm})`;
+          });
+          const aprimPmRefSoma = aprimPmRefTermos.length ? aprimPmRefTermos.join(' + ') : '0';
+          const redVersInline = redVersValor > 0 && aprimSpecs.length > 0
+            ? ` - [[{[[${aprimPmRefSoma}]], 1}kl1 * ${redVersValor}]]`
+            : '';
+          const redFixaInline = redFixaMacro > 0 ? ` - ${redFixaMacro}` : '';
+          const baseComAprim = `${custoBase} + ${aprimPmSoma}${redFixaInline}${redVersInline}`;
+          const custoMin1 = (redFixaMacro > 0 || redVersValor > 0)
+            ? `[[{1, (${baseComAprim})}kh1]]`
+            : `(${baseComAprim})`;
+
+          if (truqueSpec) {
+            const qTr = usarQuery(truqueSpec.label, truqueSpec.opcoes);
+            custoMacroExpr = `[[ (1 - ${qTr}) * ${custoMin1} ]]`;
+          } else {
+            custoMacroExpr = (redFixaMacro > 0 || redVersValor > 0)
+              ? custoMin1
+              : `[[ ${baseComAprim} ]]`;
+          }
+        }
+
+        // Monta rolagem dinâmica (escala dados + bônus por dado automaticamente com os aprimoramentos escolhidos)
+        let formulaMacroExpr = formulaComTags ? `${formulaComTags} + ?{Bônus extra|0}[Extra]` : null;
+        const temAprimEscalandoDados = aprimSpecs.some(s => s.escalavel && (s.deltaDados > 0 || s.deltaFixo > 0));
+        if (mBaseDados && temAprimEscalandoDados) {
+          const dadosTermos = [String(baseQtd)];
+          const extraDadosPartes = [];
+          const fixoTermos = baseFixo ? [String(baseFixo)] : [];
+
+          aprimSpecs.forEach(s => {
+            if (!s.escalavel) return;
+            const q = usarQuery(s.label, s.opcoes);
+            if (s.deltaDados > 0) {
+              if (s.deltaFaces === baseFaces) {
+                dadosTermos.push(s.deltaDados === 1 ? q : `(${q}*${s.deltaDados})`);
+              } else {
+                const qtdExtra = s.deltaDados === 1 ? q : `(${q}*${s.deltaDados})`;
+                extraDadosPartes.push(`+ (${qtdExtra})d${s.deltaFaces}[Aprim]`);
+              }
+            }
+            if (s.deltaFixo > 0) {
+              fixoTermos.push(s.deltaFixo === 1 ? q : `(${q}*${s.deltaFixo})`);
+            }
+          });
+
+          const dadosSoma = dadosTermos.join(' + ');
+          const bPorDado = (atqMg && atqMg.cura_bonus_por_dado) ? Number(atqMg.cura_bonus_por_dado) : 0;
+          const bFixoHab = (atqMg && atqMg.cura_bonus_fixo) ? Number(atqMg.cura_bonus_fixo) : 0;
+          const bDanoMagia = (tipoRol === 'dano' && combate.bonus_dano_magias) ? Number(combate.bonus_dano_magias) : 0;
+
+          const partesDyn = [`(${dadosSoma})d${baseFaces}[Dados]`];
+          extraDadosPartes.forEach(p => partesDyn.push(p));
+          if (fixoTermos.length) partesDyn.push(`+ (${fixoTermos.join(' + ')})[Base/Aprim]`);
+          if (bPorDado > 0) partesDyn.push(`+ ((${dadosSoma})*${bPorDado})[Bônus/Dado]`);
+          if (bFixoHab > 0) partesDyn.push(`+ ${bFixoHab}[Bônus Fixo]`);
+          if (bDanoMagia > 0) partesDyn.push(`+ ${bDanoMagia}[Bônus Magia]`);
+          partesDyn.push('+ ?{Bônus extra|0}[Extra]');
+          formulaMacroExpr = partesDyn.join(' ');
+        }
+
+        const fontesMacroLista = [...fontesMagia];
+        if (noVersiculario && !fontesMacroLista.some(f => f.includes('Versiculário'))) {
+          fontesMacroLista.push(`Versiculário (-${redVersValor} PM aprim.)`);
+        }
+        const fontesMacroTexto = fontesMacroLista.map(destacarBonusInline).join(' · ');
+
+        macrosParaCriar.push({
+          name: `Magia: ${mg.nome}`,
+          action:
+            `&{template:default} {{name=@{character_name} — Magia: ${mg.nome} (${circ}º Círculo)}}` +
+            (gifMgMd && !gifAbaixo ? ` {{=${gifMgMd}}}` : '') +
+            ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
+            ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo_area || mg.alvo || '—'}}}` +
+            ` {{Custo=${custoMacroExpr} PM}}` +
+            (formulaMacroExpr ? ` {{${tipoRotulo}=[[${formulaMacroExpr}]]}}` : '') +
+            (fontesMacroTexto ? ` {{Fontes=${fontesMacroTexto}}}` : '') +
+            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : '') +
+            (gifMgMd && gifAbaixo ? ` {{=${gifMgMd}}}` : ''),
+        });
+      }
     });
 
+    // Equipamentos (repeating_equipment) com melhorias e material especial
     clearGroup('repeating_equipment');
-    (ficha.inventario?.equipamentos || []).slice(0, 40).forEach(eq => {
+    equips.forEach(eq => {
+      const mels = (eq.melhorias || []).filter(m => m !== 'Material especial');
+      const mat = eq.material_especial || '';
+      const sufixoParts = [];
+      if (mat) sufixoParts.push(mat);
+      if (mels.length) sufixoParts.push(mels.join(', '));
+      const nomeExib = sufixoParts.length ? `${eq.nome} [${sufixoParts.join(' · ')}]` : (eq.nome || '');
+      const low = String(eq.nome || '').toLowerCase();
+      const esp = (low === 'mochila' || low === 'traje de viajante') ? 0 : (eq.espaco ?? 1);
+      const descParts = [];
+      if (eq.equipado) descParts.push('Equipado');
+      if (mat) descParts.push(`Material: ${mat}`);
+      if (mels.length) descParts.push(`Melhorias: ${mels.join(', ')}`);
+      if (eq.descricao) descParts.push(eq.descricao);
+
       addRow('repeating_equipment', {
-        equipname: eq.nome || '', equipquantity: eq.qtd ?? 1,
-        equipslot: eq.espaco ?? 0, eqpdescription: ''
+        equipname: nomeExib,
+        equipquantity: eq.qtd ?? 1,
+        equipslot: esp,
+        eqpdescription: descParts.join(' | '),
       });
     });
 
+    // Nome e Dinheiro (CORRIGIDO: tp = T$, to = TO)
     try {
-      const nomeNosso = (ficha.cabecalho || {}).nome || '';
+      const nomeNosso = c.nome || '';
       if (nomeNosso) character.save({ name: nomeNosso });
       setAttr('charname', nomeNosso);
     } catch (e) {}
-    
-    const din = ficha.inventario?.dinheiro || {};
-    setAttr('ts', din.tl ?? 0);
+
+    setAttr('ts', din.tp ?? 0);
     setAttr('to', din.to ?? 0);
+
+    // Macros padrão do PJ (Fortitude, Reflexos e Vontade separados)
+    macrosParaCriar.unshift(
+      {
+        name: 'Iniciativa',
+        action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
+      },
+      {
+        name: 'Fortitude',
+        action: '&{template:default} {{name=@{character_name} — Fortitude}} {{Teste=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Reflexos',
+        action: '&{template:default} {{name=@{character_name} — Reflexos}} {{Teste=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Vontade',
+        action: '&{template:default} {{name=@{character_name} — Vontade}} {{Teste=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Percepção',
+        action: '&{template:default} {{name=@{character_name} — Percepção}} {{Teste=[[1d20 + @{percepcaototal} + ?{Bônus|0}]]}}',
+      },
+    );
+
+    if (combate.paladino_calc?.cura_maos_dados) {
+      macrosParaCriar.push({
+        name: 'Cura pelas Mãos',
+        action: `&{template:default} {{name=@{character_name} — Cura pelas Mãos}} {{Cura=[[${combate.paladino_calc.cura_maos_dados}]] PV}} {{Custo=1 PM}}`,
+      });
+    }
+    if (combate.inspiracao_calc?.bonus) {
+      macrosParaCriar.push({
+        name: 'Inspiração',
+        action: `&{template:default} {{name=@{character_name} — Inspiração}} {{Bônus=+${combate.inspiracao_calc.bonus} em perícias}} {{Custo=${combate.inspiracao_calc.custo ?? 2} PM}} {{Ação=${combate.inspiracao_calc.acao || 'Padrão'}}}`,
+      });
+    }
+
+    await syncAbilities(macrosParaCriar, c.nome || 'PJ');
   }
 
-  return { ok: true, charId, attrs: n };
+  return { ok: true, charId, attrs: n, macros: macrosCriadas };
 }
 
 // =====================================================================
@@ -334,7 +1159,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ficha, false) });
       const ok = results.find(x => x.r && x.r.ok);
       if (ok) chrome.storage.local.remove(['pontePendente', 'ponteTipo']);
-      sendResponse({ ok: !!ok, results });
+      sendResponse({ ok: !!ok, results, err: ok ? undefined : (results[0]?.r?.err || 'Nenhuma aba do Roll20 com ficha aberta') });
     });
     return true;
   }
@@ -346,7 +1171,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ameaca, true) });
       const ok = results.find(x => x.r && x.r.ok);
       if (ok) chrome.storage.local.remove(['pontePendente', 'ponteTipo']);
-      sendResponse({ ok: !!ok, results });
+      sendResponse({ ok: !!ok, results, err: ok ? undefined : (results[0]?.r?.err || 'Nenhuma aba do Roll20 com ficha aberta') });
     });
     return true;
   }

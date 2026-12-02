@@ -11,14 +11,15 @@ const CONDICOES_TOGGLE: Record<string, { id: string; label: string; icone: IconN
 
 interface AbilityCardProps {
     habilidade: Habilidade;
+    ficha?: any;
     pmAtual: number;
     onAtivar: (custo: number, nome: string) => void;
-    updateFicha?: (data: any) => void;
+    updateFicha?: (data: any, salvarAgora?: boolean) => void;
     magiasConhecidas?: string[];
     condicoesAtivas?: string[];
 }
 
-export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, pmAtual, onAtivar, updateFicha, magiasConhecidas = [], condicoesAtivas = [] }) => {
+export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmAtual, onAtivar, updateFicha, magiasConhecidas = [], condicoesAtivas = [] }) => {
     const ativavel = habilidade.efeitos?.habilidade_ativavel;
     const podePagar = ativavel ? pmAtual >= ativavel.custo : false;
 
@@ -39,6 +40,51 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, pmAtual, o
         resistencia_rd_escolha: 'Ascendência',
     };
 
+    // Seletor interativo de magias preparadas (Versiculário / Aspecto da Primavera)
+    const ehVersiculario = Boolean((efeitos as any).versiculario_pm_aprimoramento || habilidade.nome === 'Versiculário');
+    const ehAspectoPrimavera = Boolean((efeitos as any).reducao_pm_magias_escolhidas || habilidade.nome === 'Aspecto da Primavera');
+    const chaveMagiasSel = ehVersiculario ? 'magias_versiculario' : ehAspectoPrimavera ? 'magias_aspecto_primavera' : null;
+    const limiteMagiasSel = (() => {
+        if (ehVersiculario) {
+            const intVal = Number(ficha?.atributos?.inteligencia ?? 1);
+            const clFrade = (ficha?.classes || []).find((c: any) => c.nome === 'Frade');
+            const nv = Number(clFrade?.nivel || ficha?.cabecalho?.nivel_total || 1);
+            return Math.max(1, Math.min(Math.max(1, intVal), nv));
+        }
+        if (ehAspectoPrimavera) {
+            const carVal = Number(ficha?.atributos?.carisma ?? 1);
+            return Math.max(1, carVal);
+        }
+        return 0;
+    })();
+    const magiasSelecionadas: string[] = chaveMagiasSel && Array.isArray((escolhas as any)[chaveMagiasSel])
+        ? (escolhas as any)[chaveMagiasSel]
+        : [];
+
+    const handleToggleMagiaPreparada = (nomeMagia: string) => {
+        if (!chaveMagiasSel || !updateFicha) return;
+        const todasHabs: any[] = (habilidade as any)._ficha_habilidades || ficha?.habilidades || [];
+        const jaTem = magiasSelecionadas.includes(nomeMagia);
+        let novasLista: string[];
+        if (jaTem) {
+            novasLista = magiasSelecionadas.filter(m => m !== nomeMagia);
+        } else {
+            if (magiasSelecionadas.length >= limiteMagiasSel) return;
+            novasLista = [...magiasSelecionadas, nomeMagia];
+        }
+        const novasHabs = todasHabs.map((h: any) => {
+            if (h.nome !== habilidade.nome) return h;
+            return {
+                ...h,
+                escolhas_aplicadas: {
+                    ...(h.escolhas_aplicadas || {}),
+                    [chaveMagiasSel]: novasLista,
+                },
+            };
+        });
+        updateFicha({ habilidades: novasHabs }, true);
+    };
+
     // Formata rótulo legível: magia_0 -> "Magia 1", magia_1 -> "Magia 2"
     const formatarRotuloEscolha = (chave: string): string => {
         if (ROTULOS_ESCOLHA[chave]) return ROTULOS_ESCOLHA[chave];
@@ -51,35 +97,89 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, pmAtual, o
         return chave.replace(/_/g, ' ');
     };
     const chavesEscolha = Object.keys(escolhas).filter(chave => {
+        if (chave === 'magias_versiculario' || chave === 'magias_aspecto_primavera') return false;
         // Gatilhos de escolha nunca são escolhas reais — EXCETO quando o
         // gatilho é numérico (quantidade) e o valor salvo é string
         // (escolha real), ex.: poder_escolha=1 + "Lobo Solitário"
         if (chave.endsWith('_escolha')) {
-            void (efeitos as any)[chave];
             const vEscolha = escolhas[chave];
-            // Gatilho pode ser number (quantidade) OU string (nome já escolhido)
             if (!(typeof vEscolha === 'string' && vEscolha)) return false;
         }
         const v = escolhas[chave];
+        // Ignora metadados internos de `efeitos` que foram copiados com o mesmo valor
+        if (chave in efeitos && JSON.stringify((efeitos as any)[chave]) === JSON.stringify(v)) {
+            return false;
+        }
         // Objetos não renderizam (evita [object Object])
         if (v !== null && typeof v === 'object' && !Array.isArray(v)) return false;
         if (Array.isArray(v)) {
-            // Arrays de objetos não renderizam
             if (v.some(item => typeof item === 'object')) return false;
-            // Array IDÊNTICO ao de efeitos = gatilho vazado (ex.: escolha_subclasse com as 3 opções)
-            if (chave in efeitos && JSON.stringify(efeitos[chave]) === JSON.stringify(v)) return false;
         }
         return true;
     });
 
     return (
         <div style={{ background: '#1e1e1e', borderRadius: '8px', marginBottom: '10px', border: '1px solid #333', overflow: 'hidden' }}>
-            <div style={{ padding: '10px 15px', background: '#252525', borderBottom: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '10px 15px', background: '#252525', borderBottom: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontWeight: 'bold', color: '#e0e0e0' }}>{habilidade.nome}</span>
-                <span style={{ fontSize: '0.75rem', color: '#888', textTransform: 'uppercase' }}>{habilidade.tipo}</span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    {habilidade.nivel_obtido != null && (
+                        <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: 4, background: 'rgba(255, 215, 0, 0.14)', border: '1px solid rgba(255, 215, 0, 0.4)', color: '#ffd700', fontWeight: 700 }}>
+                            Nv {habilidade.nivel_obtido}
+                        </span>
+                    )}
+                    <span style={{ fontSize: '0.75rem', color: '#888', textTransform: 'uppercase' }}>{habilidade.tipo}</span>
+                </div>
             </div>
             <div style={{ padding: '15px', color: '#ccc', fontSize: '0.9rem', lineHeight: '1.5' }}>
                 {habilidade.descricao}
+                {chaveMagiasSel && updateFicha && (
+                    <div style={{ marginTop: 12, padding: 10, background: 'rgba(156, 39, 176, 0.08)', border: '1px solid rgba(206, 147, 216, 0.35)', borderRadius: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: '0.78rem' }}>
+                            <span style={{ color: '#ce93d8', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <T20Icon name="grimorio" size={13} color="#ce93d8" />
+                                {ehVersiculario ? 'Magias no Versiculário (−1 PM em aprimoramentos)' : 'Magias do Aspecto (−1 PM ao lançar)'}
+                            </span>
+                            <span style={{ color: magiasSelecionadas.length >= limiteMagiasSel ? '#81c784' : '#ffd700', fontWeight: 700 }}>
+                                {magiasSelecionadas.length} / {limiteMagiasSel}
+                            </span>
+                        </div>
+                        {magiasConhecidas.length === 0 ? (
+                            <span style={{ fontSize: '0.78rem', color: '#888' }}>Adicione magias ao Grimório para selecioná-las aqui.</span>
+                        ) : (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {magiasConhecidas.map(nomeM => {
+                                    const ativa = magiasSelecionadas.includes(nomeM);
+                                    const bloqueada = !ativa && magiasSelecionadas.length >= limiteMagiasSel;
+                                    return (
+                                        <button
+                                            key={nomeM}
+                                            type="button"
+                                            disabled={bloqueada}
+                                            onClick={() => handleToggleMagiaPreparada(nomeM)}
+                                            style={{
+                                                padding: '4px 9px',
+                                                borderRadius: 5,
+                                                fontSize: '0.76rem',
+                                                fontWeight: ativa ? 700 : 500,
+                                                border: ativa ? '1px solid #ce93d8' : '1px solid #444',
+                                                background: ativa ? 'rgba(156, 39, 176, 0.28)' : '#242428',
+                                                color: ativa ? '#f3e5f5' : bloqueada ? '#666' : '#ccc',
+                                                cursor: bloqueada ? 'not-allowed' : 'pointer',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: 4,
+                                            }}
+                                        >
+                                            {ativa && <T20Icon name="check" size={11} color="#ce93d8" />}
+                                            {nomeM}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
                 {(() => {
                     // Oculta metadados de UI (modo_slot_*) e chaves vazias
                     const chavesVisiveis = chavesEscolha.filter(c =>

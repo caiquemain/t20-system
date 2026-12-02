@@ -215,6 +215,11 @@ PODERES_COM_ESCOLHA = {
     "Origem Especial: Espião": [
         {"chave": "pericia_carisma", "rotulo": "Perícia com Carisma (exceto Luta/Pontaria)", "catalogo": "PERICIAS_ESPIAO"},
     ],
+    # T20 JdA — Poderes de Classe com escolha de perícias
+    "Educação Privilegiada": [
+        {"chave": "pericia_1", "rotulo": "1ª Perícia Treinada (Educação Privilegiada)", "catalogo": "PERICIAS_NOBRE"},
+        {"chave": "pericia_2", "rotulo": "2ª Perícia Treinada (Educação Privilegiada)", "catalogo": "PERICIAS_NOBRE"},
+    ],
 }
 
 MUSICAS_MENESTREL = [
@@ -229,6 +234,13 @@ PERICIAS_ESPIAO = [
     "Iniciativa", "Intimidação", "Intuição", "Investigação", "Jogatina",
     "Ladinagem", "Misticismo", "Nobreza", "Ofício", "Percepção", "Pilotagem",
     "Reflexos", "Religião", "Sobrevivência", "Vontade",
+]
+
+PERICIAS_NOBRE = [
+    "Adestramento", "Atuação", "Cavalgar", "Conhecimento", "Diplomacia",
+    "Enganação", "Fortitude", "Guerra", "Iniciativa", "Intimidação",
+    "Intuição", "Investigação", "Jogatina", "Luta", "Nobreza", "Ofício",
+    "Percepção", "Pontaria", "Vontade",
 ]
 
 ESCOLAS_DUELO = [

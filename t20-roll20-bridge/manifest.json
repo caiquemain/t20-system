@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "T20 System → Roll20 Bridge",
-  "version": "0.2.0",
-  "description": "Envia a ficha do T20 System para a ficha oficial JdA do Roll20.",
+  "version": "0.3.0",
+  "description": "Envia fichas e ameaças do T20 System para o Roll20 JdA com Token Actions e Macros automáticas.",
   "permissions": ["storage", "tabs", "scripting"],
   "host_permissions": [
     "http://localhost:5173/*",

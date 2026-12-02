@@ -219,9 +219,7 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                     nome_hab = dados_hab["nome"]
                     fonte_classe = f"{classe.nome} ({nivel_req})"
                     if nome_hab not in nomes_existentes:
-                        esc_classe = dict(dados_hab.get("efeitos", {}))
-                        if memoria_global.get(nome_hab):
-                            esc_classe.update(memoria_global[nome_hab])
+                        esc_classe = dict(memoria_global.get(nome_hab) or {})
                         novas_habs.append(Habilidade(
                             nome=nome_hab, tipo="Classe", descricao=dados_hab.get("descricao", ""),
                             fonte=fonte_classe, escolhas_aplicadas=esc_classe,
@@ -417,6 +415,32 @@ def sincronizar_poderes_habilidades(ficha: Personagem, memoria_global: Optional[
 
     from .escolhas_suplementos import processar_escolhas_suplementos
     processar_escolhas_suplementos(ficha)
+
+    # Anota em qual nível cada habilidade/poder foi obtido (para exibição na ficha e no Roll20)
+    import re as _re_nv
+    nivel_max = max(
+        int(getattr(ficha.cabecalho, "nivel_total", 1) or 1),
+        sum(int(getattr(cl, "nivel", 0) or 0) for cl in (ficha.classes or [])) or 1,
+    )
+    prox_slot_nivel = 2
+    for hab in ficha.habilidades:
+        if getattr(hab, "nivel_obtido", None):
+            continue
+        tipo_h = (hab.tipo or "").strip()
+        fonte_h = (hab.fonte or "").strip()
+        m_nv = _re_nv.search(r"\((\d+)\)", fonte_h)
+        if m_nv:
+            hab.nivel_obtido = int(m_nv.group(1))
+        elif (
+            tipo_h in ("Racial", "Origem", "Poder de Origem", "Poder Concedido", "Complicação")
+            or fonte_h.startswith(("Origem:", "Devoção:", "Habilidade:", "Raça:"))
+        ):
+            hab.nivel_obtido = 1
+        elif "Poder de" in tipo_h or tipo_h in ("Poder Geral", "Poder da Tormenta"):
+            hab.nivel_obtido = min(prox_slot_nivel, nivel_max)
+            prox_slot_nivel += 1
+        else:
+            hab.nivel_obtido = 1
 
 
 def processar_acumulo_habilidades(ficha: Personagem):
@@ -688,6 +712,9 @@ def atualizar_efeitos_ativos(ficha: Personagem):
             lista_efeitos.append("Língua Rápida: mudar atitude como ação completa sofre -5 em vez de -10")
         if efeitos.get("general_pm_temp"):
             lista_efeitos.append(f"General: aliados direcionados por Estrategista recebem {efeitos['general_pm_temp']} PM temporários")
+        if efeitos.get("invencao_potente_cd"):
+            bonus_cd_inv = int(efeitos.get("invencao_potente_cd") or 2)
+            lista_efeitos.append(f"Invenção Potente: +{bonus_cd_inv} na CD de itens e engenhocas")
 
     ficha.status.efeitos_ativos = sorted(list(set(lista_efeitos)))
 

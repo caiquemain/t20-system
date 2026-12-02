@@ -277,6 +277,7 @@ class Combate(BaseModel):
     limite_pm_ritual: Optional[int] = None
     bonus_dano_dado_tipo: Optional[Dict[str, int]] = None
     spell_configs: Dict[str, Any] = Field(default_factory=dict)
+    attack_gifs: Dict[str, str] = Field(default_factory=dict)
 
     bonus_dano_magias: Optional[int] = None
     # Bônus de dano que se aplicam a QUALQUER ataque (ex.: Instinto Selvagem
@@ -337,6 +338,7 @@ class Habilidade(BaseModel):
     descricao: str = ""
     fonte: str = ""
     custo_pm: int = 0
+    nivel_obtido: Optional[int] = None
     escolhas_aplicadas: Dict[str, Any] = {}
     efeitos: Dict[str, Any] = {}
 
@@ -348,7 +350,7 @@ class Dinheiro(BaseModel):
 class Item(BaseModel):
     nome: str
     qtd: int = 1
-    espaco: int = 1
+    espaco: float = 1
     descricao: str = ""
     tipo: str = "Geral"
     equipado: bool = False
