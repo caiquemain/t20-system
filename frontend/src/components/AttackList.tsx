@@ -362,7 +362,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
 
                             return (
                                 <tr key={i} style={{ borderBottom: '1px solid #252525' }}>
-                                    <td style={{ padding: '8px', minWidth: 190 }}>
+                                    <td style={{ padding: '7px 6px', minWidth: 190 }}>
                                         <PortalTooltip titulo={a.nome} linhas={linhasEspecial}>
                                             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px' }}>
                                                 <strong
@@ -397,7 +397,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             </div>
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehMagia ? '#ce93d8' : '#ccc', fontWeight: ehMagia ? 'bold' : 'normal' }}>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehMagia ? '#ce93d8' : '#ccc', fontWeight: ehMagia ? 'bold' : 'normal' }}>
                                         <PortalTooltip
                                             titulo={ehCura ? `Magia de Cura — ${a.nome}` : ehPvTemp ? `PV Temporários — ${a.nome}` : ehMagia ? `Auditoria da CD — ${a.nome}` : `Auditoria de Ataque — ${a.nome}`}
                                             linhas={montarLinhasCdOuAtaque(a, ehMagia)}
@@ -417,7 +417,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             )}
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ffcc80', fontWeight: 'bold' }}>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ffcc80', fontWeight: 'bold' }}>
                                         <PortalTooltip
                                             titulo={`${ehCura ? 'Auditoria de Cura' : ehPvTemp ? 'Auditoria de PV Temp' : 'Auditoria de Dano'} — ${a.nome}`}
                                             linhas={montarLinhasDano(a, ehMagia, cfg)}
@@ -427,7 +427,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             </span>
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehCriticoModificado(a) ? '#ffd54f' : '#ccc', fontWeight: ehCriticoModificado(a) ? 'bold' : 'normal' }}>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCriticoModificado(a) ? '#ffd54f' : '#ccc', fontWeight: ehCriticoModificado(a) ? 'bold' : 'normal' }}>
                                         {a.critico && a.critico !== '-' ? (
                                             <PortalTooltip
                                                 titulo={`Auditoria de Crítico — ${a.nome}`}
@@ -454,10 +454,10 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             a.critico
                                         )}
                                     </td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc' }}>{a.tipo}</td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
-                                    <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>
-                                    <td style={{ padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc' }}>{a.tipo}</td>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>
+                                    <td style={{ padding: '7px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                             {!ehMagia && onSaveAttackGif && (
                                                 <button

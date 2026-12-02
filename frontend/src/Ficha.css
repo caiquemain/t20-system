@@ -3,9 +3,9 @@
 /* --- LAYOUT GERAL --- */
 .ficha-container {
     width: 100%;
-    max-width: 1560px;
+    max-width: 1760px;
     margin: 0 auto;
-    padding: 20px;
+    padding: 16px 24px;
     color: #e0e0e0;
     box-sizing: border-box;
 }
