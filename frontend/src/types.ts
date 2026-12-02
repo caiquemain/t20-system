@@ -271,6 +271,7 @@ export interface Habilidade {
     descricao: string;
     fonte?: string;
     nivel?: number;
+    nivel_obtido?: number | null;
     requisitos?: string[];
     escolhas_aplicadas?: Record<string, any>;
     precisaEscolha?: boolean;

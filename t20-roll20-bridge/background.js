@@ -326,15 +326,23 @@ async function fillRoll20(ficha, isMenace = false) {
       });
     });
 
-    // Macros padrão da ameaça
+    // Macros padrão da ameaça (resistências separadas para rolar individualmente)
     macrosParaCriar.unshift(
       {
         name: 'Iniciativa',
         action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
       },
       {
-        name: 'Resistências',
-        action: '&{template:default} {{name=@{character_name} — Resistências}} {{Fortitude=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}} {{Reflexos=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}} {{Vontade=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+        name: 'Fortitude',
+        action: '&{template:default} {{name=@{character_name} — Fortitude}} {{Teste=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Reflexos',
+        action: '&{template:default} {{name=@{character_name} — Reflexos}} {{Teste=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Vontade',
+        action: '&{template:default} {{name=@{character_name} — Vontade}} {{Teste=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
       },
       {
         name: 'Percepção',
@@ -531,6 +539,12 @@ async function fillRoll20(ficha, isMenace = false) {
 
     clearGroup('repeating_attacks');
     (combate.ataques || []).forEach(at => {
+      // Magias (ex.: Curar Ferimentos, Bola de Fogo) não vão para a lista de ataques físicos,
+      // a menos que peçam explicitamente rolagem de Luta ou Pontaria
+      const ehMagia = at.fonte === 'Magia';
+      const pedeAtaqueFisico = at.teste === 'Luta' || at.teste === 'Pontaria';
+      if (ehMagia && !pedeAtaqueFisico) return;
+
       const { margem, mult } = parseCritico(at.critico);
       const { dadoBase, dadoExtra, bonusFixo } = parseDano(at.dano);
       const periciaNome = at.teste || 'Luta';
@@ -552,8 +566,7 @@ async function fillRoll20(ficha, isMenace = false) {
         ataquedescricao: inlineRolls(at.especial || ''),
       });
 
-      // Token Action do Ataque (apenas armas/ataques de dano, não magias de cura sem teste)
-      if (at.fonte !== 'Magia' && at.nome) {
+      if (at.nome) {
         const periciaRef = periciaNome === 'Pontaria' ? '@{pontariatotal}' : periciaNome === 'Atuação' ? '@{atuacaototal}' : '@{lutatotal}';
         const extraAtqParts = [
           deltaAtaque ? (deltaAtaque > 0 ? `+ ${deltaAtaque}` : `- ${Math.abs(deltaAtaque)}`) : '',
@@ -577,6 +590,17 @@ async function fillRoll20(ficha, isMenace = false) {
             ].filter(Boolean).join(' ')
           : '';
 
+        const fontesAtq = (at.cd_fontes || []).filter(f => !String(f).startsWith('Total:'));
+        const fontesDano = (at.dano_fontes || []).filter(f => !String(f).startsWith('Total:'));
+        const fontesCrit = (at.critico_fontes || []).length > 2
+          ? (at.critico_fontes || []).filter(f => !String(f).startsWith('Total:'))
+          : [];
+        const resumoFontes = [
+          fontesAtq.length ? `Acerto: ${fontesAtq.join(' · ')}` : '',
+          fontesDano.length ? `Dano: ${fontesDano.join(' · ')}` : '',
+          fontesCrit.length ? `Crítico: ${fontesCrit.join(' · ')}` : '',
+        ].filter(Boolean).join(' | ');
+
         macrosParaCriar.push({
           name: `Atq: ${at.nome}`,
           action:
@@ -585,25 +609,29 @@ async function fillRoll20(ficha, isMenace = false) {
             (danoFullParts ? ` {{Dano=[[${danoFullParts}]] ${at.tipo || ''}}}` : '') +
             (critFullParts ? ` {{Crítico (${margem}/x${mult})=[[${critFullParts}]]}}` : '') +
             (at.alcance && at.alcance !== '-' ? ` {{Alcance=${at.alcance}}}` : '') +
+            (resumoFontes ? ` {{Fontes=${resumoFontes}}}` : '') +
             (at.especial ? ` {{Especial=${inlineRolls(at.especial)}}}` : ''),
         });
       }
     });
 
-    // Habilidades e Poderes
+    // Habilidades e Poderes (inclui o nível em que foi obtido)
     clearGroup('repeating_abilities');
     clearGroup('repeating_powers');
     (ficha.habilidades || []).forEach(h => {
+      const nvTag = h.nivel_obtido != null ? `Nv ${h.nivel_obtido}` : '';
+      const fonteFmt = [h.tipo || '', nvTag].filter(Boolean).join(' · ');
       const campos = {
         skillexecucao: h.execucao || '',
         skillpm: h.custo_pm ?? h.pm ?? '',
-        skillfonte: h.tipo || '',
+        skillfonte: fonteFmt,
       };
       const desc = inlineRolls(h.descricao || '');
+      const nomeComNivel = nvTag ? `${h.nome || ''} (${nvTag})` : (h.nome || '');
       if ((h.tipo || '').includes('Poder')) {
-        addRow('repeating_powers', { namepower: h.nome || '', powerdescription: desc, ...campos });
+        addRow('repeating_powers', { namepower: nomeComNivel, powerdescription: desc, ...campos });
       } else {
-        addRow('repeating_abilities', { nameability: h.nome || '', abilitydescription: desc, ...campos });
+        addRow('repeating_abilities', { nameability: nomeComNivel, abilitydescription: desc, ...campos });
       }
     });
 
@@ -631,7 +659,7 @@ async function fillRoll20(ficha, isMenace = false) {
       setAttr('cdoutros', Number(combate.cd_magias ?? cdBaseSheet) - cdBaseSheet);
     }
 
-    // Magias (repeating_spells1..5) + Macros com fórmula efetiva (aprimoramentos + bônus de cura/dano)
+    // Magias (repeating_spells1..5) + Macros dedicadas de Magia (com fontes de bônus/reduções e sem rolagem de ataque desnecessária)
     const spellConfigs = combate.spell_configs || {};
     const ataquesMagiaPorNome = {};
     (combate.ataques || []).forEach(at => {
@@ -639,6 +667,9 @@ async function fillRoll20(ficha, isMenace = false) {
         ataquesMagiaPorNome[at.nome] = at;
       }
     });
+
+    const cdFontesLista = (combate.cd_magias_calc?.fontes || []).map(f => `${f.fonte} (${f.valor >= 0 ? '+' : ''}${f.valor})`);
+    const reducoesPmTipo = combate.reducao_pm_tipo || {};
 
     for (let circ = 1; circ <= 5; circ++) clearGroup('repeating_spells' + circ);
     (combate.magias || []).forEach(mg => {
@@ -651,10 +682,19 @@ async function fillRoll20(ficha, isMenace = false) {
         (atqMg && atqMg.dano && atqMg.dano !== '-' ? atqMg.dano : null) ||
         (mg.rolagem && mg.rolagem.formula) ||
         null;
+      const custoBase = Number(mg.custo_pm ?? circ);
       const custoEfetivo =
-        cfg && cfg.custoTotalPm != null ? cfg.custoTotalPm : (mg.custo_pm ?? circ);
+        cfg && cfg.custoTotalPm != null ? cfg.custoTotalPm : custoBase;
 
-      // Monta resumo dos aprimoramentos ativos configurados na ficha
+      const tipoRol = mg.rolagem?.tipo || (atqMg && String(atqMg.tipo || '').toLowerCase().includes('cura') ? 'cura' : 'dano');
+      const tipoRotulo =
+        tipoRol === 'cura'
+          ? 'Cura'
+          : tipoRol === 'pv_temp'
+            ? 'PV Temporários'
+            : `Efeito (${mg.rolagem?.tipo_dano || atqMg?.tipo || 'Mágico'})`;
+
+      // Resumo dos aprimoramentos ativos
       const aprimsAtivos = [];
       if (cfg && cfg.aprimoramentosQtd && Array.isArray(mg.aprimoramentos)) {
         Object.entries(cfg.aprimoramentosQtd).forEach(([idxStr, qtd]) => {
@@ -668,8 +708,35 @@ async function fillRoll20(ficha, isMenace = false) {
       if (cfg && cfg.truqueAtivo) aprimsAtivos.unshift('[Truque]');
       if (cfg && cfg.comoRitual) aprimsAtivos.push('[Ritual]');
 
+      // Fontes de bônus e reduções aplicadas a esta magia
+      const fontesMagia = [];
+      if (atqMg && Array.isArray(atqMg.dano_fontes)) {
+        atqMg.dano_fontes.forEach(f => {
+          if (!String(f).startsWith('Total:')) fontesMagia.push(f);
+        });
+      }
+      if (atqMg && atqMg.cura_bonus_por_dado) {
+        if (!fontesMagia.some(f => f.toLowerCase().includes('dado'))) {
+          fontesMagia.push(`Bônus por dado de cura: +${atqMg.cura_bonus_por_dado}/dado`);
+        }
+      }
+      if (atqMg && atqMg.cura_bonus_fixo) {
+        if (!fontesMagia.some(f => f.toLowerCase().includes('fixo') || f.toLowerCase().includes('cura gentil'))) {
+          fontesMagia.push(`Bônus fixo de cura: +${atqMg.cura_bonus_fixo}`);
+        }
+      }
+      const redCura = tipoRol === 'cura' ? (reducoesPmTipo.cura || reducoesPmTipo.Cura || 0) : 0;
+      const redEscola = mg.escola ? (reducoesPmTipo[mg.escola] || 0) : 0;
+      const redTotal = Number(redCura || 0) + Number(redEscola || 0);
+      if (redTotal > 0) {
+        fontesMagia.push(`Redução de custo: -${redTotal} PM`);
+      }
+
+      const fontesTexto = fontesMagia.join(' · ');
+
       const topoRolagem = formulaEfetiva
-        ? `Rolagem (${custoEfetivo} PM): [[${formulaEfetiva}]]\n` +
+        ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaEfetiva}]]\n` +
+          (fontesTexto ? `Fontes: ${fontesTexto}\n` : '') +
           (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
           '\n'
         : '';
@@ -690,22 +757,18 @@ async function fillRoll20(ficha, isMenace = false) {
       });
 
       if (formulaEfetiva) {
-        const tipoRol = mg.rolagem?.tipo || (atqMg && String(atqMg.tipo || '').toLowerCase().includes('cura') ? 'cura' : 'dano');
-        const tipoRotulo =
-          tipoRol === 'cura'
-            ? 'Cura'
-            : tipoRol === 'pv_temp'
-              ? 'PV Temporários'
-              : `Dano (${mg.rolagem?.tipo_dano || atqMg?.tipo || 'Mágico'})`;
+        const temResistencia = mg.resistencia && mg.resistencia !== 'Nenhuma' && mg.resistencia !== '-';
         macrosParaCriar.push({
           name: `Magia: ${mg.nome}`,
           action:
-            `&{template:default} {{name=@{character_name} — ${mg.nome} (${circ}º Círculo)}}` +
-            ` {{Custo=${custoEfetivo} PM}}` +
+            `&{template:default} {{name=@{character_name} — Magia: ${mg.nome} (${circ}º Círculo)}}` +
+            ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
+            ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo_area || mg.alvo || '—'}}}` +
+            ` {{Custo=${custoEfetivo} PM${redTotal > 0 ? ` (-${redTotal} PM de redução)` : ''}}}` +
             ` {{${tipoRotulo}=[[${formulaEfetiva} + ?{Bônus extra|0}]]}}` +
-            (aprimsAtivos.length ? ` {{Aprimorado=${aprimsAtivos.join(' | ')}}}` : '') +
-            (mg.resistencia && mg.resistencia !== 'Nenhuma' ? ` {{Resistência=${mg.resistencia} (CD ${combate.cd_magias ?? '@{cdtotal}'})}}` : '') +
-            (mg.alcance ? ` {{Alcance=${mg.alcance}}}` : ''),
+            (fontesTexto ? ` {{Fontes=${fontesTexto}}}` : '') +
+            (aprimsAtivos.length ? ` {{Aprimoramentos=${aprimsAtivos.join(' | ')}}}` : '') +
+            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD ${combate.cd_magias ?? '@{cdtotal}'}${cdFontesLista.length ? ` (${cdFontesLista.join(', ')})` : ''}}}` : ''),
         });
       }
     });
@@ -745,15 +808,23 @@ async function fillRoll20(ficha, isMenace = false) {
     setAttr('ts', din.tp ?? 0);
     setAttr('to', din.to ?? 0);
 
-    // Macros padrão de Token Action do PJ
+    // Macros padrão do PJ (Fortitude, Reflexos e Vontade separados)
     macrosParaCriar.unshift(
       {
         name: 'Iniciativa',
         action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
       },
       {
-        name: 'Resistências',
-        action: '&{template:default} {{name=@{character_name} — Resistências}} {{Fortitude=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}} {{Reflexos=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}} {{Vontade=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+        name: 'Fortitude',
+        action: '&{template:default} {{name=@{character_name} — Fortitude}} {{Teste=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Reflexos',
+        action: '&{template:default} {{name=@{character_name} — Reflexos}} {{Teste=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Vontade',
+        action: '&{template:default} {{name=@{character_name} — Vontade}} {{Teste=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
       },
       {
         name: 'Percepção',

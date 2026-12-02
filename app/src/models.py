@@ -337,6 +337,7 @@ class Habilidade(BaseModel):
     descricao: str = ""
     fonte: str = ""
     custo_pm: int = 0
+    nivel_obtido: Optional[int] = None
     escolhas_aplicadas: Dict[str, Any] = {}
     efeitos: Dict[str, Any] = {}
 

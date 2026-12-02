@@ -418,6 +418,32 @@ def sincronizar_poderes_habilidades(ficha: Personagem, memoria_global: Optional[
     from .escolhas_suplementos import processar_escolhas_suplementos
     processar_escolhas_suplementos(ficha)
 
+    # Anota em qual nível cada habilidade/poder foi obtido (para exibição na ficha e no Roll20)
+    import re as _re_nv
+    nivel_max = max(
+        int(getattr(ficha.cabecalho, "nivel_total", 1) or 1),
+        sum(int(getattr(cl, "nivel", 0) or 0) for cl in (ficha.classes or [])) or 1,
+    )
+    prox_slot_nivel = 2
+    for hab in ficha.habilidades:
+        if getattr(hab, "nivel_obtido", None):
+            continue
+        tipo_h = (hab.tipo or "").strip()
+        fonte_h = (hab.fonte or "").strip()
+        m_nv = _re_nv.search(r"\((\d+)\)", fonte_h)
+        if m_nv:
+            hab.nivel_obtido = int(m_nv.group(1))
+        elif (
+            tipo_h in ("Racial", "Origem", "Poder de Origem", "Poder Concedido", "Complicação")
+            or fonte_h.startswith(("Origem:", "Devoção:", "Habilidade:", "Raça:"))
+        ):
+            hab.nivel_obtido = 1
+        elif "Poder de" in tipo_h or tipo_h in ("Poder Geral", "Poder da Tormenta"):
+            hab.nivel_obtido = min(prox_slot_nivel, nivel_max)
+            prox_slot_nivel += 1
+        else:
+            hab.nivel_obtido = 1
+
 
 def processar_acumulo_habilidades(ficha: Personagem):
     contagem_nomes: Dict[str, int] = {}
