@@ -464,7 +464,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 }
             `}</style>
 
-            <div className="section-card" style={{ marginBottom: 20 }}>
+            <div className="section-card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
                 <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <T20Icon name="mochila" size={18} /> Equipamento

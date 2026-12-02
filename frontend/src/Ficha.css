@@ -113,17 +113,16 @@
 /* --- GRID PRINCIPAL --- */
 .ficha-grid {
     display: grid;
-    grid-template-columns: 340px 1fr 350px;
-    /* Coluna 1 mais larga para atributos */
+    grid-template-columns: 320px minmax(0, 1fr) 390px;
     gap: 20px;
     align-items: start;
 }
 
 .ficha-bottom-grid {
     display: grid;
-    grid-template-columns: 1fr 350px;
+    grid-template-columns: minmax(0, 1fr) 480px;
     gap: 20px;
-    align-items: start;
+    align-items: stretch;
     margin-top: 20px;
 }
 
