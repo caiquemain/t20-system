@@ -760,22 +760,22 @@ async function fillRoll20(ficha, isMenace = false) {
 
       // Versiculário (Frade): −1 PM em aprimoramentos para magias preparadas
       const mgLow = String(mg.nome || '').trim().toLowerCase();
-      if (aprimsAtivos.length > 0) {
-        const habVers = (ficha.habilidades || []).find(h => (h.efeitos || {}).versiculario_pm_aprimoramento || h.nome === 'Versiculário');
-        const listaVers = (habVers?.escolhas_aplicadas || {}).magias_versiculario || [];
-        if (listaVers.some(m => String(m).trim().toLowerCase() === mgLow)) {
-          const rv = Number((habVers?.efeitos || {}).versiculario_pm_aprimoramento || 1);
-          redTotal += rv;
-          fontesMagia.push(`Versiculário (-${rv} PM aprim.)`);
-        }
+      const habVers = (ficha.habilidades || []).find(h => (h.efeitos || {}).versiculario_pm_aprimoramento || h.nome === 'Versiculário');
+      const listaVers = (habVers?.escolhas_aplicadas || {}).magias_versiculario || [];
+      const noVersiculario = listaVers.some(m => String(m).trim().toLowerCase() === mgLow);
+      const redVersValor = noVersiculario ? Number((habVers?.efeitos || {}).versiculario_pm_aprimoramento || 1) : 0;
+      if (noVersiculario && aprimsAtivos.length > 0) {
+        redTotal += redVersValor;
+        fontesMagia.push(`Versiculário (-${redVersValor} PM aprim.)`);
       }
       // Aspecto da Primavera (Druida): −1 PM nas magias escolhidas
       const habPrim = (ficha.habilidades || []).find(h => (h.efeitos || {}).reducao_pm_magias_escolhidas || h.nome === 'Aspecto da Primavera');
       const listaPrim = (habPrim?.escolhas_aplicadas || {}).magias_aspecto_primavera || [];
+      let redPrimValor = 0;
       if (listaPrim.some(m => String(m).trim().toLowerCase() === mgLow)) {
-        const rp = Number((habPrim?.efeitos?.reducao_pm_magias_escolhidas || {}).valor || 1);
-        redTotal += rp;
-        fontesMagia.push(`Aspecto da Primavera (-${rp} PM)`);
+        redPrimValor = Number((habPrim?.efeitos?.reducao_pm_magias_escolhidas || {}).valor || 1);
+        redTotal += redPrimValor;
+        fontesMagia.push(`Aspecto da Primavera (-${redPrimValor} PM)`);
       }
 
       if (Number(redCura || 0) + Number(redEscola || 0) > 0) {
@@ -848,8 +848,201 @@ async function fillRoll20(ficha, isMenace = false) {
         spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt) + rodapeGif,
       });
 
-      if (formulaEfetiva || gifMgMd) {
+      const listaAprims = Array.isArray(mg.aprimoramentos) ? mg.aprimoramentos : [];
+      if (formulaEfetiva || gifMgMd || listaAprims.length > 0) {
         const temResistencia = mg.resistencia && mg.resistencia !== 'Nenhuma' && mg.resistencia !== '-';
+
+        // --- Macro interativa (Modo 2: Completo / Combinável — 1 pop-up por aprimoramento) ---
+        const limparLabelQuery = (txt, maxLen = 54) => {
+          const limpo = String(txt || '')
+            .replace(/[|{}?,[\]]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/\.$/, '');
+          return limpo.length > maxLen ? limpo.slice(0, maxLen - 1).trim() + '…' : limpo;
+        };
+
+        const labelsUsados = new Set();
+        const labelUnico = base => {
+          let l = base;
+          let n = 2;
+          while (labelsUsados.has(l)) {
+            l = `${base} (${n++})`;
+          }
+          labelsUsados.add(l);
+          return l;
+        };
+
+        const queriesDefinidas = new Set();
+        const usarQuery = (label, opcoesStr) => {
+          if (!queriesDefinidas.has(label)) {
+            queriesDefinidas.add(label);
+            return `?{${label}|${opcoesStr}}`;
+          }
+          return `?{${label}}`;
+        };
+
+        // Fórmula base (sem aprimoramentos pré-somados) para escalar dados/bônus dinamicamente
+        const mFormulaDesc = String(mg.descricao || '').match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+        const formulaBaseRaw =
+          (mg.rolagem && mg.rolagem.formula) ||
+          (mFormulaDesc ? mFormulaDesc[1] : null) ||
+          formulaEfetiva;
+        const parsedBase = formulaBaseRaw ? parseDano(formulaBaseRaw) : null;
+        const mBaseDados = parsedBase && parsedBase.dadoBase ? parsedBase.dadoBase.match(/^(\d+)d(\d+)$/i) : null;
+        const baseQtd = mBaseDados ? parseInt(mBaseDados[1], 10) : 0;
+        const baseFaces = mBaseDados ? parseInt(mBaseDados[2], 10) : 0;
+        const baseFixo = parsedBase ? Number(parsedBase.bonusFixo || 0) : 0;
+
+        const limitePmChar = Math.max(1, Number(cab.nivel_total || cab.nivel || 1));
+        const aprimSpecs = [];
+        let truqueSpec = null;
+
+        listaAprims.forEach((ap, idx) => {
+          const custoStr = String(ap.custo || '').trim();
+          const descStr = String(ap.descricao || '').trim();
+          const qtdSalva = Number((cfg && cfg.aprimoramentosQtd && cfg.aprimoramentosQtd[idx]) || 0);
+
+          if (/truque/i.test(custoStr)) {
+            const label = labelUnico(limparLabelQuery(`Truque: ${descStr}`));
+            const opcoes = cfg && cfg.truqueAtivo ? 'Sim,1|Não,0' : 'Não,0|Sim,1';
+            truqueSpec = { label, opcoes };
+            return;
+          }
+
+          const mPm = custoStr.match(/\+?\s*(\d+)\s*PM/i);
+          const custoPm = mPm ? parseInt(mPm[1], 10) : 0;
+          if (!custoPm) return;
+
+          const ehEscalavel = /aumenta|adiciona|\+\s*\d+d\d+/i.test(descStr) && !/^muda\b/i.test(descStr);
+          let deltaDados = 0;
+          let deltaFaces = 0;
+          let deltaFixo = 0;
+
+          if (ehEscalavel) {
+            const mDice = descStr.match(/\+\s*(\d+)d(\d+)(?:\s*\+\s*(\d+))?/i);
+            if (mDice) {
+              deltaDados = parseInt(mDice[1], 10);
+              deltaFaces = parseInt(mDice[2], 10);
+              deltaFixo = mDice[3] ? parseInt(mDice[3], 10) : 0;
+            } else {
+              const mFlat = descStr.match(/(?:dano|cura|pv)[^+\d]*\+\s*(\d+)/i);
+              if (mFlat) deltaFixo = parseInt(mFlat[1], 10);
+            }
+            const maxVezes = Math.max(4, Math.min(10, Math.ceil(limitePmChar / custoPm) + 1));
+            const vals = [];
+            if (qtdSalva > 0 && qtdSalva <= maxVezes) vals.push(qtdSalva);
+            for (let v = 0; v <= maxVezes; v++) {
+              if (!vals.includes(v)) vals.push(v);
+            }
+            const label = labelUnico(limparLabelQuery(`${custoStr}: ${descStr} (vezes)`));
+            aprimSpecs.push({
+              escalavel: true,
+              custoPm,
+              label,
+              opcoes: vals.join('|'),
+              deltaDados,
+              deltaFaces,
+              deltaFixo,
+            });
+          } else {
+            const label = labelUnico(limparLabelQuery(`${custoStr}: ${descStr}`));
+            const opcoes = qtdSalva > 0 ? `Sim,${custoPm}|Não,0` : `Não,0|Sim,${custoPm}`;
+            aprimSpecs.push({
+              escalavel: false,
+              custoPm,
+              label,
+              opcoes,
+              deltaDados: 0,
+              deltaFaces: 0,
+              deltaFixo: 0,
+            });
+          }
+        });
+
+        // Monta expressão de custo em PM dinâmico
+        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0);
+        const aprimPmTermos = aprimSpecs.map(s => {
+          const q = usarQuery(s.label, s.opcoes);
+          if (!s.escalavel) return q;
+          return s.custoPm === 1 ? q : `(${q}*${s.custoPm})`;
+        });
+        const aprimPmSoma = aprimPmTermos.length ? aprimPmTermos.join(' + ') : '0';
+
+        let custoMacroExpr;
+        if (!aprimSpecs.length && !truqueSpec) {
+          custoMacroExpr = `[[${custoEfetivo}]]`;
+        } else {
+          const aprimPmRefTermos = aprimSpecs.map(s => {
+            const q = `?{${s.label}}`;
+            if (!s.escalavel) return q;
+            return s.custoPm === 1 ? q : `(${q}*${s.custoPm})`;
+          });
+          const aprimPmRefSoma = aprimPmRefTermos.length ? aprimPmRefTermos.join(' + ') : '0';
+          const redVersInline = redVersValor > 0 && aprimSpecs.length > 0
+            ? ` - [[{[[${aprimPmRefSoma}]], 1}kl1 * ${redVersValor}]]`
+            : '';
+          const redFixaInline = redFixaMacro > 0 ? ` - ${redFixaMacro}` : '';
+          const baseComAprim = `${custoBase} + ${aprimPmSoma}${redFixaInline}${redVersInline}`;
+          const custoMin1 = (redFixaMacro > 0 || redVersValor > 0)
+            ? `[[{1, (${baseComAprim})}kh1]]`
+            : `(${baseComAprim})`;
+
+          if (truqueSpec) {
+            const qTr = usarQuery(truqueSpec.label, truqueSpec.opcoes);
+            custoMacroExpr = `[[ (1 - ${qTr}) * ${custoMin1} ]]`;
+          } else {
+            custoMacroExpr = (redFixaMacro > 0 || redVersValor > 0)
+              ? custoMin1
+              : `[[ ${baseComAprim} ]]`;
+          }
+        }
+
+        // Monta rolagem dinâmica (escala dados + bônus por dado automaticamente com os aprimoramentos escolhidos)
+        let formulaMacroExpr = formulaComTags ? `${formulaComTags} + ?{Bônus extra|0}[Extra]` : null;
+        const temAprimEscalandoDados = aprimSpecs.some(s => s.escalavel && (s.deltaDados > 0 || s.deltaFixo > 0));
+        if (mBaseDados && temAprimEscalandoDados) {
+          const dadosTermos = [String(baseQtd)];
+          const extraDadosPartes = [];
+          const fixoTermos = baseFixo ? [String(baseFixo)] : [];
+
+          aprimSpecs.forEach(s => {
+            if (!s.escalavel) return;
+            const q = usarQuery(s.label, s.opcoes);
+            if (s.deltaDados > 0) {
+              if (s.deltaFaces === baseFaces) {
+                dadosTermos.push(s.deltaDados === 1 ? q : `(${q}*${s.deltaDados})`);
+              } else {
+                const qtdExtra = s.deltaDados === 1 ? q : `(${q}*${s.deltaDados})`;
+                extraDadosPartes.push(`+ (${qtdExtra})d${s.deltaFaces}[Aprim]`);
+              }
+            }
+            if (s.deltaFixo > 0) {
+              fixoTermos.push(s.deltaFixo === 1 ? q : `(${q}*${s.deltaFixo})`);
+            }
+          });
+
+          const dadosSoma = dadosTermos.join(' + ');
+          const bPorDado = (atqMg && atqMg.cura_bonus_por_dado) ? Number(atqMg.cura_bonus_por_dado) : 0;
+          const bFixoHab = (atqMg && atqMg.cura_bonus_fixo) ? Number(atqMg.cura_bonus_fixo) : 0;
+          const bDanoMagia = (tipoRol === 'dano' && combate.bonus_dano_magias) ? Number(combate.bonus_dano_magias) : 0;
+
+          const partesDyn = [`(${dadosSoma})d${baseFaces}[Dados]`];
+          extraDadosPartes.forEach(p => partesDyn.push(p));
+          if (fixoTermos.length) partesDyn.push(`+ (${fixoTermos.join(' + ')})[Base/Aprim]`);
+          if (bPorDado > 0) partesDyn.push(`+ ((${dadosSoma})*${bPorDado})[Bônus/Dado]`);
+          if (bFixoHab > 0) partesDyn.push(`+ ${bFixoHab}[Bônus Fixo]`);
+          if (bDanoMagia > 0) partesDyn.push(`+ ${bDanoMagia}[Bônus Magia]`);
+          partesDyn.push('+ ?{Bônus extra|0}[Extra]');
+          formulaMacroExpr = partesDyn.join(' ');
+        }
+
+        const fontesMacroLista = [...fontesMagia];
+        if (noVersiculario && !fontesMacroLista.some(f => f.includes('Versiculário'))) {
+          fontesMacroLista.push(`Versiculário (-${redVersValor} PM aprim.)`);
+        }
+        const fontesMacroTexto = fontesMacroLista.map(destacarBonusInline).join(' · ');
+
         macrosParaCriar.push({
           name: `Magia: ${mg.nome}`,
           action:
@@ -857,10 +1050,9 @@ async function fillRoll20(ficha, isMenace = false) {
             (gifMgMd && !gifAbaixo ? ` {{=${gifMgMd}}}` : '') +
             ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
             ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo_area || mg.alvo || '—'}}}` +
-            ` {{Custo=[[${custoEfetivo}]] PM${redTotal > 0 ? ` ([[-${redTotal}]] PM de redução)` : ''}}}` +
-            (formulaEfetiva ? ` {{${tipoRotulo}=[[${formulaComTags} + ?{Bônus extra|0}[Extra]]]}}` : '') +
-            (fontesTexto ? ` {{Fontes=${fontesTexto}}}` : '') +
-            (aprimsAtivos.length ? ` {{Aprimoramentos=${aprimsAtivos.join(' | ')}}}` : '') +
+            ` {{Custo=${custoMacroExpr} PM}}` +
+            (formulaMacroExpr ? ` {{${tipoRotulo}=[[${formulaMacroExpr}]]}}` : '') +
+            (fontesMacroTexto ? ` {{Fontes=${fontesMacroTexto}}}` : '') +
             (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : '') +
             (gifMgMd && gifAbaixo ? ` {{=${gifMgMd}}}` : ''),
         });
