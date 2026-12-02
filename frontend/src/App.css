@@ -66,7 +66,7 @@ h3 {
   overflow: hidden;
 }
 
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 select {
   width: 100%;
   padding: 12px 15px;
@@ -79,7 +79,18 @@ select {
   margin-top: 5px;
 }
 
-input:focus,
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #ffd700;
+  cursor: pointer;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
 select:focus {
   outline: none;
   border-color: var(--accent-color);

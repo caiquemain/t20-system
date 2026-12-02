@@ -245,6 +245,7 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
 
     const selectStyle: React.CSSProperties = {
         width: '100%',
+        marginTop: 0,
         padding: '8px 10px',
         borderRadius: 5,
         background: '#2a2a2a',
@@ -296,15 +297,16 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
                     </h2>
                     <button
                         onClick={onFechar}
-                        style={{ background: 'transparent', border: 'none', color: '#aaa', fontSize: '1.2rem', cursor: 'pointer' }}
+                        aria-label="Fechar"
+                        style={{ background: 'transparent', border: 'none', color: '#aaa', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
                     >
-                        ✕
+                        <T20Icon name="fechar" size={18} />
                     </button>
                 </div>
 
                 {/* Kit Base */}
                 <div style={boxStyle}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem', margin: 0 }}>
                         <input
                             type="checkbox"
                             checked={incluirKitBase}
@@ -320,7 +322,7 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
                 {/* Itens da Origem */}
                 {origemNome && (
                     <div style={boxStyle}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem', margin: 0 }}>
                             <input
                                 type="checkbox"
                                 checked={incluirOrigem}
@@ -408,7 +410,7 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
                     )}
 
                     {temEscudos && (
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', cursor: 'pointer', marginTop: 6 }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', cursor: 'pointer', marginTop: 8 }}>
                             <input
                                 type="checkbox"
                                 checked={incluirEscudo}
@@ -421,8 +423,8 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
 
                 {/* Dinheiro Inicial */}
                 <div style={boxStyle}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', fontSize: '0.92rem', margin: 0 }}>
                             <input
                                 type="checkbox"
                                 checked={aplicarDinheiro}
@@ -443,9 +445,12 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
                                     fontSize: '0.82rem',
                                     fontWeight: 700,
                                     cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 6,
                                 }}
                             >
-                                🎲 Rolar T$ 4d6
+                                <T20Icon name="dado" size={15} /> Rolar T$ 4d6
                             </button>
                         )}
                     </div>
@@ -461,6 +466,7 @@ export const EquipamentoInicialModal: React.FC<EquipamentoInicialModalProps> = (
                                     onChange={(e) => setDinheiroTp(Math.max(0, Number(e.target.value) || 0))}
                                     style={{
                                         width: 110,
+                                        marginTop: 0,
                                         padding: '6px 8px',
                                         borderRadius: 4,
                                         background: '#2a2a2a',

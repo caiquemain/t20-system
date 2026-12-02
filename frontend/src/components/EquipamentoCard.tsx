@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { T20Icon, type IconName } from './T20Icon';
 import { EquipamentoInicialModal } from './EquipamentoInicialModal';
+import { LojaModal } from './LojaModal';
 import type { Item } from '../types';
 
 interface EquipamentoCardProps {
@@ -46,6 +47,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     dadosClasses,
 }) => {
     const [modalAberto, setModalAberto] = useState(false);
+    const [modalLojaAberto, setModalLojaAberto] = useState(false);
     const [modalKitAberto, setModalKitAberto] = useState(false);
     const [itemMelhoriaIdx, setItemMelhoriaIdx] = useState<number | null>(null);
     const [melhoriasTemp, setMelhoriasTemp] = useState<string[]>([]);
@@ -436,7 +438,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
 
     const coinInputStyle: React.CSSProperties = {
         width: 68,
-        padding: '3px 6px',
+        padding: '4px 6px',
+        marginTop: 0,
         borderRadius: 4,
         background: '#1e1e1e',
         border: '1px solid #444',
@@ -465,19 +468,32 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <T20Icon name="mochila" size={18} /> Equipamento
                     </span>
-                    <div style={{ display: 'flex', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {ficha && (
                             <button
                                 className="btn-action"
                                 onClick={() => setModalKitAberto(true)}
                                 title="Adicionar kit base, itens da origem, armas, armadura e rolar T$ inicial (p. 140)"
-                                style={{ padding: '6px 10px', fontSize: '0.8rem', background: '#37474f', border: '1px solid #78909c' }}
+                                style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#2d3748', border: '1px solid #4a5568', display: 'inline-flex', alignItems: 'center', gap: 5 }}
                             >
-                                🎒 Kit Inicial
+                                <T20Icon name="mochila" size={14} /> Kit Inicial
                             </button>
                         )}
-                        <button className="btn-action" onClick={() => setModalAberto(true)} style={{ padding: '6px 12px', fontSize: '0.85rem' }}>
-                            + Adicionar Item
+                        <button
+                            className="btn-action"
+                            onClick={() => setModalLojaAberto(true)}
+                            title="Comprar itens, encomendar melhorias na forja ou vender equipamentos usando seus Tibares"
+                            style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                        >
+                            <T20Icon name="loja" size={14} color="#ffd700" /> Loja
+                        </button>
+                        <button
+                            className="btn-action"
+                            onClick={() => setModalAberto(true)}
+                            title="Adicionar item sem custo (tesouro, recompensa de aventura ou loot)"
+                            style={{ padding: '6px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                        >
+                            <T20Icon name="adicionar" size={14} /> Adicionar
                         </button>
                     </div>
                 </h3>
@@ -525,7 +541,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                     }}
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#cd7f32' }} title="Tibar de Cobre (1/10 de T$)">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#cd7f32', margin: 0 }} title="Tibar de Cobre (1/10 de T$)">
                             <strong>TC</strong>
                             <input
                                 type="number"
@@ -535,7 +551,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 style={coinInputStyle}
                             />
                         </label>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#e0e0e0' }} title="Tibar de Prata (moeda padrão)">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#e0e0e0', margin: 0 }} title="Tibar de Prata (moeda padrão)">
                             <strong>T$</strong>
                             <input
                                 type="number"
@@ -545,7 +561,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 style={{ ...coinInputStyle, borderColor: '#888' }}
                             />
                         </label>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd700' }} title="Tibar de Ouro (vale T$ 10)">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#ffd700', margin: 0 }} title="Tibar de Ouro (vale T$ 10)">
                             <strong>TO</strong>
                             <input
                                 type="number"
@@ -565,7 +581,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {equipamentos.length === 0 ? (
                         <p style={{ color: '#666', textAlign: 'center', padding: 20, margin: 0 }}>
-                            Nenhum item no inventário. {ficha ? 'Use "🎒 Kit Inicial" para adicionar o equipamento base.' : ''}
+                            Nenhum item no inventário. {ficha ? 'Use "Kit Inicial", "Loja" ou "Adicionar" acima.' : ''}
                         </p>
                     ) : (
                         equipamentos.map((item: Item, i: number) => {
@@ -623,7 +639,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                     </div>
                                     <button
                                         onClick={() => abrirModalMelhorias(i)}
-                                        title="Melhorias e Material Especial (Tabelas 3-7 a 3-9)"
+                                        title="Editar melhorias e material especial sem custo (tesouro / recompensa)"
                                         style={{
                                             background: mels.length > 0 || mat ? '#6d4c00' : '#333',
                                             border: mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
@@ -632,10 +648,14 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                             padding: '0 7px',
                                             borderRadius: 3,
                                             cursor: 'pointer',
-                                            fontSize: '0.78rem',
+                                            fontSize: '0.76rem',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 4,
                                         }}
                                     >
-                                        ⚒️{mels.length > 0 ? ` ${mels.length}` : ''}
+                                        <T20Icon name="ferramenta" size={13} color="#ffd700" />
+                                        {mels.length > 0 && <span>{mels.length}</span>}
                                     </button>
                                     {podeEquipar && (
                                         <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '4px 10px', borderRadius: 3, cursor: 'pointer', fontSize: '0.8rem' }}>
@@ -728,13 +748,14 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 </div>
             )}
 
-            {/* Modal Melhorias & Material Especial */}
+            {/* Modal Melhorias & Material Especial (Sem Custo / Tesouro) */}
             {itemEmMelhoria && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 16 }} onClick={() => setItemMelhoriaIdx(null)}>
-                    <div style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 620, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee' }} onClick={(e) => e.stopPropagation()}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                            <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1.05rem' }}>
-                                ⚒️ Itens Superiores — {itemEmMelhoria.nome}
+                    <div style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 680, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexShrink: 0 }}>
+                            <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1.05rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <T20Icon name="ferramenta" size={18} color="#ffd700" />
+                                Itens Superiores — {itemEmMelhoria.nome}
                             </h3>
                             <span style={{ fontSize: '0.82rem', color: melhoriasTemp.length >= 4 ? '#ff9800' : '#80deea', fontWeight: 700 }}>
                                 {melhoriasTemp.length} / 4 melhorias
@@ -743,14 +764,14 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
 
                         {/* Material Especial */}
                         {Object.keys(catalogoMateriais).length > 0 && (
-                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #333', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-                                <label style={{ display: 'block', fontSize: '0.82rem', color: '#80deea', fontWeight: 600, marginBottom: 5 }}>
+                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #333', borderRadius: 6, padding: 10, marginBottom: 12, flexShrink: 0 }}>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#80deea', fontWeight: 600, marginBottom: 6 }}>
                                     Material Especial (conta como 1 melhoria — Tabela 3-9)
                                 </label>
                                 <select
                                     value={materialTemp}
                                     onChange={(e) => handleChangeMaterial(e.target.value)}
-                                    style={{ width: '100%', padding: '7px 10px', borderRadius: 5, background: '#2a2a2a', color: '#fff', border: '1px solid #444', fontSize: '0.86rem' }}
+                                    style={{ width: '100%', margin: 0, padding: '8px 10px', borderRadius: 5, background: '#2a2a2e', color: '#fff', border: '1px solid #444', fontSize: '0.86rem' }}
                                 >
                                     <option value="">Nenhum (material comum)</option>
                                     {Object.entries(catalogoMateriais).map(([nomeMat, infoMat]: [string, any]) => {
@@ -778,8 +799,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                             </div>
                         )}
 
-                        {/* Lista de Melhorias */}
-                        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
+                        {/* Lista de Melhorias em Grid 2 Colunas */}
+                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 12, paddingRight: 4 }}>
                             {melhoriasCompativeis
                                 .filter(([nome]) => nome !== 'Material especial')
                                 .map(([nome, info]: [string, any]) => {
@@ -799,12 +820,13 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                 display: 'flex',
                                                 alignItems: 'flex-start',
                                                 gap: 10,
-                                                padding: '8px 10px',
+                                                padding: '9px 11px',
                                                 borderRadius: 6,
-                                                background: ativo ? 'rgba(255, 215, 0, 0.12)' : 'rgba(255,255,255,0.03)',
-                                                border: ativo ? '1px solid #ffd700' : '1px solid #333',
+                                                background: ativo ? 'rgba(255, 215, 0, 0.12)' : '#242428',
+                                                border: ativo ? '1px solid #ffd700' : '1px solid #35353a',
                                                 opacity: desabilitado ? 0.45 : 1,
                                                 cursor: desabilitado ? 'not-allowed' : 'pointer',
+                                                margin: 0,
                                             }}
                                         >
                                             <input
@@ -812,24 +834,24 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                 checked={ativo}
                                                 disabled={desabilitado}
                                                 onChange={() => toggleMelhoria(nome, info)}
-                                                style={{ marginTop: 3 }}
+                                                style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
                                             />
-                                            <div style={{ flex: 1 }}>
-                                                <div style={{ fontSize: '0.88rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
                                                     {nome}
-                                                    {reqFaltando && <span style={{ fontSize: '0.72rem', color: '#ff9800', marginLeft: 8 }}>(Requer: {reqFaltando})</span>}
-                                                    {bloqueadoInc && <span style={{ fontSize: '0.72rem', color: '#ff5252', marginLeft: 8 }}>(Incompatível com {inc})</span>}
                                                 </div>
-                                                <div style={{ fontSize: '0.76rem', color: '#aaa' }}>{info.efeito}</div>
+                                                <div style={{ fontSize: '0.75rem', color: '#aaa', lineHeight: 1.35, marginTop: 2 }}>{info.efeito}</div>
+                                                {reqFaltando && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>Requer: {reqFaltando}</div>}
+                                                {bloqueadoInc && <div style={{ fontSize: '0.71rem', color: '#ff5252', marginTop: 3 }}>Incompatível com {inc}</div>}
                                             </div>
                                         </label>
                                     );
                                 })}
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #333', paddingTop: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #333', paddingTop: 12, flexShrink: 0, gap: 10, flexWrap: 'wrap' }}>
                             <div style={{ fontSize: '0.84rem', color: '#ffd700' }}>
-                                Aumento de preço: <strong>+T$ {custoEstimadoMelhorias.toLocaleString('pt-BR')}</strong>
+                                Valor de referência: <strong>+T$ {custoEstimadoMelhorias.toLocaleString('pt-BR')}</strong>
                             </div>
                             <div style={{ display: 'flex', gap: 8 }}>
                                 <button onClick={() => setItemMelhoriaIdx(null)} style={{ background: '#333', border: '1px solid #555', color: '#ddd', padding: '7px 14px', borderRadius: 5, cursor: 'pointer' }}>
@@ -843,6 +865,15 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                     </div>
                 </div>
             )}
+
+            {/* Modal Loja (Compra, Forja e Venda com Moedas) */}
+            <LojaModal
+                aberto={modalLojaAberto}
+                onFechar={() => setModalLojaAberto(false)}
+                inventario={inventario}
+                dadosEquipamentos={dadosEquipamentos}
+                onUpdateInventario={onUpdateInventario}
+            />
 
             {/* Modal Equipamento Inicial */}
             {ficha && (

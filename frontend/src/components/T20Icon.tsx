@@ -50,6 +50,7 @@ import {
     Snowflake,
     Sparkles,
     Star,
+    Store,
     Sun,
     Swords,
     Target,
@@ -88,6 +89,7 @@ export type IconName =
     | 'escudo'
     | 'mochila'
     | 'moedas'
+    | 'loja'
     | 'peso'
     | 'item'
     | 'ferramenta'
@@ -167,6 +169,7 @@ const ICON_MAP: Record<IconName, LucideIcon> = {
     escudo: ShieldCheck,
     mochila: Backpack,
     moedas: Coins,
+    loja: Store,
     peso: Weight,
     item: Package,
     ferramenta: Wrench,

@@ -90,8 +90,9 @@ export function StepRevisao({ ficha, updateFicha, dadosEquipamentos, dadosOrigen
           }}
         >
           <div>
-            <div style={{ fontSize: '0.82rem', color: '#ffd700', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
-              🎒 Equipamento Inicial &amp; Tibares (T20 p. 140)
+            <div style={{ fontSize: '0.82rem', color: '#ffd700', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <T20Icon name="mochila" size={15} color="#ffd700" />
+              Equipamento Inicial &amp; Tibares (T20 p. 140)
             </div>
             <div style={{ fontSize: '0.86rem', color: '#cbd5e1' }}>
               {equipamentos.length === 0
@@ -111,9 +112,13 @@ export function StepRevisao({ ficha, updateFicha, dadosEquipamentos, dadosOrigen
               cursor: 'pointer',
               fontWeight: 700,
               fontSize: '0.88rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
             }}
           >
-            🎒 Configurar Equipamento Inicial &amp; T$
+            <T20Icon name="mochila" size={15} color="#ffd700" />
+            Configurar Equipamento Inicial &amp; T$
           </button>
         </div>
       )}
