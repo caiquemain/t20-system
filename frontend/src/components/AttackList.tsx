@@ -24,6 +24,8 @@ interface AttackListProps {
     fluxoDeMana?: boolean;
     focoVital?: boolean;
     spellConfigs?: Record<string, SpellRollConfig>;
+    attackGifs?: Record<string, string>;
+    onSaveAttackGif?: (nomeAtaque: string, url: string) => void;
     onOpenSpell?: (nomeMagia: string) => void;
     onAplicarCura?: (valor: number, tipo: 'cura' | 'pv_temp', nomeMagia: string) => void;
 }
@@ -44,8 +46,10 @@ interface RollAtaqueState {
 const ehPenalidade = (t: string) => /-\d/.test(t) || /não proficiente|penalidade|desbalanceada/i.test(t);
 const ehBuff = (t: string) => /\+\d/.test(t) || /conta como/i.test(t);
 
-export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, onOpenSpell, onAplicarCura }) => {
+export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, attackGifs, onSaveAttackGif, onOpenSpell, onAplicarCura }) => {
     const [ultimoRoll, setUltimoRoll] = useState<RollAtaqueState | null>(null);
+    const [gifModalAtaque, setGifModalAtaque] = useState<string | null>(null);
+    const [gifUrlTemp, setGifUrlTemp] = useState<string>('');
 
     const handleRolarAtaque = (a: AtaqueView) => {
         const ehCura = a.tipo === 'Cura' || a.bonus_ataque === 'Cura';
@@ -399,12 +403,12 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             linhas={montarLinhasCdOuAtaque(a, ehMagia)}
                                         >
                                             {ehCura ? (
-                                                <span style={{ fontSize: '0.72rem', background: 'rgba(76,175,80,0.18)', border: '1px solid rgba(129,199,132,0.5)', color: '#81c784', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold' }}>
-                                                    💚 CURA
+                                                <span style={{ fontSize: '0.72rem', background: 'rgba(76,175,80,0.18)', border: '1px solid rgba(129,199,132,0.5)', color: '#81c784', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                    <T20Icon name="hp" size={11} color="#81c784" /> CURA
                                                 </span>
                                             ) : ehPvTemp ? (
-                                                <span style={{ fontSize: '0.72rem', background: 'rgba(33,150,243,0.18)', border: '1px solid rgba(100,181,246,0.5)', color: '#64b5f6', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold' }}>
-                                                    🛡️ PV TEMP
+                                                <span style={{ fontSize: '0.72rem', background: 'rgba(33,150,243,0.18)', border: '1px solid rgba(100,181,246,0.5)', color: '#64b5f6', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                    <T20Icon name="escudo" size={11} color="#64b5f6" /> PV TEMP
                                                 </span>
                                             ) : (
                                                 <span style={{ borderBottom: '1px dotted rgba(206,147,216,0.55)' }}>
@@ -454,38 +458,143 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                     <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
                                     <td style={{ padding: '8px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>
                                     <td style={{ padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRolarAtaque(a)}
-                                            title={`Rolar ${a.nome} (${danoExibido})`}
-                                            style={{
-                                                background: ehCura
-                                                    ? 'rgba(76, 175, 80, 0.2)'
-                                                    : ehPvTemp
-                                                        ? 'rgba(33, 150, 243, 0.2)'
-                                                        : ehMagia
-                                                            ? 'rgba(156, 39, 176, 0.2)'
-                                                            : 'rgba(255, 193, 7, 0.12)',
-                                                color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : ehMagia ? '#ce93d8' : '#ffd54f',
-                                                border: `1px solid ${ehCura ? 'rgba(129, 199, 132, 0.5)' : ehPvTemp ? 'rgba(100, 181, 246, 0.5)' : ehMagia ? 'rgba(206, 147, 216, 0.45)' : 'rgba(255, 213, 79, 0.35)'}`,
-                                                borderRadius: 4,
-                                                padding: '3px 8px',
-                                                cursor: 'pointer',
-                                                fontSize: '0.75rem',
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: 4,
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                        >
-                                            <T20Icon name="dado" size={12} /> {ehCura ? 'Curar' : 'Rolar'}
-                                        </button>
+                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                            {!ehMagia && onSaveAttackGif && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setGifModalAtaque(a.nome);
+                                                        setGifUrlTemp(attackGifs?.[a.nome] || '');
+                                                    }}
+                                                    title={attackGifs?.[a.nome] ? `GIF configurado para ${a.nome} (clique para editar)` : `Configurar GIF no Roll20 para ${a.nome}`}
+                                                    style={{
+                                                        background: attackGifs?.[a.nome] ? 'rgba(255, 215, 0, 0.18)' : 'rgba(255,255,255,0.05)',
+                                                        color: attackGifs?.[a.nome] ? '#ffd700' : '#999',
+                                                        border: `1px solid ${attackGifs?.[a.nome] ? 'rgba(255, 215, 0, 0.6)' : '#444'}`,
+                                                        borderRadius: 4,
+                                                        padding: '3px 6px',
+                                                        cursor: 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                    }}
+                                                >
+                                                    <T20Icon name="visao" size={12} color={attackGifs?.[a.nome] ? '#ffd700' : '#aaa'} />
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRolarAtaque(a)}
+                                                title={`Rolar ${a.nome} (${danoExibido})`}
+                                                style={{
+                                                    background: ehCura
+                                                        ? 'rgba(76, 175, 80, 0.2)'
+                                                        : ehPvTemp
+                                                            ? 'rgba(33, 150, 243, 0.2)'
+                                                            : ehMagia
+                                                                ? 'rgba(156, 39, 176, 0.2)'
+                                                                : 'rgba(255, 193, 7, 0.12)',
+                                                    color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : ehMagia ? '#ce93d8' : '#ffd54f',
+                                                    border: `1px solid ${ehCura ? 'rgba(129, 199, 132, 0.5)' : ehPvTemp ? 'rgba(100, 181, 246, 0.5)' : ehMagia ? 'rgba(206, 147, 216, 0.45)' : 'rgba(255, 213, 79, 0.35)'}`,
+                                                    borderRadius: 4,
+                                                    padding: '3px 8px',
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.75rem',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 4,
+                                                    whiteSpace: 'nowrap',
+                                                }}
+                                            >
+                                                <T20Icon name="dado" size={12} /> {ehCura ? 'Curar' : 'Rolar'}
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             );
                         })}
                     </tbody>
                 </table>
+                </div>
+            )}
+
+            {/* Modal de GIF de Ataque para o Roll20 */}
+            {gifModalAtaque && onSaveAttackGif && (
+                <div
+                    style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 16 }}
+                    onClick={() => setGifModalAtaque(null)}
+                >
+                    <div
+                        style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 480, color: '#eee' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <h3 style={{ margin: 0, fontSize: '1rem', color: '#ffd700', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <T20Icon name="espada" size={17} color="#ffd700" />
+                                GIF no Roll20 — {gifModalAtaque}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setGifModalAtaque(null)}
+                                style={{ background: 'transparent', border: 'none', color: '#aaa', cursor: 'pointer', display: 'inline-flex' }}
+                            >
+                                <T20Icon name="fechar" size={18} />
+                            </button>
+                        </div>
+
+                        <label style={{ display: 'block', fontSize: '0.8rem', color: '#bbb', marginBottom: 6 }}>
+                            URL do GIF (ex.: Giphy, Tenor, Imgur — será exibido no chat do Roll20 ao rolar este ataque)
+                        </label>
+                        <input
+                            type="url"
+                            value={gifUrlTemp}
+                            onChange={(e) => setGifUrlTemp(e.target.value)}
+                            placeholder="https://media.giphy.com/media/.../giphy.gif"
+                            style={{ width: '100%', margin: 0, padding: '8px 10px', fontSize: '0.86rem', borderRadius: 6, background: '#26262a', border: '1px solid #444', color: '#fff' }}
+                        />
+
+                        {gifUrlTemp.trim() && /^https?:\/\//i.test(gifUrlTemp.trim()) && (
+                            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center', background: '#111', borderRadius: 6, padding: 8, border: '1px solid #333' }}>
+                                <img
+                                    src={gifUrlTemp.trim()}
+                                    alt={`Prévia GIF — ${gifModalAtaque}`}
+                                    style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 4, objectFit: 'contain' }}
+                                />
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onSaveAttackGif(gifModalAtaque, '');
+                                    setGifModalAtaque(null);
+                                }}
+                                style={{ background: 'rgba(255, 82, 82, 0.15)', border: '1px solid #ff5252', color: '#ff8a80', padding: '7px 12px', borderRadius: 5, cursor: 'pointer', fontSize: '0.82rem' }}
+                            >
+                                Remover GIF
+                            </button>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setGifModalAtaque(null)}
+                                    style={{ background: '#333', border: '1px solid #555', color: '#ddd', padding: '7px 14px', borderRadius: 5, cursor: 'pointer', fontSize: '0.84rem' }}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onSaveAttackGif(gifModalAtaque, gifUrlTemp);
+                                        setGifModalAtaque(null);
+                                    }}
+                                    style={{ background: '#2e7d32', border: 'none', color: '#fff', padding: '7px 16px', borderRadius: 5, cursor: 'pointer', fontWeight: 700, fontSize: '0.84rem' }}
+                                >
+                                    Salvar GIF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

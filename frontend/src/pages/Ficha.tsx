@@ -128,11 +128,13 @@ function Ficha() {
             && JSON.stringify(atual.aprimoramentosQtd || {}) === JSON.stringify(cfg.aprimoramentosQtd || {})
             && JSON.stringify(atual.metamagiasAtivas || {}) === JSON.stringify(cfg.metamagiasAtivas || {})
             && Boolean(atual.comoRitual) === Boolean(cfg.comoRitual)
-            && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo);
+            && Boolean(atual.truqueAtivo) === Boolean(cfg.truqueAtivo)
+            && (atual.gifUrl || '') === (cfg.gifUrl || '');
         if (mesmoInput) return;
 
         const temAlgumAtivo = cfg.truqueAtivo
             || cfg.comoRitual
+            || Boolean((cfg.gifUrl || '').trim())
             || Object.values(cfg.aprimoramentosQtd || {}).some(v => Number(v) > 0)
             || Object.values(cfg.metamagiasAtivas || {}).some(Boolean);
         if (!atual && !temAlgumAtivo) return;
@@ -857,6 +859,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             fluxoDeMana={Boolean(ficha.combate.fluxo_de_mana)}
                             focoVital={Boolean(ficha.combate.foco_vital)}
                             spellConfigs={spellConfigsEfetivos}
+                            attackGifs={ficha.combate.attack_gifs || {}}
+                            onSaveAttackGif={(nomeAtaque, url) => {
+                                const atual = { ...(ficha.combate.attack_gifs || {}) };
+                                const limpo = url.trim();
+                                if (limpo) atual[nomeAtaque] = limpo;
+                                else delete atual[nomeAtaque];
+                                updateFicha({ combate: { ...ficha.combate, attack_gifs: atual } }, true);
+                            }}
                             onOpenSpell={(nomeMagia) => {
                                 const encontrada = (ficha.combate.magias || []).find((m: Magia) => m.nome === nomeMagia);
                                 if (encontrada) setViewSpell(encontrada);

@@ -24,6 +24,7 @@ export interface SpellRollConfig {
     truqueAtivo: boolean;
     formulaEfetiva: string | null;
     custoTotalPm: number;
+    gifUrl?: string;
 }
 
 interface SpellDetailsModalProps {
@@ -48,6 +49,7 @@ export function recalcularSpellRollConfig(magia: Magia, ficha: any, cfg: Partial
     const metamagiasAtivas = cfg.metamagiasAtivas || {};
     const comoRitual = Boolean(cfg.comoRitual);
     const truqueAtivo = Boolean(cfg.truqueAtivo);
+    const gifUrl = typeof cfg.gifUrl === 'string' ? cfg.gifUrl : '';
 
     const nomesHabs = new Set((ficha?.habilidades || []).map((h: any) => (h?.nome || '').trim()));
     const pmAprimoramentos = truqueAtivo
@@ -90,7 +92,7 @@ export function recalcularSpellRollConfig(magia: Magia, ficha: any, cfg: Partial
         ? aplicarAprimoramentosNaFormula(formulaBase, magia.aprimoramentos || [], aprimoramentosQtd, truqueAtivo, bonusCuraExtra)
         : formulaSemBonusCura;
 
-    return { aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaEfetiva, custoTotalPm };
+    return { aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaEfetiva, custoTotalPm, gifUrl };
 }
 
 export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
@@ -106,6 +108,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
     const [metamagiasAtivas, setMetamagiasAtivas] = useState<Record<string, boolean>>(configInicial?.metamagiasAtivas || {});
     const [comoRitual, setComoRitual] = useState<boolean>(Boolean(configInicial?.comoRitual));
     const [truqueAtivo, setTruqueAtivo] = useState<boolean>(Boolean(configInicial?.truqueAtivo));
+    const [gifUrl, setGifUrl] = useState<string>(configInicial?.gifUrl || '');
     const [ultimoRoll, setUltimoRoll] = useState<{
         resultado: ResultadoExpressao;
         rotulo: string;
@@ -120,6 +123,7 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
         setMetamagiasAtivas(configInicial?.metamagiasAtivas || {});
         setComoRitual(Boolean(configInicial?.comoRitual));
         setTruqueAtivo(Boolean(configInicial?.truqueAtivo));
+        setGifUrl(configInicial?.gifUrl || '');
         setUltimoRoll(null);
     }, [magia?.nome]);
 
@@ -201,8 +205,9 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
             truqueAtivo,
             formulaEfetiva: formulaFinal,
             custoTotalPm,
+            gifUrl: gifUrl.trim(),
         });
-    }, [magia?.nome, aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaFinal, custoTotalPm]);
+    }, [magia?.nome, aprimoramentosQtd, metamagiasAtivas, comoRitual, truqueAtivo, formulaFinal, custoTotalPm, gifUrl]);
 
     if (!magia) return null;
 
@@ -482,6 +487,43 @@ export const SpellDetailsModal: React.FC<SpellDetailsModalProps> = ({
                                     );
                                 })}
                             </div>
+                        </div>
+                    )}
+
+                    {/* GIF no Roll20 */}
+                    {onConfigChange && (
+                        <div style={{ marginTop: 18, padding: 12, background: '#17171b', border: '1px solid #333', borderRadius: 6 }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: '#ce93d8', fontWeight: 700, marginBottom: 6 }}>
+                                <T20Icon name="visao" size={14} color="#ce93d8" />
+                                GIF da Magia no Roll20 (URL opcional)
+                            </label>
+                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                <input
+                                    type="url"
+                                    value={gifUrl}
+                                    onChange={(e) => setGifUrl(e.target.value)}
+                                    placeholder="https://media.giphy.com/media/.../giphy.gif"
+                                    style={{ flex: 1, margin: 0, padding: '7px 10px', fontSize: '0.84rem', borderRadius: 5, background: '#242428', border: '1px solid #444', color: '#eee' }}
+                                />
+                                {gifUrl && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setGifUrl('')}
+                                        style={{ padding: '7px 10px', borderRadius: 5, background: '#333', border: '1px solid #555', color: '#ddd', cursor: 'pointer', fontSize: '0.8rem' }}
+                                    >
+                                        Limpar
+                                    </button>
+                                )}
+                            </div>
+                            {gifUrl.trim() && /^https?:\/\//i.test(gifUrl.trim()) && (
+                                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', background: '#111', borderRadius: 6, padding: 6, border: '1px solid #2c2c34' }}>
+                                    <img
+                                        src={gifUrl.trim()}
+                                        alt={`Prévia GIF — ${magia.nome}`}
+                                        style={{ maxWidth: '100%', maxHeight: 160, borderRadius: 4, objectFit: 'contain' }}
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

@@ -62,6 +62,23 @@ async function fillRoll20(ficha, isMenace = false) {
   // Helper: inline rolls em descrições
   const inlineRolls = txt => String(txt || '').replace(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/gi, '[[$1]]');
 
+  // Helper: garante que a URL de GIF renderize como imagem animada no chat do Roll20
+  const formatarGifRoll20 = rawUrl => {
+    const u = String(rawUrl || '').trim();
+    if (!u || !/^https?:\/\//i.test(u)) return '';
+    const semQuery = u.split(/[?#]/)[0].toLowerCase();
+    const temExt = /\.(gif|png|jpg|jpeg|webp)$/i.test(semQuery);
+    const urlFinal = temExt ? u : `${u}#.gif`;
+    return `[gif](${urlFinal})`;
+  };
+
+  // Helper: sanitiza rótulos [Tag] usados dentro de inline rolls [[...]]
+  const sanitizarTag = txt => String(txt || '').replace(/[\[\]{}|]/g, '').trim().slice(0, 28);
+
+  // Helper: destaca valores numéricos de bônus/penalidades (+2, -1) em [[+2]] na linha Fontes
+  const destacarBonusInline = txt =>
+    String(txt || '').replace(/([+-]\d+)(?=\s*(?:\/dado|PM|\)|$|\s|·))/gi, '[[$1]]');
+
   // Helper: separa dano como "1d8+1d6+3" em { dadoBase, dadoExtra, bonusFixo }
   const parseDano = raw => {
     const limpo = String(raw || '').replace(/\s+/g, '');
@@ -537,6 +554,7 @@ async function fillRoll20(ficha, isMenace = false) {
       queriesDano.push(`?{Ataque Furtivo|Não,0|Sim (+${af}),${af}}`);
     }
 
+    const attackGifs = combate.attack_gifs || {};
     clearGroup('repeating_attacks');
     (combate.ataques || []).forEach(at => {
       // Magias (ex.: Curar Ferimentos, Bola de Fogo) não vão para a lista de ataques físicos,
@@ -551,6 +569,7 @@ async function fillRoll20(ficha, isMenace = false) {
       const totalPericia = Number(periciasNosso[periciaNome]?.total ?? 0);
       const bonusTotal = parseInt(String(at.bonus_ataque || '0').replace('+', ''), 10) || 0;
       const deltaAtaque = bonusTotal - totalPericia;
+      const gifAtqMd = formatarGifRoll20(attackGifs[at.nome]);
 
       addRow('repeating_attacks', {
         nomeataque: at.nome || '',
@@ -563,41 +582,50 @@ async function fillRoll20(ficha, isMenace = false) {
         ataquetipodedano: at.tipo || '',
         ataquealcance: at.alcance || '',
         ataquepericia: PERICIA_ATQ[periciaNome] || PERICIA_ATQ['Luta'],
-        ataquedescricao: inlineRolls(at.especial || ''),
+        ataquedescricao: (gifAtqMd ? `${gifAtqMd}\n` : '') + inlineRolls(at.especial || ''),
       });
 
       if (at.nome) {
         const periciaRef = periciaNome === 'Pontaria' ? '@{pontariatotal}' : periciaNome === 'Atuação' ? '@{atuacaototal}' : '@{lutatotal}';
-        const extraAtqParts = [
-          deltaAtaque ? (deltaAtaque > 0 ? `+ ${deltaAtaque}` : `- ${Math.abs(deltaAtaque)}`) : '',
-          ...queriesAtq.map(q => `+ ${q}`),
-          '+ ?{Bônus extra|0}',
-        ].filter(Boolean).join(' ');
-
-        const danoFullParts = [
-          dadoBase || (at.dano !== '-' ? at.dano : ''),
-          dadoExtra ? `+ ${dadoExtra}` : '',
-          bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}` : `- ${Math.abs(bonusFixo)}`) : '',
-          ...queriesDano.map(q => `+ ${q}`),
-        ].filter(Boolean).join(' ');
-
-        const critFullParts = dadoBase
-          ? [
-              multiplicarDado(dadoBase, mult),
-              dadoExtra ? `+ ${dadoExtra}` : '',
-              bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}` : `- ${Math.abs(bonusFixo)}`) : '',
-              ...queriesDano.map(q => `+ ${q}`),
-            ].filter(Boolean).join(' ')
-          : '';
-
+        const tagPericia = sanitizarTag(periciaNome);
         const fontesAtq = (at.cd_fontes || []).filter(f => !String(f).startsWith('Total:'));
         const fontesDano = (at.dano_fontes || []).filter(f => !String(f).startsWith('Total:'));
         const fontesCrit = (at.critico_fontes || []).length > 2
           ? (at.critico_fontes || []).filter(f => !String(f).startsWith('Total:'))
           : [];
+
+        const tagDeltaAtq = sanitizarTag(
+          fontesAtq.filter(f => !f.startsWith(`${periciaNome}:`)).map(f => f.split(':')[0]).join('/') || 'Bônus'
+        );
+        const tagBonusDano = sanitizarTag(
+          fontesDano.filter(f => !f.startsWith('Dado base') && !f.startsWith('Base')).map(f => f.split(':')[0]).join('/') || 'Bônus'
+        );
+
+        const extraAtqParts = [
+          deltaAtaque ? (deltaAtaque > 0 ? `+ ${deltaAtaque}[${tagDeltaAtq}]` : `- ${Math.abs(deltaAtaque)}[${tagDeltaAtq}]`) : '',
+          ...queriesAtq.map(q => `+ ${q}`),
+          '+ ?{Bônus extra|0}[Extra]',
+        ].filter(Boolean).join(' ');
+
+        const danoFullParts = [
+          dadoBase ? `${dadoBase}[Base]` : (at.dano !== '-' ? at.dano : ''),
+          dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
+          bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
+          ...queriesDano.map(q => `+ ${q}`),
+        ].filter(Boolean).join(' ');
+
+        const critFullParts = dadoBase
+          ? [
+              `${multiplicarDado(dadoBase, mult)}[Crítico x${mult}]`,
+              dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
+              bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
+              ...queriesDano.map(q => `+ ${q}`),
+            ].filter(Boolean).join(' ')
+          : '';
+
         const resumoFontes = [
-          fontesAtq.length ? `Acerto: ${fontesAtq.join(' · ')}` : '',
-          fontesDano.length ? `Dano: ${fontesDano.join(' · ')}` : '',
+          fontesAtq.length ? `Acerto: ${fontesAtq.map(destacarBonusInline).join(' · ')}` : '',
+          fontesDano.length ? `Dano: ${fontesDano.map(destacarBonusInline).join(' · ')}` : '',
           fontesCrit.length ? `Crítico: ${fontesCrit.join(' · ')}` : '',
         ].filter(Boolean).join(' | ');
 
@@ -605,7 +633,8 @@ async function fillRoll20(ficha, isMenace = false) {
           name: `Atq: ${at.nome}`,
           action:
             `&{template:default} {{name=@{character_name} — ${at.nome}}}` +
-            ` {{Acerto=[[1d20cs>=${margem} + ${periciaRef} ${extraAtqParts}]]}}` +
+            (gifAtqMd ? ` {{=${gifAtqMd}}}` : '') +
+            ` {{Acerto=[[1d20cs>=${margem} + ${periciaRef}[${tagPericia}] ${extraAtqParts}]]}}` +
             (danoFullParts ? ` {{Dano=[[${danoFullParts}]] ${at.tipo || ''}}}` : '') +
             (critFullParts ? ` {{Crítico (${margem}/x${mult})=[[${critFullParts}]]}}` : '') +
             (at.alcance && at.alcance !== '-' ? ` {{Alcance=${at.alcance}}}` : '') +
@@ -732,14 +761,45 @@ async function fillRoll20(ficha, isMenace = false) {
         fontesMagia.push(`Redução de custo: -${redTotal} PM`);
       }
 
-      const fontesTexto = fontesMagia.join(' · ');
+      const fontesTexto = fontesMagia.map(destacarBonusInline).join(' · ');
+      const gifMgMd = formatarGifRoll20(cfg && cfg.gifUrl);
 
-      const topoRolagem = formulaEfetiva
-        ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaEfetiva}]]\n` +
-          (fontesTexto ? `Fontes: ${fontesTexto}\n` : '') +
-          (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
-          '\n'
-        : '';
+      // Constrói fórmula de rolagem com [Tags] nomeadas dentro do [[...]] para destacar cada bônus
+      let formulaComTags = formulaEfetiva;
+      if (formulaEfetiva) {
+        const parsedMg = parseDano(formulaEfetiva);
+        if (parsedMg.dadoBase) {
+          const mDados = parsedMg.dadoBase.match(/^(\d+)d\d+$/i);
+          const qtdDados = mDados ? parseInt(mDados[1], 10) : 0;
+          const bPorDadoTotal = (atqMg && atqMg.cura_bonus_por_dado && qtdDados)
+            ? Number(atqMg.cura_bonus_por_dado) * qtdDados
+            : 0;
+          const bFixoHab = (atqMg && atqMg.cura_bonus_fixo) ? Number(atqMg.cura_bonus_fixo) : 0;
+          const bDanoMagia = (tipoRol === 'dano' && combate.bonus_dano_magias) ? Number(combate.bonus_dano_magias) : 0;
+          const somaHabs = bPorDadoTotal + bFixoHab + bDanoMagia;
+          const partes = [`${parsedMg.dadoBase}[Dados]`];
+          if (parsedMg.dadoExtra) partes.push(`+ ${parsedMg.dadoExtra}[Extra]`);
+          if (somaHabs > 0 && parsedMg.bonusFixo >= somaHabs) {
+            const restoBase = parsedMg.bonusFixo - somaHabs;
+            if (restoBase > 0) partes.push(`+ ${restoBase}[Base/Aprim]`);
+            if (bPorDadoTotal > 0) partes.push(`+ ${bPorDadoTotal}[Bônus/Dado]`);
+            if (bFixoHab > 0) partes.push(`+ ${bFixoHab}[Bônus Fixo]`);
+            if (bDanoMagia > 0) partes.push(`+ ${bDanoMagia}[Bônus Magia]`);
+          } else if (parsedMg.bonusFixo !== 0) {
+            partes.push(parsedMg.bonusFixo > 0 ? `+ ${parsedMg.bonusFixo}[Bônus]` : `- ${Math.abs(parsedMg.bonusFixo)}[Penalidade]`);
+          }
+          formulaComTags = partes.join(' ');
+        }
+      }
+
+      const topoRolagem =
+        (gifMgMd ? `${gifMgMd}\n` : '') +
+        (formulaEfetiva
+          ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaComTags}]]\n` +
+            (fontesTexto ? `Fontes: ${fontesTexto}\n` : '') +
+            (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
+            '\n'
+          : '');
 
       const aprimTxt = (mg.aprimoramentos || []).length
         ? '\n\nAprimoramentos:\n' + mg.aprimoramentos.map(ap => `• ${ap.custo}: ${ap.descricao}`).join('\n')
@@ -756,19 +816,20 @@ async function fillRoll20(ficha, isMenace = false) {
         spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt),
       });
 
-      if (formulaEfetiva) {
+      if (formulaEfetiva || gifMgMd) {
         const temResistencia = mg.resistencia && mg.resistencia !== 'Nenhuma' && mg.resistencia !== '-';
         macrosParaCriar.push({
           name: `Magia: ${mg.nome}`,
           action:
             `&{template:default} {{name=@{character_name} — Magia: ${mg.nome} (${circ}º Círculo)}}` +
+            (gifMgMd ? ` {{=${gifMgMd}}}` : '') +
             ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
             ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo_area || mg.alvo || '—'}}}` +
-            ` {{Custo=${custoEfetivo} PM${redTotal > 0 ? ` (-${redTotal} PM de redução)` : ''}}}` +
-            ` {{${tipoRotulo}=[[${formulaEfetiva} + ?{Bônus extra|0}]]}}` +
+            ` {{Custo=[[${custoEfetivo}]] PM${redTotal > 0 ? ` ([[-${redTotal}]] PM de redução)` : ''}}}` +
+            (formulaEfetiva ? ` {{${tipoRotulo}=[[${formulaComTags} + ?{Bônus extra|0}[Extra]]]}}` : '') +
             (fontesTexto ? ` {{Fontes=${fontesTexto}}}` : '') +
             (aprimsAtivos.length ? ` {{Aprimoramentos=${aprimsAtivos.join(' | ')}}}` : '') +
-            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD ${combate.cd_magias ?? '@{cdtotal}'}${cdFontesLista.length ? ` (${cdFontesLista.join(', ')})` : ''}}}` : ''),
+            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : ''),
         });
       }
     });
