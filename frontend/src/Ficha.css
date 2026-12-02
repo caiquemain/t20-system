@@ -3,7 +3,7 @@
 /* --- LAYOUT GERAL --- */
 .ficha-container {
     width: 100%;
-    max-width: 1400px;
+    max-width: 1560px;
     margin: 0 auto;
     padding: 20px;
     color: #e0e0e0;
@@ -120,7 +120,7 @@
 
 .ficha-bottom-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 480px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 20px;
     align-items: stretch;
     margin-top: 20px;

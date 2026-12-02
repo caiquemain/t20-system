@@ -583,8 +583,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                     </label>
                 </div>
 
-                {/* Lista Resumida na Coluna Direita (clique em qualquer item ou em Gerenciar para abrir o modal) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto', paddingRight: 2 }}>
+                {/* Lista Limpa com botão rápido Equipar/Guardar (clique na linha ou em Gerenciar para quantidade, melhorias e remoção) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto', paddingRight: 2, flex: 1 }}>
                     {equipamentos.length === 0 ? (
                         <p style={{ color: '#666', textAlign: 'center', padding: 14, margin: 0, fontSize: '0.82rem' }}>
                             Nenhum item no inventário.
@@ -593,6 +593,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                         equipamentos.map((item: Item, i: number) => {
                             const cat = armas[item.nome] || armaduras[item.nome] || gerais[item.nome];
                             const ehGeral = !!gerais[item.nome];
+                            const podeEquipar = Boolean(armas[item.nome] || armaduras[item.nome] || itemGeralEquipavel(item));
                             const badge = getBadgeEstado(item);
                             const iconName: IconName = ehGeral
                                 ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
@@ -608,10 +609,10 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 <div
                                     key={i}
                                     onClick={() => setModalGerenciarAberto(true)}
-                                    title="Clique para gerenciar (equipar, guardar, melhorar ou remover)"
+                                    title="Clique para gerenciar (quantidade, melhorias ou remover)"
                                     style={{
                                         background: 'rgba(0,0,0,0.28)',
-                                        padding: '7px 9px',
+                                        padding: '7px 10px',
                                         borderRadius: 4,
                                         display: 'flex',
                                         alignItems: 'center',
@@ -626,7 +627,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                     <T20Icon name={iconName} size={15} color="#bbb" />
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                                            <strong style={{ fontSize: '0.84rem', color: '#eee' }}>
+                                            <strong style={{ fontSize: '0.86rem', color: '#eee' }}>
                                                 {item.nome}{item.qtd > 1 ? ` ×${item.qtd}` : ''}
                                             </strong>
                                             {item.equipado && (
@@ -646,7 +647,29 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                             )}
                                         </div>
                                     </div>
-                                    <span style={{ fontSize: '0.72rem', color: '#888', whiteSpace: 'nowrap' }}>{espacoExibido} esp</span>
+                                    <span style={{ fontSize: '0.73rem', color: '#888', whiteSpace: 'nowrap' }}>{espacoExibido} esp</span>
+                                    {podeEquipar && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                toggleEquipado(i);
+                                            }}
+                                            style={{
+                                                background: item.equipado ? '#ff9800' : '#4caf50',
+                                                border: 'none',
+                                                color: 'white',
+                                                padding: '3px 9px',
+                                                borderRadius: 3,
+                                                cursor: 'pointer',
+                                                fontSize: '0.74rem',
+                                                fontWeight: 600,
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {item.equipado ? 'Guardar' : 'Equipar'}
+                                        </button>
+                                    )}
                                 </div>
                             );
                         })
