@@ -1,7 +1,8 @@
-console.log('[bridge:bg] service worker v4 (PJ + Ameaças)');
+console.log('[bridge:bg] service worker v5 (PJ + Ameaças + Macros/Token Actions)');
 
 // =====================================================================
-// FUNÇÃO DE PREENCHIMENTO (PJ e AMEAÇA)
+// FUNÇÃO DE PREENCHIMENTO (PJ e AMEAÇA) + MACROS / TOKEN ACTIONS
+// Executada no MAIN world do Roll20 via chrome.scripting.executeScript
 // =====================================================================
 async function fillRoll20(ficha, isMenace = false) {
   const findCharId = () => {
@@ -58,13 +59,94 @@ async function fillRoll20(ficha, isMenace = false) {
     Object.entries(fields).forEach(([k, v]) => setAttr(`${group}_${id}_${k}`, v));
   };
 
+  // Helper: inline rolls em descrições
+  const inlineRolls = txt => String(txt || '').replace(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/gi, '[[$1]]');
+
+  // Helper: separa dano como "1d8+1d6+3" em { dadoBase, dadoExtra, bonusFixo }
+  const parseDano = raw => {
+    const limpo = String(raw || '').replace(/\s+/g, '');
+    if (!limpo || limpo === '-') return { dadoBase: '', dadoExtra: '', bonusFixo: 0 };
+    const tokens = limpo.match(/[+-]?[^+-]+/g) || [];
+    let dadoBase = '';
+    const extras = [];
+    let bonusFixo = 0;
+    tokens.forEach(tok => {
+      if (/d/i.test(tok)) {
+        const semSinal = tok.replace(/^\+/, '');
+        if (!dadoBase) dadoBase = semSinal;
+        else extras.push(semSinal);
+      } else {
+        const num = parseInt(tok, 10);
+        if (!Number.isNaN(num)) bonusFixo += num;
+      }
+    });
+    return { dadoBase, dadoExtra: extras.join('+'), bonusFixo };
+  };
+
+  // Helper: parseia "19/x3", "18", "x3" -> { margem, mult }
+  const parseCritico = raw => {
+    const crit = String(raw || '');
+    let margem = 20, mult = 2;
+    if (crit.includes('/')) {
+      const [m, x] = crit.split('/');
+      if (m && !Number.isNaN(parseInt(m, 10))) margem = parseInt(m, 10);
+      if (x) mult = parseInt(x.replace(/[^0-9]/g, ''), 10) || 2;
+    } else if (crit.toLowerCase().startsWith('x')) {
+      mult = parseInt(crit.replace(/[^0-9]/g, ''), 10) || 2;
+    } else if (crit && !Number.isNaN(parseInt(crit, 10))) {
+      margem = parseInt(crit, 10);
+    }
+    return { margem, mult };
+  };
+
+  // Helper: multiplica dado base no crítico ("1d8" * 3 -> "3d8")
+  const multiplicarDado = (dado, mult) => {
+    const m = String(dado || '').match(/^(\d+)d(\d+)$/i);
+    if (!m) return dado;
+    return `${parseInt(m[1], 10) * Math.max(2, mult)}d${m[2]}`;
+  };
+
+  // Helper: gerencia Token Actions / Macros em character.abilities (preserva macros manuais do jogador)
+  const BRIDGE_TAG = '[T20-BRIDGE]';
+  let macrosCriadas = 0;
+  const syncAbilities = async (macros) => {
+    if (!character.abilities) return;
+    await new Promise(res => character.abilities.fetch({ success: res, error: res }));
+    // Remove apenas abilities criadas anteriormente pelo bridge
+    const antigas = character.abilities.models.filter(ab =>
+      String(ab.get('description') || '').includes(BRIDGE_TAG)
+    );
+    antigas.forEach(ab => { try { ab.destroy(); } catch (e) {} });
+    macros.forEach(m => {
+      try {
+        character.abilities.create({
+          name: m.name,
+          action: m.action,
+          istokenaction: m.istokenaction !== false,
+          description: BRIDGE_TAG,
+        });
+        macrosCriadas++;
+      } catch (e) {}
+    });
+  };
+
+  const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
+  const PERICIA_ATQ = {
+    'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
+    'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
+    'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}',
+  };
+
+  const macrosParaCriar = [];
+
   if (isMenace) {
     // ── Lógica para AMEAÇA (Mapeada para Ficha de Jogador) ──
-    setAttr('cstype', 0); // Força aba PJ
+    setAttr('cstype', 0);
     setAttr('character_name', ficha.nome || '');
-    setAttr('trace', `${ficha.tipo}${ficha.subtipo ? ' ('+ficha.subtipo+')' : ''}`);
-    setAttr('tlevel', `ND ${ficha.nd}`);
-    setAttr('charnivel', parseInt(ficha.nd) || 1);
+    setAttr('trace', `${ficha.tipo || ''}${ficha.subtipo ? ' (' + ficha.subtipo + ')' : ''}`);
+    setAttr('tlevel', `ND ${ficha.nd ?? ''}`);
+    const nivelNd = parseInt(ficha.nd, 10) || 1;
+    setAttr('charnivel', nivelNd);
     setAttr('xp', 0);
 
     const at = ficha.atributos || {};
@@ -79,14 +161,13 @@ async function fillRoll20(ficha, isMenace = false) {
     setAttr('manatotal', ficha.pontos_de_mana ?? 0);
     setAttr('mana', ficha.pontos_de_mana ?? 0);
     setAttr('manatemp', 0);
-    
+
     const defesaOutros = (ficha.defesa ?? 10) - 10 - aDes;
     setAttr('defesaoutros', defesaOutros);
     setAttr('modatributodefesa', 'des_mod');
     setAttr('defesaatributo', 1);
 
     setAttr('deslocamento', ficha.deslocamento || '9m');
-    const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
     setAttr('tamanho', TAM[ficha.tamanho] ?? '0');
 
     const SKILL_SLUG = {
@@ -99,7 +180,7 @@ async function fillRoll20(ficha, isMenace = false) {
       'Luta': 'luta', 'Misticismo': 'misticismo', 'Nobreza': 'nobreza',
       'Percepção': 'percepcao', 'Pilotagem': 'pilotagem', 'Pontaria': 'pontaria',
       'Reflexos': 'reflexos', 'Religião': 'religiao', 'Sobrevivência': 'sobrevivencia',
-      'Vontade': 'vontade'
+      'Vontade': 'vontade',
     };
     const DEFAULT_ATTR = {
       acrobacia: 'destreza', adestramento: 'carisma', atletismo: 'forca', atuacao: 'carisma', cavalgar: 'destreza',
@@ -107,38 +188,55 @@ async function fillRoll20(ficha, isMenace = false) {
       furtividade: 'destreza', guerra: 'inteligencia', iniciativa: 'destreza', intimidacao: 'carisma', intuicao: 'sabedoria',
       investigacao: 'inteligencia', jogatina: 'carisma', ladinagem: 'destreza', luta: 'forca', misticismo: 'inteligencia',
       nobreza: 'inteligencia', percepcao: 'sabedoria', pilotagem: 'destreza', pontaria: 'destreza', reflexos: 'destreza',
-      religiao: 'sabedoria', sobrevivencia: 'sabedoria', vontade: 'sabedoria'
+      religiao: 'sabedoria', sobrevivencia: 'sabedoria', vontade: 'sabedoria',
     };
     const modsAttr = { forca: aFor, destreza: aDes, constituicao: aCon, inteligencia: aInt, sabedoria: aSab, carisma: aCar };
-    const metadeNivel = Math.floor((parseInt(ficha.nd) || 1) / 2);
-    
+    const metadeNivel = Math.floor(nivelNd / 2);
+    const bonusTreino = nivelNd >= 15 ? 6 : nivelNd >= 7 ? 4 : 2;
+    const periciasAmeacaMap = {};
+
     (ficha.pericias || []).forEach(p => {
+      periciasAmeacaMap[p.nome] = p.bonus ?? 0;
       const slug = SKILL_SLUG[p.nome];
       if (!slug) return;
       const attrKey = DEFAULT_ATTR[slug] || 'destreza';
       setAttr(`${slug}_treinada`, 1);
-      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + 2;
-      setAttr(`${slug}_outros`, (p.bonus ?? 0) - esperado);
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + bonusTreino;
+      setAttr(`${slug}outros`, (p.bonus ?? 0) - esperado);
     });
 
-    const PERICIA_ATQ = {
-      'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
-      'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
-      'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}'
-    };
-    
     clearGroup('repeating_attacks');
     (ficha.ataques || []).forEach(a => {
+      const margem = a.margem_critico ?? 20;
+      const mult = a.multiplicador_critico ?? 2;
+      const { dadoBase, dadoExtra, bonusFixo } = parseDano(a.dano);
+      const bonusPericia = periciasAmeacaMap[a.pericia] ?? 0;
+      const bonusTotal = parseInt(a.bonus_ataque, 10) || 0;
       addRow('repeating_attacks', {
         nomeataque: a.nome || '',
-        bonusataque: a.bonus_ataque ?? 0,
-        danoataque: a.dano || '',
-        margemcriticoataque: a.margem_critico ?? 20,
-        multiplicadorcriticoataque: a.multiplicador_critico ?? 2,
+        bonusataque: bonusTotal - bonusPericia,
+        danoataque: dadoBase || (a.dano || ''),
+        dadoextraataque: dadoExtra,
+        danoextraataque: bonusFixo,
+        margemcriticoataque: margem,
+        multiplicadorcriticoataque: mult,
         ataquetipodedano: a.tipo_dano || '',
         ataquealcance: a.alcance || '',
         ataquepericia: PERICIA_ATQ[a.pericia] || PERICIA_ATQ['Luta'],
-        ataquedescricao: a.descricao ? a.descricao.replace(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/gi, '[[$1]]') : ''
+        ataquedescricao: inlineRolls(a.descricao),
+      });
+
+      // Macro de Token Action para o ataque da ameaça
+      const critExpr = dadoBase ? multiplicarDado(dadoBase, mult) + (dadoExtra ? `+${dadoExtra}` : '') + (bonusFixo ? (bonusFixo > 0 ? `+${bonusFixo}` : `${bonusFixo}`) : '') : '';
+      const danoExpr = a.dano ? `[[${a.dano}]]` : '—';
+      macrosParaCriar.push({
+        name: `Atq: ${a.nome || 'Ataque'}`,
+        action:
+          `&{template:default} {{name=@{character_name} — ${a.nome || 'Ataque'}}}` +
+          ` {{Acerto=[[1d20cs>=${margem} + ${bonusTotal} + ?{Bônus|0}]]}}` +
+          ` {{Dano=${danoExpr} ${a.tipo_dano || ''}}}` +
+          (critExpr ? ` {{Crítico (${margem}/x${mult})=[[${critExpr}]]}}` : '') +
+          (a.descricao ? ` {{Efeito=${inlineRolls(a.descricao)}}}` : ''),
       });
     });
 
@@ -146,19 +244,18 @@ async function fillRoll20(ficha, isMenace = false) {
     clearGroup('repeating_powers');
     (ficha.habilidades || []).forEach(h => {
       const rollsTxt = (h.rolls && h.rolls.length) ? '\n\n' + h.rolls.map(r => `[[${r}]]`).join(' ') : '';
-      const desc = (h.descricao || '') + rollsTxt;
       addRow('repeating_abilities', {
         nameability: h.nome || '',
-        abilitydescription: desc,
+        abilitydescription: inlineRolls(h.descricao || '') + rollsTxt,
         skillexecucao: h.tipo_acao || '',
         skillpm: h.custo_pm ?? '',
-        skillfonte: 'Ameaça'
+        skillfonte: 'Ameaça',
       });
     });
 
     for (let c = 1; c <= 5; c++) clearGroup('repeating_spells' + c);
     (ficha.magias || []).forEach(mg => {
-      const circ = Math.min(Math.max(parseInt(mg.circulo) || 1, 1), 5);
+      const circ = Math.min(Math.max(parseInt(mg.circulo, 10) || 1, 1), 5);
       addRow('repeating_spells' + circ, {
         namespell: mg.nome || '',
         spelltipo: mg.escola || mg.tipo || '',
@@ -167,33 +264,102 @@ async function fillRoll20(ficha, isMenace = false) {
         spellduracao: mg.duracao || '',
         spellalvoarea: mg.alvo || '',
         spellresistencia: mg.resistencia || '',
-        spelldescription: mg.descricao || ''
+        spelldescription: inlineRolls(mg.descricao || ''),
       });
     });
 
+    // Macros padrão da ameaça
+    macrosParaCriar.unshift(
+      {
+        name: 'Iniciativa',
+        action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
+      },
+      {
+        name: 'Resistências',
+        action: '&{template:default} {{name=@{character_name} — Resistências}} {{Fortitude=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}} {{Reflexos=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}} {{Vontade=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Percepção',
+        action: '&{template:default} {{name=@{character_name} — Percepção}} {{Teste=[[1d20 + @{percepcaototal} + ?{Bônus|0}]]}}',
+      },
+    );
+
     try { if (ficha.nome) character.save({ name: ficha.nome }); } catch (e) {}
-    
+    await syncAbilities(macrosParaCriar);
   } else {
-    // ── Lógica Original para PERSONAGEM (Mantida intacta) ──
+    // ── Lógica Completa para PERSONAGEM (PJ) ──
     const c = ficha.cabecalho || {}, a = ficha.atributos || {}, s = ficha.status || {};
-    const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
+    const classes = ficha.classes || [];
+    const nivelTotal = Math.max(
+      Number(c.nivel_total || 1),
+      classes.reduce((acc, cl) => acc + Number(cl?.nivel || 0), 0) || 1,
+    );
+    const tlevelStr = classes
+      .map(cl => `${cl.nome || ''}${cl.subclasse ? ` (${cl.subclasse})` : ''} ${cl.nivel || 1}`)
+      .filter(Boolean)
+      .join(' / ') || '1';
+
+    setAttr('cstype', 0);
     setAttr('character_name', c.nome || '');
     setAttr('playername', c.jogador || '');
     setAttr('trace', c.raca || '');
     setAttr('torigin', c.origem || '');
-    setAttr('tlevel', `${ficha.classes?.[0]?.nome || ''} ${ficha.classes?.[0]?.nivel || 1}`);
-    setAttr('charnivel', ficha.classes?.[0]?.nivel || 1);
+    setAttr('tlevel', tlevelStr);
+    setAttr('charnivel', nivelTotal);
     setAttr('xp', c.xp?.atual ?? 0);
     setAttr('divindade', c.deus || '');
-    setAttr('for', a.forca ?? 0); setAttr('des', a.destreza ?? 0); setAttr('con', a.constituicao ?? 0);
-    setAttr('int', a.inteligencia ?? 0); setAttr('sab', a.sabedoria ?? 0); setAttr('car', a.carisma ?? 0);
-    setAttr('vidatotal', s.pv?.maximo ?? 0); setAttr('vida', s.pv?.atual ?? s.pv?.maximo ?? 0);
-    setAttr('manatotal', s.pm?.maximo ?? 0); setAttr('mana', s.pm?.atual ?? s.pm?.maximo ?? 0);
+
+    const aFor = a.forca ?? 0, aDes = a.destreza ?? 0, aCon = a.constituicao ?? 0;
+    const aInt = a.inteligencia ?? 0, aSab = a.sabedoria ?? 0, aCar = a.carisma ?? 0;
+    setAttr('for', aFor); setAttr('des', aDes); setAttr('con', aCon);
+    setAttr('int', aInt); setAttr('sab', aSab); setAttr('car', aCar);
+
+    setAttr('vidatotal', s.pv?.maximo ?? 0);
+    setAttr('vida', s.pv?.atual ?? s.pv?.maximo ?? 0);
+    setAttr('vidatemp', s.pv?.temporario ?? 0);
+    setAttr('manatotal', s.pm?.maximo ?? 0);
+    setAttr('mana', s.pm?.atual ?? s.pm?.maximo ?? 0);
+    setAttr('manatemp', s.pm?.temporario ?? 0);
     setAttr('deslocamento', `${s.deslocamento ?? 9}m`);
     setAttr('tamanho', TAM[ficha.descricao?.tamanho] ?? '0');
-    setAttr('proficiencias', ficha.descricao?.anotacoes || '');
-    setAttr('charnotes', ficha.descricao?.historia || '');
 
+    // Defesa, Armadura e Escudo
+    const equips = ficha.inventario?.equipamentos || [];
+    const armaduraEq = equips.find(eq => eq.equipado && (eq.tipo === 'Armadura') && !String(eq.nome || '').toLowerCase().includes('escudo'));
+    const escudoEq = equips.find(eq => eq.equipado && String(eq.nome || '').toLowerCase().includes('escudo'));
+    const detDef = s.defesa?.detalhes || {};
+    const armDef = Number(detDef.armadura ?? 0);
+    const escDef = Number(detDef.escudo ?? 0);
+    const usaDes = Number(detDef.des_mod ?? 0) !== 0 || (!armaduraEq && aDes === 0);
+    const defOutros = Number(s.defesa?.total ?? 10) - 10 - (usaDes ? aDes : 0) - armDef - escDef;
+
+    setAttr('modatributodefesa', 'des_mod');
+    setAttr('defesaatributo', usaDes ? 1 : 0);
+    setAttr('defesaoutros', defOutros);
+    setAttr('armadura1', armaduraEq ? armaduraEq.nome : '');
+    setAttr('armaduradefesa1', armDef);
+    setAttr('armadurapenalidade1', 0);
+    setAttr('armadura2', escudoEq ? escudoEq.nome : '');
+    setAttr('armaduradefesa2', escDef);
+    setAttr('armadurapenalidade2', 0);
+
+    // Proficiências e Anotações completas (RD, Imunidades, Sentidos, TC)
+    const profsTxt = Array.isArray(s.proficiencias) ? s.proficiencias.join(', ') : (s.proficiencias || '');
+    setAttr('proficiencias', profsTxt);
+
+    const notasPartes = [];
+    if (s.rd && s.rd.length) notasPartes.push(`Redução de Dano: ${s.rd.join(', ')}`);
+    if (s.imunidades && s.imunidades.length) notasPartes.push(`Imunidades: ${s.imunidades.join(', ')}`);
+    if (s.sentidos && s.sentidos.length) notasPartes.push(`Sentidos: ${s.sentidos.join(', ')}`);
+    if (s.vulnerabilidades && s.vulnerabilidades.length) notasPartes.push(`Vulnerabilidades: ${s.vulnerabilidades.join(', ')}`);
+    if (s.resistencia_magia) notasPartes.push(`Resistência a Magia: +${s.resistencia_magia}`);
+    const din = ficha.inventario?.dinheiro || {};
+    if ((din.tl ?? 0) > 0) notasPartes.push(`Tibares de Cobre (TC): ${din.tl}`);
+    if (ficha.descricao?.anotacoes) notasPartes.push(ficha.descricao.anotacoes);
+    if (ficha.descricao?.historia) notasPartes.push(ficha.descricao.historia);
+    setAttr('charnotes', notasPartes.join('\n\n'));
+
+    // Perícias (com bônus de treino por patamar: +2 / +4 / +6)
     const SKILL_MAP = {
       acrobacia: 'Acrobacia', adestramento: 'Adestramento', atletismo: 'Atletismo',
       atuacao: 'Atuação', cavalgar: 'Cavalgar', conhecimento: 'Conhecimento',
@@ -204,7 +370,7 @@ async function fillRoll20(ficha, isMenace = false) {
       luta: 'Luta', misticismo: 'Misticismo', nobreza: 'Nobreza',
       percepcao: 'Percepção', pilotagem: 'Pilotagem', pontaria: 'Pontaria',
       reflexos: 'Reflexos', religiao: 'Religião', sobrevivencia: 'Sobrevivência',
-      vontade: 'Vontade'
+      vontade: 'Vontade',
     };
     const DEFAULT_ATTR = {
       acrobacia: 'destreza', adestramento: 'carisma', atletismo: 'forca',
@@ -216,7 +382,7 @@ async function fillRoll20(ficha, isMenace = false) {
       luta: 'forca', misticismo: 'inteligencia', nobreza: 'inteligencia',
       percepcao: 'sabedoria', pilotagem: 'destreza', pontaria: 'destreza',
       reflexos: 'destreza', religiao: 'sabedoria', sobrevivencia: 'sabedoria',
-      vontade: 'sabedoria'
+      vontade: 'sabedoria',
     };
     const ATTR_OPT = {
       forca: '@{for_mod} + @{condicaoperfisico} + @{condicaocego}',
@@ -224,12 +390,13 @@ async function fillRoll20(ficha, isMenace = false) {
       constituicao: '@{con_mod} + @{condicaoperfisico}',
       inteligencia: '@{int_mod} + @{condicaopermental}',
       sabedoria: '@{sab_mod} + @{condicaopermental}',
-      carisma: '@{car_mod} + @{condicaopermental}'
+      carisma: '@{car_mod} + @{condicaopermental}',
     };
-    const modsAttr = { forca: a.forca ?? 0, destreza: a.destreza ?? 0, constituicao: a.constituicao ?? 0, inteligencia: a.inteligencia ?? 0, sabedoria: a.sabedoria ?? 0, carisma: a.carisma ?? 0 };
-    const metadeNivel = Math.floor((ficha.classes?.[0]?.nivel || 1) / 2);
+    const modsAttr = { forca: aFor, destreza: aDes, constituicao: aCon, inteligencia: aInt, sabedoria: aSab, carisma: aCar };
+    const metadeNivel = Math.floor(nivelTotal / 2);
+    const bonusTreino = nivelTotal >= 15 ? 6 : nivelTotal >= 7 ? 4 : 2;
     const periciasNosso = ficha.pericias || {};
-    
+
     Object.entries(SKILL_MAP).forEach(([slug, nomeNosso]) => {
       const p = periciasNosso[nomeNosso];
       if (!p) return;
@@ -237,79 +404,268 @@ async function fillRoll20(ficha, isMenace = false) {
       const attrKey = p.atributo || DEFAULT_ATTR[slug];
       setAttr(slug + '_treinada', treino ? '1' : '0');
       setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT[DEFAULT_ATTR[slug]]);
-      const esperadoSheet = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? 2 : 0);
-      const diff = (p.total ?? 0) - esperadoSheet;
-      setAttr(slug + 'outros', diff);
+      const esperadoSheet = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      setAttr(slug + 'outros', (p.total ?? 0) - esperadoSheet);
     });
 
-    const PERICIA_ATQ = {
-      'Luta': '@{lutatotal}+@{condicaomodataquecc}+@{condicaomodataque}',
-      'Pontaria': '@{pontariatotal}+@{condicaomodataquedis}+@{condicaomodataque}',
-      'Atuação': '@{atuacaototal}+@{condicaomodataquecc}+@{condicaomodataque}'
-    };
-    clearGroup('repeating_attacks');
-    (ficha.combate?.ataques || []).slice(0, 10).forEach(at => {
-      const crit = String(at.critico || '');
-      let margem = 20, mult = 2;
-      if (crit.includes('/')) {
-        const [m, x] = crit.split('/');
-        if (m && !isNaN(parseInt(m))) margem = parseInt(m);
-        if (x) mult = parseInt(x.replace('x', '')) || 2;
-      } else if (crit.startsWith('x')) mult = parseInt(crit.replace('x', '')) || 2;
-      else if (crit && !isNaN(parseInt(crit))) margem = parseInt(crit);
-      addRow('repeating_attacks', {
-        nomeataque: at.nome || '', bonusataque: at.bonus_ataque ?? 0, danoataque: at.dano || '',
-        margemcriticoataque: margem, multiplicadorcriticoataque: mult,
-        ataquetipodedano: at.tipo || '', ataquealcance: at.alcance || '',
-        ataquepericia: PERICIA_ATQ[at.teste] || PERICIA_ATQ['Luta']
+    // Ofícios (oficio / oficio2) e perícias extras (repeating_skills)
+    const nomesPadrao = new Set(Object.values(SKILL_MAP));
+    const extrasPericias = Object.entries(periciasNosso).filter(([nome]) => !nomesPadrao.has(nome));
+    const oficios = extrasPericias.filter(([nome]) => nome.toLowerCase().startsWith('ofício') || nome.toLowerCase().startsWith('oficio'));
+    const outrasExtras = extrasPericias.filter(([nome]) => !nome.toLowerCase().startsWith('ofício') && !nome.toLowerCase().startsWith('oficio'));
+
+    oficios.slice(0, 2).forEach(([nomeOf, p], idx) => {
+      const slug = idx === 0 ? 'oficio' : 'oficio2';
+      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const attrKey = p.atributo || 'inteligencia';
+      const label = nomeOf.replace(/^Of[ií]cio\s*/i, '').replace(/^\((.*)\)$/, '$1').trim() || nomeOf;
+      setAttr(slug + 'nome', label);
+      setAttr(slug + '_treinada', treino ? '1' : '0');
+      setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT.inteligencia);
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      setAttr(slug + 'outros', (p.total ?? 0) - esperado);
+    });
+
+    clearGroup('repeating_skills');
+    [...oficios.slice(2), ...outrasExtras].forEach(([nomeEx, p]) => {
+      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const attrKey = p.atributo || 'inteligencia';
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
+      addRow('repeating_skills', {
+        periciaextra: nomeEx,
+        periciaextratreinada: treino ? '1' : '0',
+        periciaextraatributo2: ATTR_OPT[attrKey] || ATTR_OPT.inteligencia,
+        periciaextraoutros: (p.total ?? 0) - esperado,
       });
     });
 
+    // Ataques (repeating_attacks) — corrige delta de bônus (sem dobrar perícia!) e cria Token Actions
+    const combate = ficha.combate || {};
+    const queriesAtq = [];
+    const queriesDano = [];
+    if (combate.furia_calc?.bonus) {
+      const b = combate.furia_calc.bonus;
+      queriesAtq.push(`?{Fúria (Ataque)|Não,0|Sim (+${b}),${b}}`);
+      queriesDano.push(`?{Fúria (Dano)|Não,0|Sim (+${b}),${b}}`);
+    }
+    if (combate.ataque_especial_calc?.max_bonus) {
+      const opts = ['Não,0'];
+      for (let b = 4; b <= combate.ataque_especial_calc.max_bonus; b += 4) {
+        opts.push(`+${b} (${b / 4} PM),${b}`);
+      }
+      queriesAtq.push(`?{Ataque Especial (Atq)|${opts.join('|')}}`);
+      queriesDano.push(`?{Ataque Especial (Dano)|${opts.join('|')}}`);
+    }
+    if (combate.paladino_calc?.golpe_divino_ataque) {
+      const gdAtq = combate.paladino_calc.golpe_divino_ataque;
+      const gdDano = combate.paladino_calc.golpe_divino_dano || '1d8';
+      queriesAtq.push(`?{Golpe Divino (Atq)|Não,0|Sim (+${gdAtq}),${gdAtq}}`);
+      queriesDano.push(`?{Golpe Divino (Dano)|Não,0|Sim (+${gdDano}),${gdDano}}`);
+    }
+    if (combate.marca_presa_calc?.dado) {
+      const mp = combate.marca_presa_calc.dado;
+      queriesDano.push(`?{Marca da Presa|Não,0|Sim (+${mp}),${mp}}`);
+    }
+    if (combate.ataque_furtivo_calc?.dados) {
+      const af = combate.ataque_furtivo_calc.dados;
+      queriesDano.push(`?{Ataque Furtivo|Não,0|Sim (+${af}),${af}}`);
+    }
+
+    clearGroup('repeating_attacks');
+    (combate.ataques || []).forEach(at => {
+      const { margem, mult } = parseCritico(at.critico);
+      const { dadoBase, dadoExtra, bonusFixo } = parseDano(at.dano);
+      const periciaNome = at.teste || 'Luta';
+      const totalPericia = Number(periciasNosso[periciaNome]?.total ?? 0);
+      const bonusTotal = parseInt(String(at.bonus_ataque || '0').replace('+', ''), 10) || 0;
+      const deltaAtaque = bonusTotal - totalPericia;
+
+      addRow('repeating_attacks', {
+        nomeataque: at.nome || '',
+        bonusataque: deltaAtaque,
+        danoataque: dadoBase || (at.dano || ''),
+        dadoextraataque: dadoExtra,
+        danoextraataque: bonusFixo,
+        margemcriticoataque: margem,
+        multiplicadorcriticoataque: mult,
+        ataquetipodedano: at.tipo || '',
+        ataquealcance: at.alcance || '',
+        ataquepericia: PERICIA_ATQ[periciaNome] || PERICIA_ATQ['Luta'],
+        ataquedescricao: inlineRolls(at.especial || ''),
+      });
+
+      // Token Action do Ataque (apenas armas/ataques de dano, não magias de cura sem teste)
+      if (at.fonte !== 'Magia' && at.nome) {
+        const periciaRef = periciaNome === 'Pontaria' ? '@{pontariatotal}' : periciaNome === 'Atuação' ? '@{atuacaototal}' : '@{lutatotal}';
+        const extraAtqParts = [
+          deltaAtaque ? (deltaAtaque > 0 ? `+ ${deltaAtaque}` : `- ${Math.abs(deltaAtaque)}`) : '',
+          ...queriesAtq.map(q => `+ ${q}`),
+          '+ ?{Bônus extra|0}',
+        ].filter(Boolean).join(' ');
+
+        const danoFullParts = [
+          dadoBase || (at.dano !== '-' ? at.dano : ''),
+          dadoExtra ? `+ ${dadoExtra}` : '',
+          bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}` : `- ${Math.abs(bonusFixo)}`) : '',
+          ...queriesDano.map(q => `+ ${q}`),
+        ].filter(Boolean).join(' ');
+
+        const critFullParts = dadoBase
+          ? [
+              multiplicarDado(dadoBase, mult),
+              dadoExtra ? `+ ${dadoExtra}` : '',
+              bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}` : `- ${Math.abs(bonusFixo)}`) : '',
+              ...queriesDano.map(q => `+ ${q}`),
+            ].filter(Boolean).join(' ')
+          : '';
+
+        macrosParaCriar.push({
+          name: `Atq: ${at.nome}`,
+          action:
+            `&{template:default} {{name=@{character_name} — ${at.nome}}}` +
+            ` {{Acerto=[[1d20cs>=${margem} + ${periciaRef} ${extraAtqParts}]]}}` +
+            (danoFullParts ? ` {{Dano=[[${danoFullParts}]] ${at.tipo || ''}}}` : '') +
+            (critFullParts ? ` {{Crítico (${margem}/x${mult})=[[${critFullParts}]]}}` : '') +
+            (at.alcance && at.alcance !== '-' ? ` {{Alcance=${at.alcance}}}` : '') +
+            (at.especial ? ` {{Especial=${inlineRolls(at.especial)}}}` : ''),
+        });
+      }
+    });
+
+    // Habilidades e Poderes
     clearGroup('repeating_abilities');
     clearGroup('repeating_powers');
     (ficha.habilidades || []).forEach(h => {
       const campos = {
-        skillexecucao: h.execucao || '', skillpm: h.custo_pm ?? h.pm ?? '',
-        skillfonte: h.tipo || ''
+        skillexecucao: h.execucao || '',
+        skillpm: h.custo_pm ?? h.pm ?? '',
+        skillfonte: h.tipo || '',
       };
+      const desc = inlineRolls(h.descricao || '');
       if ((h.tipo || '').includes('Poder')) {
-        addRow('repeating_powers', { namepower: h.nome || '', powerdescription: h.descricao || '', ...campos });
+        addRow('repeating_powers', { namepower: h.nome || '', powerdescription: desc, ...campos });
       } else {
-        addRow('repeating_abilities', { nameability: h.nome || '', abilitydescription: h.descricao || '', ...campos });
+        addRow('repeating_abilities', { nameability: h.nome || '', abilitydescription: desc, ...campos });
       }
     });
 
+    // CD de Magias (attr_cdatributo + attr_cdoutros)
+    if (Number(combate.circulo_maximo || 0) > 0 || (combate.magias || []).length > 0) {
+      const classe0 = classes[0]?.nome || '';
+      const sub0 = classes[0]?.subclasse || '';
+      let cdAttrKey = 'int_mod';
+      let cdAttrVal = aInt;
+      if (['Clérigo', 'Druida', 'Frade', 'Caçador'].includes(classe0)) {
+        cdAttrKey = 'sab_mod'; cdAttrVal = aSab;
+      } else if (['Bardo', 'Paladino', 'Nobre', 'Bucaneiro'].includes(classe0) || (classe0 === 'Arcanista' && sub0 === 'Feiticeiro')) {
+        cdAttrKey = 'car_mod'; cdAttrVal = aCar;
+      }
+      setAttr('cdatributo', `@{${cdAttrKey}}`);
+      const cdBaseSheet = 10 + metadeNivel + cdAttrVal;
+      setAttr('cdoutros', Number(combate.cd_magias ?? cdBaseSheet) - cdBaseSheet);
+    }
+
+    // Magias (repeating_spells1..5) + Token Actions para magias com rolagem
     for (let circ = 1; circ <= 5; circ++) clearGroup('repeating_spells' + circ);
-    (ficha.combate?.magias || []).forEach(mg => {
-      const circ = Math.min(Math.max(parseInt(mg.circulo) || 1, 1), 5);
+    (combate.magias || []).forEach(mg => {
+      const circ = Math.min(Math.max(parseInt(mg.circulo, 10) || 1, 1), 5);
+      const aprimTxt = (mg.aprimoramentos || []).length
+        ? '\n\nAprimoramentos:\n' + mg.aprimoramentos.map(ap => `• ${ap.custo}: ${ap.descricao}`).join('\n')
+        : '';
       addRow('repeating_spells' + circ, {
-        namespell: mg.nome || '', spelltipo: mg.escola || mg.tipo || '',
-        spellexecucao: mg.execucao || '', spellalcance: mg.alcance || '',
-        spellduracao: mg.duracao || '', spellalvoarea: mg.alvo_area || mg.alvo || '',
-        spellresistencia: mg.resistencia || '', spelldescription: mg.descricao || ''
+        namespell: mg.nome || '',
+        spelltipo: mg.escola || mg.tipo || '',
+        spellexecucao: mg.execucao || '',
+        spellalcance: mg.alcance || '',
+        spellduracao: mg.duracao || '',
+        spellalvoarea: mg.alvo_area || mg.alvo || '',
+        spellresistencia: mg.resistencia || '',
+        spelldescription: inlineRolls((mg.descricao || '') + aprimTxt),
       });
+
+      if (mg.rolagem && mg.rolagem.formula) {
+        const tipoRotulo =
+          mg.rolagem.tipo === 'cura' ? 'Cura' : mg.rolagem.tipo === 'pv_temp' ? 'PV Temporários' : `Dano (${mg.rolagem.tipo_dano || 'Mágico'})`;
+        macrosParaCriar.push({
+          name: `Magia: ${mg.nome}`,
+          action:
+            `&{template:default} {{name=@{character_name} — ${mg.nome} (${circ}º Círculo)}}` +
+            ` {{Custo=${mg.custo_pm ?? circ} PM}}` +
+            ` {{${tipoRotulo}=[[${mg.rolagem.formula} + ?{Bônus/Aprimoramento|0}]]}}` +
+            (mg.resistencia && mg.resistencia !== 'Nenhuma' ? ` {{Resistência=${mg.resistencia} (CD ${combate.cd_magias ?? '@{cdtotal}'})}}` : '') +
+            (mg.alcance ? ` {{Alcance=${mg.alcance}}}` : ''),
+        });
+      }
     });
 
+    // Equipamentos (repeating_equipment) com melhorias e material especial
     clearGroup('repeating_equipment');
-    (ficha.inventario?.equipamentos || []).slice(0, 40).forEach(eq => {
+    equips.forEach(eq => {
+      const mels = (eq.melhorias || []).filter(m => m !== 'Material especial');
+      const mat = eq.material_especial || '';
+      const sufixoParts = [];
+      if (mat) sufixoParts.push(mat);
+      if (mels.length) sufixoParts.push(mels.join(', '));
+      const nomeExib = sufixoParts.length ? `${eq.nome} [${sufixoParts.join(' · ')}]` : (eq.nome || '');
+      const low = String(eq.nome || '').toLowerCase();
+      const esp = (low === 'mochila' || low === 'traje de viajante') ? 0 : (eq.espaco ?? 1);
+      const descParts = [];
+      if (eq.equipado) descParts.push('Equipado');
+      if (mat) descParts.push(`Material: ${mat}`);
+      if (mels.length) descParts.push(`Melhorias: ${mels.join(', ')}`);
+      if (eq.descricao) descParts.push(eq.descricao);
+
       addRow('repeating_equipment', {
-        equipname: eq.nome || '', equipquantity: eq.qtd ?? 1,
-        equipslot: eq.espaco ?? 0, eqpdescription: ''
+        equipname: nomeExib,
+        equipquantity: eq.qtd ?? 1,
+        equipslot: esp,
+        eqpdescription: descParts.join(' | '),
       });
     });
 
+    // Nome e Dinheiro (CORRIGIDO: tp = T$, to = TO)
     try {
-      const nomeNosso = (ficha.cabecalho || {}).nome || '';
+      const nomeNosso = c.nome || '';
       if (nomeNosso) character.save({ name: nomeNosso });
       setAttr('charname', nomeNosso);
     } catch (e) {}
-    
-    const din = ficha.inventario?.dinheiro || {};
-    setAttr('ts', din.tl ?? 0);
+
+    setAttr('ts', din.tp ?? 0);
     setAttr('to', din.to ?? 0);
+
+    // Macros padrão de Token Action do PJ
+    macrosParaCriar.unshift(
+      {
+        name: 'Iniciativa',
+        action: '&{template:default} {{name=@{character_name} — Iniciativa}} {{Resultado=[[1d20 + @{iniciativatotal} + ?{Bônus|0} &{tracker}]]}}',
+      },
+      {
+        name: 'Resistências',
+        action: '&{template:default} {{name=@{character_name} — Resistências}} {{Fortitude=[[1d20 + @{fortitudetotal} + ?{Bônus|0}]]}} {{Reflexos=[[1d20 + @{reflexostotal} + ?{Bônus|0}]]}} {{Vontade=[[1d20 + @{vontadetotal} + ?{Bônus|0}]]}}',
+      },
+      {
+        name: 'Percepção',
+        action: '&{template:default} {{name=@{character_name} — Percepção}} {{Teste=[[1d20 + @{percepcaototal} + ?{Bônus|0}]]}}',
+      },
+    );
+
+    if (combate.paladino_calc?.cura_maos_dados) {
+      macrosParaCriar.push({
+        name: 'Cura pelas Mãos',
+        action: `&{template:default} {{name=@{character_name} — Cura pelas Mãos}} {{Cura=[[${combate.paladino_calc.cura_maos_dados}]] PV}} {{Custo=1 PM}}`,
+      });
+    }
+    if (combate.inspiracao_calc?.bonus) {
+      macrosParaCriar.push({
+        name: 'Inspiração',
+        action: `&{template:default} {{name=@{character_name} — Inspiração}} {{Bônus=+${combate.inspiracao_calc.bonus} em perícias}} {{Custo=${combate.inspiracao_calc.custo ?? 2} PM}} {{Ação=${combate.inspiracao_calc.acao || 'Padrão'}}}`,
+      });
+    }
+
+    await syncAbilities(macrosParaCriar);
   }
 
-  return { ok: true, charId, attrs: n };
+  return { ok: true, charId, attrs: n, macros: macrosCriadas };
 }
 
 // =====================================================================
@@ -334,7 +690,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ficha, false) });
       const ok = results.find(x => x.r && x.r.ok);
       if (ok) chrome.storage.local.remove(['pontePendente', 'ponteTipo']);
-      sendResponse({ ok: !!ok, results });
+      sendResponse({ ok: !!ok, results, err: ok ? undefined : (results[0]?.r?.err || 'Nenhuma aba do Roll20 com ficha aberta') });
     });
     return true;
   }
@@ -346,7 +702,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ameaca, true) });
       const ok = results.find(x => x.r && x.r.ok);
       if (ok) chrome.storage.local.remove(['pontePendente', 'ponteTipo']);
-      sendResponse({ ok: !!ok, results });
+      sendResponse({ ok: !!ok, results, err: ok ? undefined : (results[0]?.r?.err || 'Nenhuma aba do Roll20 com ficha aberta') });
     });
     return true;
   }
