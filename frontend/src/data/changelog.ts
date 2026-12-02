@@ -15,6 +15,43 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.6.0',
+        data: '02/12/2026',
+        destaque: 'Roll20 Bridge Interativo, GIFs em Magias/Ataques, Habilidades Interativas & Layout 1760px',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Macros Interativas de Magia no Roll20 (Modo Combinável)',
+                detalhe: 'As macros de magia agora perguntam cada aprimoramento na hora da conjuração (quantidade para escaláveis, Sim/Não para fixos e Truque), calculando automaticamente PM com reduções e escalando dados e bônus por dado.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'GIFs em Magias e Ataques no Roll20 (Acima ou Abaixo)',
+                detalhe: 'Configure URLs de GIF com prévia em magias e ataques, escolha exibir o GIF acima ou abaixo da rolagem da magia e veja Fontes e Aprimoramentos ativos organizados em lista no chat do Roll20.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Seletores Inline para Versiculário e Aspecto da Primavera',
+                detalhe: 'Escolha as magias preparadas do dia direto no card da habilidade com contador X/Y, badge discreto nos detalhes da magia e redução de PM sincronizada no backend, frontend e Roll20.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Mecânicas Conectadas (Líder Enérgico, Ostentação, Abençoar Arma, Invenção Potente e Educação Privilegiada)',
+                detalhe: 'Carisma somado em Iniciativa, 5º item vestido, proficiência na arma da divindade, +2 CD de engenhocas/itens e escolha de 2 perícias de Nobre integrados ao motor (1.376 testes).',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Layout da Ficha em 1760px, Equipamento 50/50 e Ataques sem scroll',
+                detalhe: 'Equipamento alinhado lado a lado com o Grimório, modal Gerenciar Equipamento com botão rápido Equipar/Guardar e tabela de Ataques compactada para eliminar barra de rolagem horizontal.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Limpeza de chips técnicos no AbilityCard e suporte a itens de 0,5 espaço',
+                detalhe: 'Removido o vazamento de chaves internas de efeitos nos cards de habilidade (mantendo o badge Nv X) e corrigido Item.espaco para aceitar valores decimais sem erro 422.',
+            },
+        ],
+    },
+    {
         versao: 'v2.5.0',
         data: '02/12/2026',
         destaque: 'Equipamento Inicial, Loja (Mercado de Arton), Itens Superiores & Revisão do Wizard',

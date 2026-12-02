@@ -2,6 +2,23 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.6.0] — 2026-12-02
+### Novidades
+- **Roll20 Bridge v0.3.x com Macros Interativas de Magia:** macros de magia agora perguntam cada aprimoramento na hora da conjuração (quantidade para escaláveis, `Sim/Não` para efeitos fixos e `Truque`), calculando automaticamente o custo final em PM (com reduções de *Cura*, *Escola*, *Aspecto da Primavera* e *Versiculário*) e escalando dados, bônus fixo e bônus por dado (*Mago Branco*, *Aura Restauradora*).
+- **GIFs em Magias e Ataques no Roll20:** campo opcional de URL de GIF com prévia no `SpellDetailsModal` e no `AttackList`, incluindo seletor de posição **Acima / Abaixo** nas magias e renderização automática no chat do Roll20.
+- **Habilidades Interativas no Card (Versiculário & Aspecto da Primavera):** seletores clicáveis inline no `AbilityCard` com contador `X / Y` para preparar magias do dia, badge discreto no `SpellDetailsModal` e redução de PM sincronizada no backend, frontend e Roll20 Bridge.
+- **Mecânicas da Auditoria Conectadas:** *Líder Enérgico* (soma Carisma em Iniciativa), *Ostentação* (aumenta limite de itens vestidos de 4 para 5), *Abençoar Arma* (proficiência com a arma preferida da divindade), *Invenção Potente* (`+2` na CD de itens e engenhocas) e *Educação Privilegiada* (2 perícias de Nobre no catálogo de escolhas) — **1.376 testes** passando.
+
+### Melhorias de UI
+- **Layout da Ficha ampliado e alinhado:** container expandido para `1760px` (`340px / 1fr / 390px`), `EquipamentoCard` posicionado em grade 50/50 ao lado do `Grimório` com modal **Gerenciar Equipamento** e botão rápido `Equipar/Guardar`, e tabela de **Ataques** compactada sem barra de rolagem horizontal.
+- **Exportação organizada no Roll20:** `Fontes` e `Aprimoramentos ativos` formatados em listas com marcadores (`•`), destaque inline de bônus nas rolagens, resistências separadas (`Fortitude`, `Reflexos`, `Vontade`) e sincronização de `spell_configs`.
+
+### Correções
+- **Metadados técnicos nos cards de habilidades:** removida a exibição de chaves internas de `efeitos` como chips no `AbilityCard`, preservando apenas as escolhas reais do jogador e o badge discreto `Nv X`.
+- **Itens de 0,5 espaço (erro 422):** `Item.espaco` atualizado para `float`, permitindo salvar poções e itens leves sem falha de validação.
+
+---
+
 ## [2.5.0] — 2026-12-02
 ### Novidades
 - **Equipamento Inicial & Dinheiro (T20 JdA p. 140):** novo modal *Kit Inicial* (na Ficha e no Passo 7 do Wizard) com kit base (`Mochila` 0 esp., `Saco de dormir`, `Traje de viajante` 0 esp.), itens automáticos da Origem, armas e proteções conforme proficiências (incluindo exceção de Arcanista sem armadura), rolagem interativa **T$ 4d6** no 1º nível e valores oficiais da **Tabela 3-1** para níveis 2–20.
