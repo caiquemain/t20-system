@@ -814,14 +814,23 @@ async function fillRoll20(ficha, isMenace = false) {
         }
       }
 
+      const fontesListaDesc = fontesMagia.length
+        ? `\nFontes:\n${fontesMagia.map(f => `• ${destacarBonusInline(f)}`).join('\n')}\n`
+        : '';
+      const aprimAtivosListaDesc = aprimsAtivos.length
+        ? `\nAprimoramentos ativos:\n${aprimsAtivos.map(a => `• ${a}`).join('\n')}\n`
+        : '';
+
       const topoRolagem =
-        (gifMgMd && !gifAbaixo ? `${gifMgMd}\n` : '') +
+        (gifMgMd && !gifAbaixo ? `${gifMgMd}\n\n` : '') +
         (formulaEfetiva
           ? `${tipoRotulo} (${custoEfetivo} PM): [[${formulaComTags}]]\n` +
-            (fontesTexto ? `Fontes: ${fontesTexto}\n` : '') +
-            (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
+            fontesListaDesc +
+            aprimAtivosListaDesc +
             '\n'
-          : '');
+          : (aprimAtivosListaDesc
+              ? `Custo: ${custoEfetivo} PM\n${fontesListaDesc}${aprimAtivosListaDesc}\n`
+              : ''));
       const rodapeGif = gifMgMd && gifAbaixo ? `\n\n${gifMgMd}` : '';
 
       const aprimTxt = (mg.aprimoramentos || []).length
