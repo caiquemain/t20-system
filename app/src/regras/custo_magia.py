@@ -180,7 +180,8 @@ def calcular_custo_magia(ficha: Personagem, magia,
 
     # Foco em Magia (T20 JdA p.130): -1 PM cumulativo na magia escolhida
     for hab in ficha.habilidades:
-        if (hab.efeitos or {}).get("foco_em_magia") or (hab.nome or "") == "Foco em Magia":
+        ef_h = hab.efeitos or {}
+        if ef_h.get("foco_em_magia") or ef_h.get("foco_magia_reducao_pm") or (hab.nome or "") == "Foco em Magia":
             esc = hab.escolhas_aplicadas or {}
             alvo_foco = esc.get("magia") or esc.get("magia_escolhida") or esc.get("foco_magia")
             if alvo_foco and str(alvo_foco).strip().lower() == (magia.nome or "").strip().lower():

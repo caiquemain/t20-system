@@ -106,3 +106,19 @@ def test_educacao_privilegiada_no_catalogo_de_escolhas():
     cat = montar_catalogo_escolhas()
     assert "Educação Privilegiada" in cat["PODERES_COM_ESCOLHA"]
     assert len(cat["PODERES_COM_ESCOLHA"]["Educação Privilegiada"][0]["opcoes"]) > 0
+
+
+def test_foco_em_magia_reduz_1_pm_cumulativo():
+    hab_foco = Habilidade(
+        nome="Foco em Magia",
+        tipo="Poder Geral (Magia)",
+        fonte="T20 JdA",
+        efeitos={"foco_magia_reducao_pm": 1, "multiplo": True},
+        escolhas_aplicadas={"magia": "Bola de Fogo"},
+    )
+    magia = Magia(nome="Bola de Fogo", circulo=2, escola="Evocação", tipo="Arcana", custo_pm=3)
+    f = _ficha(classe="Arcanista", nivel=5, habilidades=[hab_foco])
+    custo = calcular_custo_magia(f, magia, aprimoramentos_pm=0)
+    assert custo.total == 2
+    assert any("Foco em Magia" in src.fonte for src in custo.fontes)
+

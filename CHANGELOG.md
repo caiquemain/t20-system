@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.6.1] — 2026-12-02
+### Novidades
+- **Foco em Magia (`−1 PM` cumulativo):** seletor clicável inline no `AbilityCard` (com suporte a múltiplas instâncias independentes), badge no `SpellDetailsModal`, reconhecimento da chave `foco_magia_reducao_pm` no backend/frontend e redução automática nas macros interativas do Roll20 Bridge.
+- **Especialização em Magia (`+2 CD` — Heróis de Arton):** seletor inline no `AbilityCard` (priorizando magias com *Foco em Magia*), badge + soma de `+2` na CD exibida no `SpellDetailsModal` e na macro de Resistência do Roll20 Bridge.
+- **Força da Natureza (`−2 PM` — Druida Nv 20):** redução integrada no cálculo dinâmico das macros do Roll20 Bridge (**1.377 testes** passando).
+
+---
+
 ## [2.6.0] — 2026-12-02
 ### Novidades
 - **Roll20 Bridge v0.3.x com Macros Interativas de Magia:** macros de magia agora perguntam cada aprimoramento na hora da conjuração (quantidade para escaláveis, `Sim/Não` para efeitos fixos e `Truque`), calculando automaticamente o custo final em PM (com reduções de *Cura*, *Escola*, *Aspecto da Primavera* e *Versiculário*) e escalando dados, bônus fixo e bônus por dado (*Mago Branco*, *Aura Restauradora*).

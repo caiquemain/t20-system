@@ -129,7 +129,7 @@ export function calcularCustoMagiaView(magia: any, ficha: any, pmExtras = 0) {
             total -= v;
             fontes.push({ label: `${hab.nome} (−${v} PM)`, valor: -v });
         }
-        if (ef.foco_em_magia || (hab.nome || '') === 'Foco em Magia') {
+        if (ef.foco_em_magia || ef.foco_magia_reducao_pm || (hab.nome || '') === 'Foco em Magia') {
             const alvoFoco = (ef.magia || ef.magia_escolhida || ef.foco_magia || '').trim().toLowerCase();
             if (alvoFoco && alvoFoco === nomeMagiaLow) {
                 total -= 1;

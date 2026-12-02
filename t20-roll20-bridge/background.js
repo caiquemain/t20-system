@@ -778,6 +778,34 @@ async function fillRoll20(ficha, isMenace = false) {
         fontesMagia.push(`Aspecto da Primavera (-${redPrimValor} PM)`);
       }
 
+      // Foco em Magia (T20 JdA): −1 PM cumulativo na magia escolhida
+      const redFocoValor = (ficha.habilidades || []).reduce((acc, h) => {
+        const efH = h.efeitos || {};
+        if (!(efH.foco_magia_reducao_pm || efH.foco_em_magia || h.nome === 'Foco em Magia')) return acc;
+        const escH = h.escolhas_aplicadas || {};
+        const alvoF = String(escH.magia || escH.magia_escolhida || escH.foco_magia || '').trim().toLowerCase();
+        return alvoF && alvoF === mgLow ? acc + Number(efH.foco_magia_reducao_pm || 1) : acc;
+      }, 0);
+      if (redFocoValor > 0) {
+        redTotal += redFocoValor;
+        fontesMagia.push(`Foco em Magia (-${redFocoValor} PM)`);
+      }
+
+      // Força da Natureza (Druida Nv 20): −2 PM em todas as magias
+      const habForcaNat = (ficha.habilidades || []).find(h => (h.efeitos || {}).forca_da_natureza || h.nome === 'Força da Natureza');
+      const redForcaNat = habForcaNat ? Number((habForcaNat.efeitos || {}).reducao_pm_magias || 2) : 0;
+      if (redForcaNat > 0) {
+        redTotal += redForcaNat;
+        fontesMagia.push(`Força da Natureza (-${redForcaNat} PM)`);
+      }
+
+      // Especialização em Magia (Heróis de Arton): +2 CD na magia escolhida
+      const temEspecMagia = (ficha.habilidades || []).some(h =>
+        h.nome === 'Especialização em Magia' &&
+        String((h.escolhas_aplicadas || {}).magia || (h.escolhas_aplicadas || {}).magia_escolhida || '').trim().toLowerCase() === mgLow
+      );
+      const cdEspecBonus = temEspecMagia ? 2 : 0;
+
       if (Number(redCura || 0) + Number(redEscola || 0) > 0) {
         fontesMagia.push(`Redução de custo: -${Number(redCura || 0) + Number(redEscola || 0)} PM`);
       }
@@ -961,7 +989,7 @@ async function fillRoll20(ficha, isMenace = false) {
         });
 
         // Monta expressão de custo em PM dinâmico
-        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0);
+        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0) + Number(redFocoValor || 0) + Number(redForcaNat || 0);
         const aprimPmTermos = aprimSpecs.map(s => {
           const q = usarQuery(s.label, s.opcoes);
           if (!s.escalavel) return q;
@@ -1042,6 +1070,12 @@ async function fillRoll20(ficha, isMenace = false) {
           fontesMacroLista.push(`Versiculário (-${redVersValor} PM aprim.)`);
         }
         const fontesMacroTexto = fontesMacroLista.map(destacarBonusInline).join(' · ');
+        const cdMacroExpr = combate.cd_magias != null
+          ? Number(combate.cd_magias) + cdEspecBonus
+          : (cdEspecBonus ? `@{cdtotal} + ${cdEspecBonus}` : '@{cdtotal}');
+        const cdFontesMacro = cdEspecBonus
+          ? [...cdFontesLista, `Especialização em Magia (+${cdEspecBonus})`]
+          : cdFontesLista;
 
         macrosParaCriar.push({
           name: `Magia: ${mg.nome}`,
@@ -1053,7 +1087,7 @@ async function fillRoll20(ficha, isMenace = false) {
             ` {{Custo=${custoMacroExpr} PM}}` +
             (formulaMacroExpr ? ` {{${tipoRotulo}=[[${formulaMacroExpr}]]}}` : '') +
             (fontesMacroTexto ? ` {{Fontes=${fontesMacroTexto}}}` : '') +
-            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${combate.cd_magias ?? '@{cdtotal}'}]]${cdFontesLista.length ? ` (${cdFontesLista.map(destacarBonusInline).join(', ')})` : ''}}}` : '') +
+            (temResistencia ? ` {{Resistência=${mg.resistencia} — CD [[${cdMacroExpr}]]${cdFontesMacro.length ? ` (${cdFontesMacro.map(destacarBonusInline).join(', ')})` : ''}}}` : '') +
             (gifMgMd && gifAbaixo ? ` {{=${gifMgMd}}}` : ''),
         });
       }

@@ -15,6 +15,23 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.6.1',
+        data: '02/12/2026',
+        destaque: 'Foco em Magia, Especialização em Magia & Força da Natureza na Ficha e no Roll20',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Seletor Inline e Roll20 para Foco em Magia (−1 PM cumulativo)',
+                detalhe: 'Escolha a magia diretamente no card de Foco em Magia (com suporte a múltiplas instâncias independentes), com badge nos detalhes da magia e redução automática nas macros interativas do Roll20.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Especialização em Magia (+2 CD) e Força da Natureza (−2 PM)',
+                detalhe: 'Seletor inline no card para Especialização em Magia (somando +2 na CD da ficha e do Roll20) e redução de −2 PM de Força da Natureza conectada às macros do Roll20 (1.377 testes).',
+            },
+        ],
+    },
+    {
         versao: 'v2.6.0',
         data: '02/12/2026',
         destaque: 'Roll20 Bridge Interativo, GIFs em Magias/Ataques, Habilidades Interativas & Layout 1760px',

@@ -40,10 +40,19 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
         resistencia_rd_escolha: 'Ascendência',
     };
 
-    // Seletor interativo de magias preparadas (Versiculário / Aspecto da Primavera)
+    // Seletor interativo de magias (Versiculário / Aspecto da Primavera / Foco em Magia / Especialização em Magia)
     const ehVersiculario = Boolean((efeitos as any).versiculario_pm_aprimoramento || habilidade.nome === 'Versiculário');
     const ehAspectoPrimavera = Boolean((efeitos as any).reducao_pm_magias_escolhidas || habilidade.nome === 'Aspecto da Primavera');
-    const chaveMagiasSel = ehVersiculario ? 'magias_versiculario' : ehAspectoPrimavera ? 'magias_aspecto_primavera' : null;
+    const ehFocoEmMagia = Boolean((efeitos as any).foco_magia_reducao_pm || (efeitos as any).foco_em_magia || habilidade.nome === 'Foco em Magia');
+    const ehEspecializacaoMagia = habilidade.nome === 'Especialização em Magia';
+    const ehSeletorUnico = ehFocoEmMagia || ehEspecializacaoMagia;
+    const chaveMagiasSel = ehVersiculario
+        ? 'magias_versiculario'
+        : ehAspectoPrimavera
+            ? 'magias_aspecto_primavera'
+            : ehSeletorUnico
+                ? 'magia'
+                : null;
     const limiteMagiasSel = (() => {
         if (ehVersiculario) {
             const intVal = Number(ficha?.atributos?.inteligencia ?? 1);
@@ -55,32 +64,55 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
             const carVal = Number(ficha?.atributos?.carisma ?? 1);
             return Math.max(1, carVal);
         }
+        if (ehSeletorUnico) return 1;
         return 0;
     })();
-    const magiasSelecionadas: string[] = chaveMagiasSel && Array.isArray((escolhas as any)[chaveMagiasSel])
-        ? (escolhas as any)[chaveMagiasSel]
-        : [];
+    const magiasSelecionadas: string[] = (() => {
+        if (!chaveMagiasSel) return [];
+        const raw = (escolhas as any)[chaveMagiasSel];
+        if (ehSeletorUnico) {
+            const s = String(raw || (escolhas as any).magia_escolhida || (escolhas as any).foco_magia || '').trim();
+            return s ? [s] : [];
+        }
+        return Array.isArray(raw) ? raw : [];
+    })();
+
+    const magiasComFoco: string[] = (ficha?.habilidades || [])
+        .filter((h: any) => (h.efeitos || {}).foco_magia_reducao_pm || (h.efeitos || {}).foco_em_magia || h.nome === 'Foco em Magia')
+        .map((h: any) => String((h.escolhas_aplicadas || {}).magia || (h.escolhas_aplicadas || {}).magia_escolhida || (h.escolhas_aplicadas || {}).foco_magia || '').trim())
+        .filter(Boolean);
+    const magiasParaEscolher: string[] = ehEspecializacaoMagia && magiasComFoco.length > 0
+        ? Array.from(new Set(magiasComFoco))
+        : magiasConhecidas;
 
     const handleToggleMagiaPreparada = (nomeMagia: string) => {
         if (!chaveMagiasSel || !updateFicha) return;
         const todasHabs: any[] = (habilidade as any)._ficha_habilidades || ficha?.habilidades || [];
         const jaTem = magiasSelecionadas.includes(nomeMagia);
-        let novasLista: string[];
-        if (jaTem) {
-            novasLista = magiasSelecionadas.filter(m => m !== nomeMagia);
+        let novoValor: any;
+        if (ehSeletorUnico) {
+            novoValor = jaTem ? '' : nomeMagia;
         } else {
-            if (magiasSelecionadas.length >= limiteMagiasSel) return;
-            novasLista = [...magiasSelecionadas, nomeMagia];
+            if (jaTem) {
+                novoValor = magiasSelecionadas.filter(m => m !== nomeMagia);
+            } else {
+                if (magiasSelecionadas.length >= limiteMagiasSel) return;
+                novoValor = [...magiasSelecionadas, nomeMagia];
+            }
         }
+        const temRefExata = todasHabs.some((h: any) => h === habilidade);
+        let jaAtualizou = false;
         const novasHabs = todasHabs.map((h: any) => {
-            if (h.nome !== habilidade.nome) return h;
-            return {
-                ...h,
-                escolhas_aplicadas: {
-                    ...(h.escolhas_aplicadas || {}),
-                    [chaveMagiasSel]: novasLista,
-                },
-            };
+            const ehAlvo = temRefExata ? (h === habilidade) : (!jaAtualizou && h.nome === habilidade.nome);
+            if (!ehAlvo) return h;
+            jaAtualizou = true;
+            const escAtual = { ...(h.escolhas_aplicadas || {}) };
+            if (ehSeletorUnico && !novoValor) {
+                delete escAtual[chaveMagiasSel];
+            } else {
+                escAtual[chaveMagiasSel] = novoValor;
+            }
+            return { ...h, escolhas_aplicadas: escAtual };
         });
         updateFicha({ habilidades: novasHabs }, true);
     };
@@ -98,6 +130,7 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
     };
     const chavesEscolha = Object.keys(escolhas).filter(chave => {
         if (chave === 'magias_versiculario' || chave === 'magias_aspecto_primavera') return false;
+        if (ehSeletorUnico && (chave === 'magia' || chave === 'magia_escolhida' || chave === 'foco_magia')) return false;
         // Gatilhos de escolha nunca são escolhas reais — EXCETO quando o
         // gatilho é numérico (quantidade) e o valor salvo é string
         // (escolha real), ex.: poder_escolha=1 + "Lobo Solitário"
@@ -117,6 +150,14 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
         }
         return true;
     });
+
+    const tituloSeletorMagias = ehVersiculario
+        ? 'Magias no Versiculário (−1 PM em aprimoramentos)'
+        : ehAspectoPrimavera
+            ? 'Magias do Aspecto (−1 PM ao lançar)'
+            : ehFocoEmMagia
+                ? 'Magia com Foco em Magia (−1 PM cumulativo)'
+                : 'Magia com Especialização (+2 na CD)';
 
     return (
         <div style={{ background: '#1e1e1e', borderRadius: '8px', marginBottom: '10px', border: '1px solid #333', overflow: 'hidden' }}>
@@ -138,19 +179,19 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: '0.78rem' }}>
                             <span style={{ color: '#ce93d8', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                 <T20Icon name="grimorio" size={13} color="#ce93d8" />
-                                {ehVersiculario ? 'Magias no Versiculário (−1 PM em aprimoramentos)' : 'Magias do Aspecto (−1 PM ao lançar)'}
+                                {tituloSeletorMagias}
                             </span>
                             <span style={{ color: magiasSelecionadas.length >= limiteMagiasSel ? '#81c784' : '#ffd700', fontWeight: 700 }}>
                                 {magiasSelecionadas.length} / {limiteMagiasSel}
                             </span>
                         </div>
-                        {magiasConhecidas.length === 0 ? (
+                        {magiasParaEscolher.length === 0 ? (
                             <span style={{ fontSize: '0.78rem', color: '#888' }}>Adicione magias ao Grimório para selecioná-las aqui.</span>
                         ) : (
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                {magiasConhecidas.map(nomeM => {
+                                {magiasParaEscolher.map(nomeM => {
                                     const ativa = magiasSelecionadas.includes(nomeM);
-                                    const bloqueada = !ativa && magiasSelecionadas.length >= limiteMagiasSel;
+                                    const bloqueada = !ehSeletorUnico && !ativa && magiasSelecionadas.length >= limiteMagiasSel;
                                     return (
                                         <button
                                             key={nomeM}
