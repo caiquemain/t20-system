@@ -845,14 +845,6 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     </div>
 
                     <div className="col-inventory">
-                        <EquipamentoCard
-                            inventario={ficha.inventario}
-                            dadosEquipamentos={dadosEquipamentos}
-                            onUpdateInventario={handleUpdateInventario}
-                            ficha={ficha}
-                            dadosOrigens={dadosOrigens}
-                            dadosClasses={dadosClasses}
-                        />
                         <AttackList
                             ataques={(ficha.combate.ataques || []).map((a: any) => ({ ...a, teste: a.teste || '—' }))}
                             cdMagiasCalc={ficha.combate.cd_magias_calc}
@@ -881,14 +873,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                 }
                             }}
                         />
-                        <div className="section-card" style={{ marginTop: '25px' }}>
+                        <div className="section-card" style={{ marginTop: '20px' }}>
                             <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 Habilidades
                                 <button className="btn-toggle-racial" style={{ width: 'auto', padding: '4px 10px', fontSize: '0.8rem', margin: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }} onClick={montarHabilidadesParaPanel}>
                                     <T20Icon name="config" size={13} /> Configurar
                                 </button>
                             </h3>
-                            <div style={{ maxHeight: '500px', overflowY: 'auto', paddingRight: '5px' }}>
+                            <div style={{ maxHeight: '620px', overflowY: 'auto', paddingRight: '5px' }}>
                                 {ficha.habilidades.map((hab, i) => (
                                     <AbilityCard
                                         key={`${hab.nome}-${i}`}
@@ -906,6 +898,16 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
 
                     <div className="col-skills">
                         <SkillList ficha={ficha} dadosClasses={dadosClasses} updateFicha={updateFicha} listaTodasPericias={listaTodasPericias} />
+                        <div style={{ marginTop: 20 }}>
+                            <EquipamentoCard
+                                inventario={ficha.inventario}
+                                dadosEquipamentos={dadosEquipamentos}
+                                onUpdateInventario={handleUpdateInventario}
+                                ficha={ficha}
+                                dadosOrigens={dadosOrigens}
+                                dadosClasses={dadosClasses}
+                            />
+                        </div>
                     </div>
                 </div>
             )}
