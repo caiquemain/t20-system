@@ -463,6 +463,22 @@ def inicializar_pericias(ficha: Personagem):
     for _sit_p in _bonus_pericias_sit(ficha):
         bonus_condicional.setdefault(_sit_p["pericia"], []).append(_sit_p)
 
+    # Melhorias de itens equipados (T20 JdA p.164-166): Banhado a ouro, Cravejado de gemas, Macabro, Selada
+    for _it_m in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if not _it_m.equipado or (getattr(_it_m, "condicao", None) or "").strip() == "Destruído":
+            continue
+        _mels = set(getattr(_it_m, "melhorias", None) or [])
+        if "Banhado a ouro" in _mels:
+            detalhamento_bonus.setdefault("Diplomacia", []).append({"fonte": f"Banhado a ouro ({_it_m.nome})", "valor": 2})
+        if "Cravejado de gemas" in _mels:
+            detalhamento_bonus.setdefault("Enganação", []).append({"fonte": f"Cravejado de gemas ({_it_m.nome})", "valor": 2})
+        if "Macabro" in _mels:
+            detalhamento_bonus.setdefault("Intimidação", []).append({"fonte": f"Macabro ({_it_m.nome})", "valor": 2})
+            detalhamento_bonus.setdefault("Diplomacia", []).append({"fonte": f"Macabro ({_it_m.nome})", "valor": -2})
+        if "Selada" in _mels:
+            for _res_p in ("Fortitude", "Reflexos", "Vontade"):
+                detalhamento_bonus.setdefault(_res_p, []).append({"fonte": f"Selada ({_it_m.nome})", "valor": 1})
+
     # 3. Lista de Perícias Treinadas/Extras
     pericias_extras: List[str] = []
 

@@ -392,6 +392,8 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
         if not cat:
             continue
         tipo_arm = cat.get("tipo_armadura")
+        mels_it = set(getattr(item, "melhorias", None) or [])
+        mat_it = (getattr(item, "material_especial", None) or "").strip()
         if tipo_arm in ["Leve", "Pesada", "Escudo"]:
             bonus_def = cat.get("bonus_defesa", 0)
             if bonus_def > 0:
@@ -400,12 +402,37 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                     categoria="Equipamento",
                     valor=bonus_def
                 )
+            if "Reforçada" in mels_it:
+                defesa_calc.adicionar_bonus(
+                    fonte=f"Melhoria Reforçada ({item.nome})",
+                    categoria="Equipamento",
+                    valor=1,
+                )
+            if tipo_arm == "Pesada" and mod_des > 0:
+                if mat_it == "Mitral":
+                    defesa_calc.adicionar_bonus(
+                        fonte=f"Material Mitral ({item.nome})",
+                        categoria="Equipamento",
+                        valor=min(mod_des, 2),
+                    )
+                elif "Delicada" in mels_it:
+                    defesa_calc.adicionar_bonus(
+                        fonte=f"Melhoria Delicada ({item.nome})",
+                        categoria="Equipamento",
+                        valor=1,
+                    )
             if cond_item == "Avariado":
                 defesa_calc.adicionar_bonus(
                     fonte=f"Avariado: {item.nome}",
                     categoria="Condição de Item",
                     valor=-5
                 )
+        if "Vigilante" in mels_it and cat.get("subcategoria") == "Esotérico":
+            defesa_calc.adicionar_bonus(
+                fonte=f"Melhoria Vigilante ({item.nome})",
+                categoria="Equipamento",
+                valor=2,
+            )
 
     qtd_tormenta = sum(
         1 for h in ficha.habilidades if h.tipo and "Tormenta" in h.tipo)
@@ -851,12 +878,13 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
             fonte="Poder: Fuga Formidável", categoria="Poder", valor=3
         )
 
-    # Armadura pesada vestida: -3m deslocamento (respeita imunidade e Armadura de quitina)
+    # Armadura pesada vestida: -3m deslocamento (respeita imunidade, Armadura de quitina e Mitral)
     usa_pesada_com_pen_mov = any(
         item.equipado
         and (getattr(item, "condicao", None) or "").strip() != "Destruído"
         and (catalogo_do_item(item.nome) or {}).get("tipo_armadura") == "Pesada"
         and not (catalogo_do_item(item.nome) or {}).get("sem_penalidade_deslocamento")
+        and (getattr(item, "material_especial", None) or "").strip() != "Mitral"
         for item in ficha.inventario.equipamentos
     )
     if usa_pesada_com_pen_mov:
@@ -1752,6 +1780,23 @@ def calcular_reducoes_dano(ficha: Personagem):
                     bonus_dano_geral += dano_base + extra * passo
             else:
                 bonus_dano_geral += dano_base
+
+    # Materiais especiais em armaduras/escudos equipados (T20 JdA p.166-167): Adamante (RD 2/5), Gelo Eterno (fogo 5/10)
+    for it_rd in (ficha.inventario.equipamentos or []):
+        if not it_rd.equipado or (getattr(it_rd, "condicao", None) or "").strip() == "Destruído":
+            continue
+        mat_rd = (getattr(it_rd, "material_especial", None) or "").strip()
+        if mat_rd not in ("Adamante", "Gelo Eterno"):
+            continue
+        cat_rd = catalogo_do_item(it_rd.nome) or {}
+        t_arm_rd = cat_rd.get("tipo_armadura")
+        if t_arm_rd in ("Leve", "Pesada", "Escudo"):
+            if mat_rd == "Adamante":
+                val_rd = 5 if t_arm_rd == "Pesada" else 2
+                lista_rd.append(f"geral {val_rd}")
+            else:
+                val_rd = 10 if t_arm_rd == "Pesada" else 5
+                lista_rd.append(f"fogo {val_rd}")
 
     if rd_armadura_pesada_total > 0:
         lista_rd.append(f"geral {rd_armadura_pesada_total}")

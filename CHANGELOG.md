@@ -2,6 +2,19 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.5.0] — 2026-12-02
+### Novidades
+- **Equipamento Inicial & Dinheiro (T20 JdA p. 140):** novo modal *Kit Inicial* (na Ficha e no Passo 7 do Wizard) com kit base (`Mochila` 0 esp., `Saco de dormir`, `Traje de viajante` 0 esp.), itens automáticos da Origem, armas e proteções conforme proficiências (incluindo exceção de Arcanista sem armadura), rolagem interativa **T$ 4d6** no 1º nível e valores oficiais da **Tabela 3-1** para níveis 2–20.
+- **Mercado de Arton (Loja) separado de Loot/Recompensas:** novo modal de **Loja** com compra de itens, **Forja** (compra de melhorias e materiais especiais pagando a diferença das Tabelas 3-7 e 3-9), venda pela metade do preço (T20 p. 140), modificadores de Barganha/Mercado e conversão automática entre `TO`, `T$` e `TC` — mantendo **+ Adicionar** e a edição de melhorias sem custo para tesouros encontrados em aventura.
+- **Itens Superiores & Materiais Especiais (Tabelas 3-7, 3-8 e 3-9):** até 4 melhorias e material especial por item com cálculo automático de ataque, dano, passo de dano, margem/multiplicador de crítico, Defesa, penalidade de armadura, deslocamento, RD, CD/limite de PM de magias e perícias.
+- **Regras de Carga e Moedas (T20 JdA p. 141):** painel editável de moedas `TC / T$ / TO` com cálculo automático de 1 espaço a cada 1.000 moedas, além dos contadores de itens empunhados (`X/2`) e vestidos (`Y/4`).
+
+### Correções
+- **Wizard (Nível 2+ e Classes Variantes):** sincronizado `cabecalho.nivel_total` ao alterar o nível no Passo 3, exibidas as habilidades automáticas da classe desbloqueadas até o nível escolhido, liberados poderes de classes variantes (`variante_de`), poderes repetíveis, preservação de `escolhas_aplicadas`, remoção de slots e limite correto de 2+ Poderes Concedidos para Clérigo/Frade/Paladino/Druida e Fundamentalistas.
+- **Alinhamento de checkboxes e ícones:** corrigido o CSS global de `<input type="checkbox">` que distorcia modais de lista e padronizados todos os botões do inventário com ícones `T20Icon`.
+
+---
+
 ## [2.4.0] — 2026-12-01
 ### Novidades
 - **Guia de Deuses Menores:** os 60 Deuses Menores e seus poderes concedidos agora podem ser escolhidos diretamente no modal de Devoção (Ficha e Wizard) pelo checkbox *Incluir Deuses Menores*, com regras oficiais de Status Divino (limite de círculo para conjuradores divinos e `+min(nível, 1 + Status)` PM para classes divinas).

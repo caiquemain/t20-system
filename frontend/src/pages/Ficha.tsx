@@ -847,6 +847,9 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             inventario={ficha.inventario}
                             dadosEquipamentos={dadosEquipamentos}
                             onUpdateInventario={handleUpdateInventario}
+                            ficha={ficha}
+                            dadosOrigens={dadosOrigens}
+                            dadosClasses={dadosClasses}
                         />
                         <AttackList
                             ataques={(ficha.combate.ataques || []).map((a: any) => ({ ...a, teste: a.teste || '—' }))}

@@ -23,6 +23,7 @@ export interface WizardStepProps {
     dadosPoderesConcedidos: any;
     dadosHabilidadesRaciais: any;
     dadosEscolhas?: any;
+    dadosEquipamentos?: any;
     
     // Funções de regra de negócio
     handleAtributoBaseChange: (key: string, valorStr: string) => void;

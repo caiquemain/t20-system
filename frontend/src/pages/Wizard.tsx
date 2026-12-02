@@ -55,7 +55,7 @@ function Wizard() {
     // Dados estáticos
     listaRacas, listaClasses, listaOrigens, listaTodasPericias,
     listaPoderes, listaDeuses,
-    dadosRacas, dadosClasses, dadosOrigens, dadosHabilidadesClasse,
+    dadosRacas, dadosClasses, dadosOrigens, dadosEquipamentos, dadosHabilidadesClasse,
     dadosMagias, dadosHabilidades, dadosDeuses, dadosPoderesConcedidos,
     dadosHabilidadesRaciais, dadosEscolhas,
     // Funções de regra
@@ -106,7 +106,7 @@ function Wizard() {
       // Dados estáticos
       listaRacas, listaClasses, listaOrigens, listaTodasPericias,
       listaPoderes, listaDeuses,
-      dadosRacas, dadosClasses, dadosOrigens, dadosHabilidadesClasse,
+      dadosRacas, dadosClasses, dadosOrigens, dadosEquipamentos, dadosHabilidadesClasse,
       dadosMagias, dadosHabilidades, dadosDeuses, dadosPoderesConcedidos,
       dadosHabilidadesRaciais, dadosEscolhas,
       // Funções

@@ -49,9 +49,18 @@ def mod_atributo(ficha: Personagem, chave: str) -> int:
 
 def espacos_item(item, inventario_organizado: bool = False) -> float:
     """Espaços de um item (catálogo sobrepõe item.espaco), vezes quantidade.
+    T20 JdA p.141: Mochila e Traje de viajante não ocupam espaço; Discreto reduz 1 espaço (mín 1).
     Com Inventário Organizado (T20 p.130), itens de 0,5 espaço passam a ocupar 0,25."""
+    nome_low = (item.nome or "").strip().lower()
+    if nome_low in ("mochila", "traje de viajante"):
+        return 0.0
     cat = catalogo_do_item(item.nome)
     esp = float(cat.get("espacos", item.espaco) if cat else item.espaco)
+    mels = set(getattr(item, "melhorias", None) or [])
+    if "Discreto" in mels and esp > 1:
+        esp = max(1.0, esp - 1.0)
+    if (getattr(item, "material_especial", None) or "").strip() == "Mitral" and esp > 1:
+        esp = max(1.0, esp - 1.0)
     if inventario_organizado and esp == 0.5:
         esp = 0.25
     return esp * max(1, item.qtd)
@@ -337,6 +346,20 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             bonus_atq_item += ba_arma
             atq_fontes.append(f"Bônus na arma: {ba_arma:+d}")
 
+        mels_item = list(getattr(item, "melhorias", None) or [])
+        mels_set = set(mels_item)
+        mat_item = (getattr(item, "material_especial", None) or "").strip()
+
+        # Melhorias de ataque (T20 JdA p.164-165): Certeira (+1) / Pungente (+2 total, substitui Certeira)
+        if "Pungente" in mels_set:
+            bonus_atq_item += 2
+            atq_fontes.append("Melhoria (Pungente): +2")
+            especial.append("Pungente (+2 ataque)")
+        elif "Certeira" in mels_set:
+            bonus_atq_item += 1
+            atq_fontes.append("Melhoria (Certeira): +1")
+            especial.append("Certeira (+1 ataque)")
+
         if "desbalanceada" in cat.get("habilidades", []):
             bonus_atq_item -= 2
             atq_fontes.append("Desbalanceada: -2")
@@ -352,37 +375,83 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         bonus_atq_str = f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item)
         atq_fontes.append(f"Total: {bonus_atq_str}")
 
+        # Melhorias de dano: Cruel (+1) / Atroz (+2 total, substitui Cruel) + Materiais Especiais
         dano_orig_arma = cat.get("dano") or "-"
         dano_base_arma = dano_orig_arma
         dano_fontes_arma = [f"Dado base ({item.nome}): {dano_orig_arma}"]
         tamanho_char = (getattr(ficha.descricao, "tamanho", None) or "Médio").strip()
         delta_tam = {"Minúsculo": -1, "Pequeno": 0, "Médio": 0, "Grande": 1, "Enorme": 2, "Colossal": 3}.get(tamanho_char, 0)
-        if delta_tam != 0 and dano_base_arma != "-":
+        passo_extra_arma = delta_tam + (1 if mat_item == "Adamante" else 0)
+        if passo_extra_arma != 0 and dano_base_arma != "-":
             import re as _re_tam
             from .situacionais import _subir_passo_dano
             m_tam = _re_tam.match(r"^(\d+d\d+)(.*)$", dano_base_arma.strip())
             if m_tam:
-                novo_d = _subir_passo_dano(m_tam.group(1), delta_tam)
+                novo_d = _subir_passo_dano(m_tam.group(1), passo_extra_arma)
                 if novo_d != m_tam.group(1):
                     dano_base_arma = f"{novo_d}{m_tam.group(2)}"
-                    dano_fontes_arma.append(f"Tamanho ({tamanho_char}, {delta_tam:+d} passo): {m_tam.group(1)} → {novo_d}")
+                    if delta_tam != 0:
+                        dano_fontes_arma.append(f"Tamanho ({tamanho_char}, {delta_tam:+d} passo)")
+                    if mat_item == "Adamante":
+                        dano_fontes_arma.append("Material (Adamante): +1 passo")
+                        especial.append("Adamante (+1 passo de dano)")
 
-        dano_final_arma = f"{dano_base_arma}+{bonus_dano_arma}" if bonus_dano_arma and cat.get("dano") else dano_base_arma
+        if "Atroz" in mels_set:
+            bonus_dano_arma += 2
+            dano_fontes_arma.append("Melhoria (Atroz): +2")
+            especial.append("Atroz (+2 dano)")
+        elif "Cruel" in mels_set:
+            bonus_dano_arma += 1
+            dano_fontes_arma.append("Melhoria (Cruel): +1")
+            especial.append("Cruel (+1 dano)")
+        if mat_item == "Gelo Eterno":
+            bonus_dano_arma += 2
+            dano_fontes_arma.append("Material (Gelo Eterno): +2 frio")
+            especial.append("Gelo Eterno (+2 dano de frio)")
+        if mat_item == "Aço-Rubi":
+            especial.append("Aço-Rubi (ignora 10 RD e imunidade a crítico de lefeu)")
+
+        extra_dado_mat = "+1d6" if mat_item == "Matéria Vermelha" else ""
+        if extra_dado_mat:
+            dano_fontes_arma.append("Material (Matéria Vermelha): +1d6")
+            especial.append("Matéria Vermelha (+1d6 dano)")
+
+        dano_final_arma = dano_base_arma
+        if dano_base_arma != "-":
+            if extra_dado_mat:
+                dano_final_arma = f"{dano_final_arma}{extra_dado_mat}"
+            if bonus_dano_arma:
+                dano_final_arma = f"{dano_final_arma}+{bonus_dano_arma}"
         for esp_item in especial:
-            if "dano" in esp_item.lower():
+            if "dano" in esp_item.lower() and not any(k in esp_item for k in ("Atroz", "Cruel", "Adamante", "Gelo Eterno", "Matéria Vermelha")):
                 dano_fontes_arma.append(esp_item)
-        if bonus_dano_arma and len(dano_fontes_arma) == 1:
-            dano_fontes_arma.append(f"Bônus de dano: +{bonus_dano_arma}")
         dano_fontes_arma.append(f"Total: {dano_final_arma}")
 
+        # Crítico: Precisa (+1 margem), Maciça (+1 multiplicador), Mitral (+1 margem)
         critico_base = cat.get("critico") or "-"
+        critico_final = critico_base
         critico_fontes_arma = [f"Base ({item.nome}): {critico_base}"] if critico_base != "-" else []
+        margem_mel = (1 if "Precisa" in mels_set else 0) + (1 if mat_item == "Mitral" else 0)
+        mult_mel = 1 if "Maciça" in mels_set else 0
+        if (margem_mel or mult_mel) and critico_base != "-":
+            from .situacionais import _ajustar_critico
+            critico_final = _ajustar_critico(critico_base, margem_mel, mult_mel)
+            if "Precisa" in mels_set:
+                critico_fontes_arma.append("Melhoria (Precisa): +1 margem")
+                especial.append("Precisa (+1 margem)")
+            if mat_item == "Mitral":
+                critico_fontes_arma.append("Material (Mitral): +1 margem")
+                especial.append("Mitral (+1 margem)")
+            if "Maciça" in mels_set:
+                critico_fontes_arma.append("Melhoria (Maciça): +1 multiplicador")
+                especial.append("Maciça (+1 multiplicador)")
+            critico_fontes_arma.append(f"Total: {critico_final}")
 
         ataques.append(Ataque(
             nome=item.nome,
             bonus_ataque=bonus_atq_str,
             dano=dano_final_arma,
-            critico=critico_base,
+            critico=critico_final,
             tipo=cat.get("tipo") or "-",
             alcance=cat.get("alcance") or "Curto",
             teste=teste,
@@ -416,7 +485,18 @@ def calcular_penalidade_armadura(ficha: Personagem) -> int:
         # Armadura vestida (tipo_armadura: Leve/Pesada/Escudo)
         tipo_arm = cat.get("tipo_armadura")
         if tipo_arm in ["Leve", "Pesada", "Escudo"]:
-            pen += abs(cat.get("penalidade_armadura", 0))
+            pen_item = abs(cat.get("penalidade_armadura", 0))
+            mels = set(getattr(item, "melhorias", None) or [])
+            mat = (getattr(item, "material_especial", None) or "").strip()
+            if "Reforçada" in mels:
+                pen_item += 1
+            if "Sob medida" in mels:
+                pen_item -= 2
+            elif "Ajustada" in mels:
+                pen_item -= 1
+            if mat == "Mitral":
+                pen_item -= 2
+            pen += max(0, pen_item)
         elif (item.nome or "").strip().lower() == "casaco longo":
             pen += 2
     # Penalidade de armadura intrínseca de habilidades (ex.: Chassi do Golem, Peças Metálicas do Yidishan)

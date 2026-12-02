@@ -15,6 +15,43 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.5.0',
+        data: '02/12/2026',
+        destaque: 'Equipamento Inicial, Loja (Mercado de Arton), Itens Superiores & Revisão do Wizard',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Equipamento Inicial & Rolagem T$ 4d6 / Tabela 3-1',
+                detalhe: 'Modal Kit Inicial (na Ficha e no Wizard) com Mochila/Traje (0 esp.), itens da Origem, armas e proteções por proficiência (exceção Arcanista), rolagem T$ 4d6 no 1º nível e tabela oficial para níveis 2–20.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Sistema de Loja (Mercado de Arton) separado de Loot',
+                detalhe: 'Compre itens, encomende melhorias na Forja (pagando a diferença das Tabelas 3-7 e 3-9) ou venda por 50% com conversão automática de TO/T$/TC e Barganha — mantendo "+ Adicionar" sem custo para tesouros.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Itens Superiores & Materiais Especiais (Tabelas 3-7 a 3-9)',
+                detalhe: 'Configure até 4 melhorias e material especial por item com impacto automático em ataque, dano, passo de dano, crítico, Defesa, penalidade, deslocamento, RD, CD/limite de PM e perícias (1.370 testes).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Painel editável de moedas TC/T$/TO e limites de uso',
+                detalhe: 'Edição direta de Tibares (1 espaço por 1.000 moedas) e contadores de itens empunhados (2) e vestidos (4) conforme T20 JdA p. 141.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Revisão completa do Wizard (Nível 2+, Variantes & Concedidos)',
+                detalhe: 'Nível inicial sincronizado com nivel_total, exibição de habilidades automáticas por nível, suporte a classes variantes, poderes repetíveis, preservação de escolhas e 2+ Poderes Concedidos para classes divinas.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Layout de modais de equipamento e ícones padronizados',
+                detalhe: 'Corrigido o estiramento global de checkboxes nos modais, reorganizado o seletor de melhorias em grid de 2 colunas e padronizados todos os botões com T20Icon.',
+            },
+        ],
+    },
+    {
         versao: 'v2.4.0',
         data: '01/12/2026',
         destaque: 'Validação Total dos 6 Livros, Deuses Menores & Correções de Combate',
