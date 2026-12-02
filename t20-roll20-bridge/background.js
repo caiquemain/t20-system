@@ -106,28 +106,86 @@ async function fillRoll20(ficha, isMenace = false) {
     return `${parseInt(m[1], 10) * Math.max(2, mult)}d${m[2]}`;
   };
 
-  // Helper: gerencia Token Actions / Macros em character.abilities (preserva macros manuais do jogador)
+  // Helper: gerencia Token Actions em character.abilities E Macros na aba Coleção > Macros (player.macros)
   const BRIDGE_TAG = '[T20-BRIDGE]';
   let macrosCriadas = 0;
-  const syncAbilities = async (macros) => {
-    if (!character.abilities) return;
-    await new Promise(res => character.abilities.fetch({ success: res, error: res }));
-    // Remove apenas abilities criadas anteriormente pelo bridge
-    const antigas = character.abilities.models.filter(ab =>
-      String(ab.get('description') || '').includes(BRIDGE_TAG)
-    );
-    antigas.forEach(ab => { try { ab.destroy(); } catch (e) {} });
-    macros.forEach(m => {
-      try {
-        character.abilities.create({
-          name: m.name,
-          action: m.action,
-          istokenaction: m.istokenaction !== false,
-          description: BRIDGE_TAG,
+  const slugifyMacro = str =>
+    String(str || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '')
+      .slice(0, 28) || 'Macro';
+
+  const syncAbilities = async (macros, nomePersonagem) => {
+    // 1. Character Abilities (Token Actions — aparecem ao selecionar o token)
+    if (character.abilities) {
+      await new Promise(res => character.abilities.fetch({ success: res, error: res }));
+      const antigas = character.abilities.models.filter(ab =>
+        String(ab.get('description') || '').includes(BRIDGE_TAG)
+      );
+      antigas.forEach(ab => { try { ab.destroy(); } catch (e) {} });
+      macros.forEach(m => {
+        try {
+          character.abilities.create({
+            name: m.name,
+            action: m.action,
+            istokenaction: m.istokenaction !== false,
+            description: BRIDGE_TAG,
+          });
+          macrosCriadas++;
+        } catch (e) {}
+      });
+    }
+
+    // 2. Aba Macros (Coleção > Macros + Barra de Acesso Rápido)
+    try {
+      const players = window.Campaign?.players;
+      const myPlayer =
+        (window.d20_player_id && players?.get(window.d20_player_id)) ||
+        players?.models?.find(p => p.macros) ||
+        null;
+      if (myPlayer && myPlayer.macros) {
+        const prefixo = slugifyMacro(nomePersonagem || 'T20') + '-';
+        const antigasPlayer = myPlayer.macros.models.filter(mc =>
+          String(mc.get('name') || '').startsWith(prefixo)
+        );
+        antigasPlayer.forEach(mc => { try { mc.destroy(); } catch (e) {} });
+
+        const novosIdsBar = [];
+        macros.forEach(m => {
+          const macroName = prefixo + slugifyMacro(m.name.replace(/^(Atq|Magia):\s*/i, ''));
+          // Na aba Macros global, @{character_name} não resolve sem prefixo do personagem,
+          // então substituímos @{attr} por @{NomePersonagem|attr}
+          const charRef = String(nomePersonagem || '').replace(/\|/g, '');
+          const actionGlobal = charRef
+            ? m.action.replace(/@\{([^|}]+)\}/g, `@{${charRef}|$1}`)
+            : m.action;
+          const created = myPlayer.macros.create({
+            name: macroName,
+            action: actionGlobal,
+            visibleto: '',
+            istokenaction: false,
+          });
+          if (created && created.id) {
+            novosIdsBar.push(`${myPlayer.id}|${created.id}`);
+          }
         });
-        macrosCriadas++;
-      } catch (e) {}
-    });
+
+        // Adiciona na barra de acesso rápido preservando macros de outros personagens
+        if (novosIdsBar.length && typeof myPlayer.get === 'function') {
+          const antigaBar = String(myPlayer.get('macrobar') || '')
+            .split(',')
+            .filter(Boolean)
+            .filter(entry => {
+              const id = entry.split('|')[1];
+              return !antigasPlayer.some(ap => ap.id === id);
+            });
+          const novaBar = [...antigaBar, ...novosIdsBar].join(',');
+          myPlayer.save({ macrobar: novaBar });
+        }
+      }
+    } catch (e) {
+      console.warn('[bridge:bg] aviso ao sincronizar player.macros:', e);
+    }
   };
 
   const TAM = { 'Minúsculo': '5', 'Pequeno': '2', 'Médio': '0', 'Grande': '-2', 'Enorme': '-5', 'Colossal': '-10' };
@@ -285,7 +343,7 @@ async function fillRoll20(ficha, isMenace = false) {
     );
 
     try { if (ficha.nome) character.save({ name: ficha.nome }); } catch (e) {}
-    await syncAbilities(macrosParaCriar);
+    await syncAbilities(macrosParaCriar, ficha.nome || 'Ameaca');
   } else {
     // ── Lógica Completa para PERSONAGEM (PJ) ──
     const c = ficha.cabecalho || {}, a = ficha.atributos || {}, s = ficha.status || {};
@@ -549,7 +607,7 @@ async function fillRoll20(ficha, isMenace = false) {
       }
     });
 
-    // CD de Magias (attr_cdatributo + attr_cdoutros)
+    // CD de Magias (attr_cdatributo + attr_cdoutros) — detecta se select usa '@{sab_mod}' ou 'sab_mod'
     if (Number(combate.circulo_maximo || 0) > 0 || (combate.magias || []).length > 0) {
       const classe0 = classes[0]?.nome || '';
       const sub0 = classes[0]?.subclasse || '';
@@ -560,38 +618,92 @@ async function fillRoll20(ficha, isMenace = false) {
       } else if (['Bardo', 'Paladino', 'Nobre', 'Bucaneiro'].includes(classe0) || (classe0 === 'Arcanista' && sub0 === 'Feiticeiro')) {
         cdAttrKey = 'car_mod'; cdAttrVal = aCar;
       }
-      setAttr('cdatributo', `@{${cdAttrKey}}`);
+      let cdAttrValue = `@{${cdAttrKey}}`;
+      try {
+        const selCd = document.querySelector('select[name="attr_cdatributo"]');
+        if (selCd && selCd.options) {
+          const optMatch = [...selCd.options].find(o => String(o.value || '').includes(cdAttrKey));
+          if (optMatch) cdAttrValue = optMatch.value;
+        }
+      } catch (e) {}
+      setAttr('cdatributo', cdAttrValue);
       const cdBaseSheet = 10 + metadeNivel + cdAttrVal;
       setAttr('cdoutros', Number(combate.cd_magias ?? cdBaseSheet) - cdBaseSheet);
     }
 
-    // Magias (repeating_spells1..5) + Token Actions para magias com rolagem
+    // Magias (repeating_spells1..5) + Macros com fórmula efetiva (aprimoramentos + bônus de cura/dano)
+    const spellConfigs = combate.spell_configs || {};
+    const ataquesMagiaPorNome = {};
+    (combate.ataques || []).forEach(at => {
+      if (at.fonte === 'Magia' || at.cura_bonus_fixo || at.cura_bonus_por_dado) {
+        ataquesMagiaPorNome[at.nome] = at;
+      }
+    });
+
     for (let circ = 1; circ <= 5; circ++) clearGroup('repeating_spells' + circ);
     (combate.magias || []).forEach(mg => {
       const circ = Math.min(Math.max(parseInt(mg.circulo, 10) || 1, 1), 5);
+      const cfg = spellConfigs[mg.nome];
+      const atqMg = ataquesMagiaPorNome[mg.nome];
+
+      const formulaEfetiva =
+        (cfg && cfg.formulaEfetiva) ||
+        (atqMg && atqMg.dano && atqMg.dano !== '-' ? atqMg.dano : null) ||
+        (mg.rolagem && mg.rolagem.formula) ||
+        null;
+      const custoEfetivo =
+        cfg && cfg.custoTotalPm != null ? cfg.custoTotalPm : (mg.custo_pm ?? circ);
+
+      // Monta resumo dos aprimoramentos ativos configurados na ficha
+      const aprimsAtivos = [];
+      if (cfg && cfg.aprimoramentosQtd && Array.isArray(mg.aprimoramentos)) {
+        Object.entries(cfg.aprimoramentosQtd).forEach(([idxStr, qtd]) => {
+          const nQtd = Number(qtd || 0);
+          const ap = mg.aprimoramentos[Number(idxStr)];
+          if (nQtd > 0 && ap) {
+            aprimsAtivos.push(`[x${nQtd}] ${ap.custo}: ${ap.descricao}`);
+          }
+        });
+      }
+      if (cfg && cfg.truqueAtivo) aprimsAtivos.unshift('[Truque]');
+      if (cfg && cfg.comoRitual) aprimsAtivos.push('[Ritual]');
+
+      const topoRolagem = formulaEfetiva
+        ? `Rolagem (${custoEfetivo} PM): [[${formulaEfetiva}]]\n` +
+          (aprimsAtivos.length ? `Aprimoramentos ativos: ${aprimsAtivos.join(' | ')}\n` : '') +
+          '\n'
+        : '';
+
       const aprimTxt = (mg.aprimoramentos || []).length
         ? '\n\nAprimoramentos:\n' + mg.aprimoramentos.map(ap => `• ${ap.custo}: ${ap.descricao}`).join('\n')
         : '';
+
       addRow('repeating_spells' + circ, {
-        namespell: mg.nome || '',
+        namespell: aprimsAtivos.length ? `${mg.nome} (${custoEfetivo} PM)` : (mg.nome || ''),
         spelltipo: mg.escola || mg.tipo || '',
         spellexecucao: mg.execucao || '',
         spellalcance: mg.alcance || '',
         spellduracao: mg.duracao || '',
         spellalvoarea: mg.alvo_area || mg.alvo || '',
         spellresistencia: mg.resistencia || '',
-        spelldescription: inlineRolls((mg.descricao || '') + aprimTxt),
+        spelldescription: topoRolagem + inlineRolls((mg.descricao || '') + aprimTxt),
       });
 
-      if (mg.rolagem && mg.rolagem.formula) {
+      if (formulaEfetiva) {
+        const tipoRol = mg.rolagem?.tipo || (atqMg && String(atqMg.tipo || '').toLowerCase().includes('cura') ? 'cura' : 'dano');
         const tipoRotulo =
-          mg.rolagem.tipo === 'cura' ? 'Cura' : mg.rolagem.tipo === 'pv_temp' ? 'PV Temporários' : `Dano (${mg.rolagem.tipo_dano || 'Mágico'})`;
+          tipoRol === 'cura'
+            ? 'Cura'
+            : tipoRol === 'pv_temp'
+              ? 'PV Temporários'
+              : `Dano (${mg.rolagem?.tipo_dano || atqMg?.tipo || 'Mágico'})`;
         macrosParaCriar.push({
           name: `Magia: ${mg.nome}`,
           action:
             `&{template:default} {{name=@{character_name} — ${mg.nome} (${circ}º Círculo)}}` +
-            ` {{Custo=${mg.custo_pm ?? circ} PM}}` +
-            ` {{${tipoRotulo}=[[${mg.rolagem.formula} + ?{Bônus/Aprimoramento|0}]]}}` +
+            ` {{Custo=${custoEfetivo} PM}}` +
+            ` {{${tipoRotulo}=[[${formulaEfetiva} + ?{Bônus extra|0}]]}}` +
+            (aprimsAtivos.length ? ` {{Aprimorado=${aprimsAtivos.join(' | ')}}}` : '') +
             (mg.resistencia && mg.resistencia !== 'Nenhuma' ? ` {{Resistência=${mg.resistencia} (CD ${combate.cd_magias ?? '@{cdtotal}'})}}` : '') +
             (mg.alcance ? ` {{Alcance=${mg.alcance}}}` : ''),
         });
@@ -662,7 +774,7 @@ async function fillRoll20(ficha, isMenace = false) {
       });
     }
 
-    await syncAbilities(macrosParaCriar);
+    await syncAbilities(macrosParaCriar, c.nome || 'PJ');
   }
 
   return { ok: true, charId, attrs: n, macros: macrosCriadas };
