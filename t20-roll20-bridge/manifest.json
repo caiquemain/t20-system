@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "T20 System → Roll20 Bridge",
-  "version": "1.0.0",
-  "description": "Envia fichas e ameaças do T20 System para o Roll20 JdA com Token Actions, Macros interativas, Encantos Mágicos e GIFs.",
+  "version": "1.1.0",
+  "description": "Envia fichas e ameaças do T20 System para o Roll20 JdA com Menu T20 unificado, Macros interativas, Encantos Mágicos, GIFs e auto-desconto de PM.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -29,6 +29,12 @@
     {
       "matches": ["https://app.roll20.net/*"],
       "js": ["content-roll20.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://app.roll20.net/editor/*"],
+      "js": ["roll20-mana-watcher.js"],
+      "world": "MAIN",
       "run_at": "document_idle"
     }
   ]

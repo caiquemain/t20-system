@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export const ROLL20_BRIDGE_VERSION = '1.0.0';
+export const ROLL20_BRIDGE_VERSION = '1.1.0';
 export const ROLL20_BRIDGE_ZIP_URL = '/t20-roll20-bridge.zip';
 
 function compararVersoes(a: string, b: string): number {

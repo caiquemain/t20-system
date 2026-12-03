@@ -444,6 +444,19 @@ async function fillRoll20(ficha, isMenace = false) {
         skillpm: h.custo_pm ?? '',
         skillfonte: 'Ameaça',
       });
+      const custoPmHab = parseInt(h.custo_pm, 10) || 0;
+      if (h.nome && custoPmHab > 0) {
+        macrosParaCriar.push({
+          category: 'especial',
+          label: h.nome,
+          name: h.nome,
+          action:
+            `&{template:default} {{name=@{character_name} — ${h.nome}}}` +
+            (h.tipo_acao ? ` {{Ação=${h.tipo_acao}}}` : '') +
+            ` {{Custo=${custoPmHab} PM}}` +
+            (h.descricao ? ` {{Efeito=${inlineRolls(h.descricao)}}}` : ''),
+        });
+      }
     });
 
     for (let c = 1; c <= 5; c++) clearGroup('repeating_spells' + c);
@@ -459,6 +472,22 @@ async function fillRoll20(ficha, isMenace = false) {
         spellresistencia: mg.resistencia || '',
         spelldescription: inlineRolls(mg.descricao || ''),
       });
+      if (mg.nome) {
+        const custoPadrao = [0, 1, 3, 6, 10, 15][circ] || 1;
+        const custoPm = parseInt(mg.custo_pm, 10) || custoPadrao;
+        macrosParaCriar.push({
+          category: 'magia',
+          label: mg.nome,
+          name: `Magia: ${mg.nome}`,
+          action:
+            `&{template:default} {{name=@{character_name} — Magia: ${mg.nome} (${circ}º Círculo)}}` +
+            ` {{Escola=${mg.escola || mg.tipo || '—'}}} {{Execução=${mg.execucao || 'Padrão'}}}` +
+            ` {{Alcance=${mg.alcance || '—'}}} {{Alvo/Área=${mg.alvo || '—'}}}` +
+            ` {{Custo=${custoPm} PM}}` +
+            (mg.resistencia ? ` {{Resistência=${mg.resistencia}}}` : '') +
+            (mg.descricao ? ` {{Efeito=${inlineRolls(mg.descricao)}}}` : ''),
+        });
+      }
     });
 
     // Macros padrão da ameaça (resistências separadas para rolar individualmente)

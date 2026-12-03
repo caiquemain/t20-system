@@ -12,6 +12,7 @@ FILES = [
     "background.js",
     "content-t20system.js",
     "content-roll20.js",
+    "roll20-mana-watcher.js",
     "icons/icon16.png",
     "icons/icon48.png",
     "icons/icon128.png",
