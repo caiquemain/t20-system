@@ -124,7 +124,8 @@ async function fillRoll20(ficha, isMenace = false) {
     return `${parseInt(m[1], 10) * Math.max(2, mult)}d${m[2]}`;
   };
 
-  // Helper: gerencia Token Actions em character.abilities E Macros na aba Coleção > Macros (player.macros)
+  // Helper: gerencia Chat Menu único (T20-Menu) + submenu T20-Pericias em character.abilities
+  // e mantém apenas 1 macro global (T20-Menu -> %{selected|T20-Menu}) na aba Coleção > Macros
   const BRIDGE_TAG = '[T20-BRIDGE]';
   let macrosCriadas = 0;
   const slugifyMacro = str =>
@@ -133,28 +134,117 @@ async function fillRoll20(ficha, isMenace = false) {
       .replace(/[^a-zA-Z0-9]+/g, '')
       .slice(0, 28) || 'Macro';
 
-  const syncAbilities = async (macros, nomePersonagem) => {
-    // 1. Character Abilities (Token Actions — aparecem ao selecionar o token)
+  const escapeBtnLabel = str =>
+    String(str || '')
+      .replace(/[\[\]|]/g, '')
+      .trim() || 'Ação';
+
+  const syncAbilities = async (macros, nomePersonagem, opts = {}) => {
+    const periciasTreinadas = opts.periciasTreinadas || [];
+    const whisperPrefix = isMenace ? '/w gm' : '/w "@{character_name}"';
+
+    // 1. Character Abilities (somente T20-Menu fica como Token Action; demais ficam ocultas na ficha)
     if (character.abilities) {
       await new Promise(res => character.abilities.fetch({ success: res, error: res }));
       const antigas = character.abilities.models.filter(ab =>
         String(ab.get('description') || '').includes(BRIDGE_TAG)
       );
       antigas.forEach(ab => { try { ab.destroy(); } catch (e) {} });
-      macros.forEach(m => {
+
+      const usedNames = new Set(['T20-Menu', 'T20-Pericias']);
+      const makeUniqueName = (prefix, rawLabel) => {
+        const base = `${prefix}-${slugifyMacro(rawLabel)}`;
+        let candidate = base;
+        let idx = 2;
+        while (usedNames.has(candidate)) {
+          candidate = `${base}_${idx++}`;
+        }
+        usedNames.add(candidate);
+        return candidate;
+      };
+
+      const secoes = {
+        teste: [],
+        ataque: [],
+        magia: [],
+        especial: [],
+      };
+
+      const criarAbility = (name, action, istokenaction = false) => {
         try {
           character.abilities.create({
-            name: m.name,
-            action: m.action,
-            istokenaction: m.istokenaction !== false,
+            name,
+            action,
+            istokenaction,
             description: BRIDGE_TAG,
           });
           macrosCriadas++;
         } catch (e) {}
+      };
+
+      macros.forEach(m => {
+        let cat = m.category;
+        let label = m.label || m.name || 'Ação';
+        if (!cat) {
+          if (/^Atq:\s*/i.test(m.name)) {
+            cat = 'ataque';
+            label = m.name.replace(/^Atq:\s*/i, '');
+          } else if (/^Magia:\s*/i.test(m.name)) {
+            cat = 'magia';
+            label = m.name.replace(/^Magia:\s*/i, '');
+          } else if (['Iniciativa', 'Fortitude', 'Reflexos', 'Vontade', 'Percepção'].includes(m.name)) {
+            cat = 'teste';
+          } else {
+            cat = 'especial';
+          }
+        }
+        const prefixMap = {
+          teste: 'T20-Teste',
+          ataque: 'T20-Atq',
+          magia: 'T20-Magia',
+          especial: 'T20-Esp',
+        };
+        const abName = makeUniqueName(prefixMap[cat] || 'T20-Acao', label);
+        criarAbility(abName, m.action, false);
+        const btn = `[${escapeBtnLabel(label)}](~${charId}|${abName})`;
+        (secoes[cat] || secoes.especial).push(btn);
       });
+
+      // Submenu de Perícias Treinadas (T20-Pericias)
+      const botoesPericias = [];
+      periciasTreinadas.forEach(per => {
+        const abName = makeUniqueName('T20-Per', per.nome);
+        criarAbility(abName, per.action, false);
+        const sinal = per.total >= 0 ? `+${per.total}` : `${per.total}`;
+        const labelBtn = `${per.nome} (${sinal})`;
+        botoesPericias.push(`[${escapeBtnLabel(labelBtn)}](~${charId}|${abName})`);
+      });
+
+      if (botoesPericias.length) {
+        const periciasAction =
+          `${whisperPrefix} &{template:default} {{name=@{character_name} — Perícias Treinadas}}` +
+          ` {{Perícias=${botoesPericias.join(' ')}}}` +
+          ` {{Voltar=[← Menu Principal](~${charId}|T20-Menu)}}`;
+        criarAbility('T20-Pericias', periciasAction, false);
+      }
+
+      // Menu Principal (T20-Menu) — única Token Action no topo do token
+      const menuPartes = [
+        `${whisperPrefix} &{template:default} {{name=@{character_name} — Menu T20}}`,
+      ];
+      if (secoes.teste.length) menuPartes.push(`{{Testes=${secoes.teste.join(' ')}}}`);
+      if (secoes.ataque.length) menuPartes.push(`{{Ataques=${secoes.ataque.join(' ')}}}`);
+      if (secoes.magia.length) menuPartes.push(`{{Magias=${secoes.magia.join(' ')}}}`);
+      if (secoes.especial.length) menuPartes.push(`{{Especiais=${secoes.especial.join(' ')}}}`);
+      if (botoesPericias.length) {
+        menuPartes.push(`{{Perícias=[Abrir Perícias Treinadas (${botoesPericias.length})](~${charId}|T20-Pericias)}}`);
+      }
+
+      criarAbility('T20-Menu', menuPartes.join(' '), true);
     }
 
-    // 2. Aba Macros (Coleção > Macros + Barra de Acesso Rápido)
+    // 2. Aba Macros global (Coleção > Macros): mantém APENAS 1 macro universal (T20-Menu)
+    //    e limpa automaticamente macros antigos gerados por versões anteriores do bridge
     try {
       const players = window.Campaign?.players;
       const myPlayer =
@@ -162,43 +252,30 @@ async function fillRoll20(ficha, isMenace = false) {
         players?.models?.find(p => p.macros) ||
         null;
       if (myPlayer && myPlayer.macros) {
-        const prefixo = slugifyMacro(nomePersonagem || 'T20') + '-';
-        const antigasPlayer = myPlayer.macros.models.filter(mc =>
-          String(mc.get('name') || '').startsWith(prefixo)
-        );
-        antigasPlayer.forEach(mc => { try { mc.destroy(); } catch (e) {} });
+        const LEGACY_ACTION_RE = /^&\{template:default\}\s*\{\{name=@\{[^|}]+\|character_name\}\s*—\s/;
+        const antigasBridge = myPlayer.macros.models.filter(mc => {
+          const action = String(mc.get('action') || '');
+          const name = String(mc.get('name') || '');
+          return LEGACY_ACTION_RE.test(action) || name === 'T20-Menu';
+        });
+        const idsRemovidos = new Set(antigasBridge.map(mc => mc.id).filter(Boolean));
+        antigasBridge.forEach(mc => { try { mc.destroy(); } catch (e) {} });
 
-        const novosIdsBar = [];
-        macros.forEach(m => {
-          const macroName = prefixo + slugifyMacro(m.name.replace(/^(Atq|Magia):\s*/i, ''));
-          // Na aba Macros global, @{character_name} não resolve sem prefixo do personagem,
-          // então substituímos @{attr} por @{NomePersonagem|attr}
-          const charRef = String(nomePersonagem || '').replace(/\|/g, '');
-          const actionGlobal = charRef
-            ? m.action.replace(/@\{([^|}]+)\}/g, `@{${charRef}|$1}`)
-            : m.action;
-          const created = myPlayer.macros.create({
-            name: macroName,
-            action: actionGlobal,
-            visibleto: '',
-            istokenaction: false,
-          });
-          if (created && created.id) {
-            novosIdsBar.push(`${myPlayer.id}|${created.id}`);
-          }
+        const menuGlobal = myPlayer.macros.create({
+          name: 'T20-Menu',
+          action: '%{selected|T20-Menu}',
+          visibleto: 'all',
+          istokenaction: false,
         });
 
-        // Adiciona na barra de acesso rápido preservando macros de outros personagens
-        if (novosIdsBar.length && typeof myPlayer.get === 'function') {
+        if (menuGlobal && menuGlobal.id && typeof myPlayer.get === 'function') {
           const antigaBar = String(myPlayer.get('macrobar') || '')
             .split(',')
             .filter(Boolean)
-            .filter(entry => {
-              const id = entry.split('|')[1];
-              return !antigasPlayer.some(ap => ap.id === id);
-            });
-          const novaBar = [...antigaBar, ...novosIdsBar].join(',');
-          myPlayer.save({ macrobar: novaBar });
+            .filter(entry => !idsRemovidos.has(entry.split('|')[1]));
+          const entryMenu = `${myPlayer.id}|${menuGlobal.id}`;
+          if (!antigaBar.includes(entryMenu)) antigaBar.push(entryMenu);
+          myPlayer.save({ macrobar: antigaBar.join(',') });
         }
       }
     } catch (e) {
@@ -270,15 +347,23 @@ async function fillRoll20(ficha, isMenace = false) {
     const metadeNivel = Math.floor(nivelNd / 2);
     const bonusTreino = nivelNd >= 15 ? 6 : nivelNd >= 7 ? 4 : 2;
     const periciasAmeacaMap = {};
+    const periciasTreinadasAmeaca = [];
 
     (ficha.pericias || []).forEach(p => {
-      periciasAmeacaMap[p.nome] = p.bonus ?? 0;
+      const bonusNum = Number(p.bonus ?? 0);
+      periciasAmeacaMap[p.nome] = bonusNum;
       const slug = SKILL_SLUG[p.nome];
+      const exprRoll = slug ? `@{${slug}total}` : `${bonusNum}`;
+      periciasTreinadasAmeaca.push({
+        nome: p.nome,
+        total: bonusNum,
+        action: `&{template:default} {{name=@{character_name} — ${p.nome}}} {{Teste=[[1d20 + ${exprRoll} + ?{Bônus|0}]]}}`,
+      });
       if (!slug) return;
       const attrKey = DEFAULT_ATTR[slug] || 'destreza';
       setAttr(`${slug}_treinada`, 1);
       const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + bonusTreino;
-      setAttr(`${slug}outros`, (p.bonus ?? 0) - esperado);
+      setAttr(`${slug}outros`, bonusNum - esperado);
     });
 
     clearGroup('repeating_attacks');
@@ -369,7 +454,7 @@ async function fillRoll20(ficha, isMenace = false) {
     );
 
     try { if (ficha.nome) character.save({ name: ficha.nome }); } catch (e) {}
-    await syncAbilities(macrosParaCriar, ficha.nome || 'Ameaca');
+    await syncAbilities(macrosParaCriar, ficha.nome || 'Ameaca', { periciasTreinadas: periciasTreinadasAmeaca });
   } else {
     // ── Lógica Completa para PERSONAGEM (PJ) ──
     const c = ficha.cabecalho || {}, a = ficha.atributos || {}, s = ficha.status || {};
@@ -480,16 +565,24 @@ async function fillRoll20(ficha, isMenace = false) {
     const metadeNivel = Math.floor(nivelTotal / 2);
     const bonusTreino = nivelTotal >= 15 ? 6 : nivelTotal >= 7 ? 4 : 2;
     const periciasNosso = ficha.pericias || {};
+    const periciasTreinadasPJ = [];
 
     Object.entries(SKILL_MAP).forEach(([slug, nomeNosso]) => {
       const p = periciasNosso[nomeNosso];
       if (!p) return;
-      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const treino = (p.treino ?? 0) > 0 || p.treinado === true ? 1 : 0;
       const attrKey = p.atributo || DEFAULT_ATTR[slug];
       setAttr(slug + '_treinada', treino ? '1' : '0');
       setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT[DEFAULT_ATTR[slug]]);
       const esperadoSheet = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
       setAttr(slug + 'outros', (p.total ?? 0) - esperadoSheet);
+      if (treino) {
+        periciasTreinadasPJ.push({
+          nome: nomeNosso,
+          total: Number(p.total ?? 0),
+          action: `&{template:default} {{name=@{character_name} — ${nomeNosso}}} {{Teste=[[1d20 + @{${slug}total} + ?{Bônus|0}]]}}`,
+        });
+      }
     });
 
     // Ofícios (oficio / oficio2) e perícias extras (repeating_skills)
@@ -500,7 +593,7 @@ async function fillRoll20(ficha, isMenace = false) {
 
     oficios.slice(0, 2).forEach(([nomeOf, p], idx) => {
       const slug = idx === 0 ? 'oficio' : 'oficio2';
-      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const treino = (p.treino ?? 0) > 0 || p.treinado === true ? 1 : 0;
       const attrKey = p.atributo || 'inteligencia';
       const label = nomeOf.replace(/^Of[ií]cio\s*/i, '').replace(/^\((.*)\)$/, '$1').trim() || nomeOf;
       setAttr(slug + 'nome', label);
@@ -508,11 +601,18 @@ async function fillRoll20(ficha, isMenace = false) {
       setAttr(slug + 'atributo2', ATTR_OPT[attrKey] || ATTR_OPT.inteligencia);
       const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
       setAttr(slug + 'outros', (p.total ?? 0) - esperado);
+      if (treino) {
+        periciasTreinadasPJ.push({
+          nome: nomeOf,
+          total: Number(p.total ?? 0),
+          action: `&{template:default} {{name=@{character_name} — ${nomeOf}}} {{Teste=[[1d20 + @{${slug}total} + ?{Bônus|0}]]}}`,
+        });
+      }
     });
 
     clearGroup('repeating_skills');
     [...oficios.slice(2), ...outrasExtras].forEach(([nomeEx, p]) => {
-      const treino = (p.treino ?? 0) > 0 ? 1 : 0;
+      const treino = (p.treino ?? 0) > 0 || p.treinado === true ? 1 : 0;
       const attrKey = p.atributo || 'inteligencia';
       const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treino ? bonusTreino : 0);
       addRow('repeating_skills', {
@@ -521,6 +621,14 @@ async function fillRoll20(ficha, isMenace = false) {
         periciaextraatributo2: ATTR_OPT[attrKey] || ATTR_OPT.inteligencia,
         periciaextraoutros: (p.total ?? 0) - esperado,
       });
+      if (treino) {
+        const totalEx = Number(p.total ?? 0);
+        periciasTreinadasPJ.push({
+          nome: nomeEx,
+          total: totalEx,
+          action: `&{template:default} {{name=@{character_name} — ${nomeEx}}} {{Teste=[[1d20 + ${totalEx} + ?{Bônus|0}]]}}`,
+        });
+      }
     });
 
     // Ataques (repeating_attacks) — corrige delta de bônus (sem dobrar perícia!) e cria Token Actions
@@ -1221,7 +1329,7 @@ async function fillRoll20(ficha, isMenace = false) {
       });
     }
 
-    await syncAbilities(macrosParaCriar, c.nome || 'PJ');
+    await syncAbilities(macrosParaCriar, c.nome || 'PJ', { periciasTreinadas: periciasTreinadasPJ });
   }
 
   return { ok: true, charId, attrs: n, macros: macrosCriadas };
