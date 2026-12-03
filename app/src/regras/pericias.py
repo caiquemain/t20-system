@@ -486,6 +486,29 @@ def inicializar_pericias(ficha: Personagem):
         if "Selada" in _mels:
             for _res_p in ("Fortitude", "Reflexos", "Vontade"):
                 detalhamento_bonus.setdefault(_res_p, []).append({"fonte": f"Selada ({_it_m.nome})", "valor": 1})
+        _encs = set(getattr(_it_m, "encantos", None) or [])
+        if "Protetor" in _encs:
+            for _res_p in ("Fortitude", "Reflexos", "Vontade"):
+                detalhamento_bonus.setdefault(_res_p, []).append({"fonte": f"Encanto Protetor ({_it_m.nome})", "valor": 2})
+        if "Acrobático" in _encs:
+            detalhamento_bonus.setdefault("Acrobacia", []).append({"fonte": f"Encanto Acrobático ({_it_m.nome})", "valor": 5})
+        if "Sombrio" in _encs:
+            detalhamento_bonus.setdefault("Furtividade", []).append({"fonte": f"Encanto Sombrio ({_it_m.nome})", "valor": 5})
+        if "Sombria" in _encs:
+            detalhamento_bonus.setdefault("Furtividade", []).append({"fonte": f"Encanto Sombria ({_it_m.nome})", "valor": 2})
+        if "Astuto" in _encs:
+            detalhamento_bonus.setdefault("Intuição", []).append({"fonte": f"Encanto Astuto ({_it_m.nome})", "valor": 5})
+            detalhamento_bonus.setdefault("Percepção", []).append({"fonte": f"Encanto Astuto ({_it_m.nome})", "valor": 5})
+        if "Cantante" in _encs:
+            detalhamento_bonus.setdefault("Atuação", []).append({"fonte": f"Encanto Cantante ({_it_m.nome})", "valor": 2})
+        if "Horrenda" in _encs:
+            detalhamento_bonus.setdefault("Intimidação", []).append({"fonte": f"Encanto Horrenda ({_it_m.nome})", "valor": 2})
+        if "Autoritário" in _encs:
+            detalhamento_bonus.setdefault("Intimidação", []).append({"fonte": f"Encanto Autoritário ({_it_m.nome})", "valor": 2})
+        if "Imaculado" in _encs:
+            detalhamento_bonus.setdefault("Diplomacia", []).append({"fonte": f"Encanto Imaculado ({_it_m.nome})", "valor": 2})
+        if "Insinuante" in _encs:
+            detalhamento_bonus.setdefault("Enganação", []).append({"fonte": f"Encanto Insinuante ({_it_m.nome})", "valor": 2})
 
     # 3. Lista de Perícias Treinadas/Extras
     pericias_extras: List[str] = []

@@ -236,6 +236,7 @@ export interface Item {
     tipo?: string;
     melhorias?: string[];
     material_especial?: string | null;
+    encantos?: string[];
 }
 
 export interface Dinheiro {

@@ -607,18 +607,55 @@ async function fillRoll20(ficha, isMenace = false) {
           '+ ?{Bônus extra|0}[Extra]',
         ].filter(Boolean).join(' ');
 
+        const eqArma = equips.find(e => e.equipado && e.nome === at.nome) || equips.find(e => e.nome === at.nome);
+        const encsArma = new Set((eqArma && eqArma.encantos) || []);
+        const ehLancinante = encsArma.has('Lancinante') || String(at.especial || '').includes('Lancinante');
+        const ehDilacerante = !ehLancinante && (encsArma.has('Dilacerante') || String(at.especial || '').includes('Dilacerante'));
+
+        // Constrói partes de dados extras com tags individuais de encantos (ex.: + 1d6[Flamejante]) — nunca multiplicados no crítico
+        const extraDadosTagged = [];
+        if (dadoExtra) {
+          const encsDadoMap = [
+            ['Flamejante', '1d6'],
+            ['Congelante', '1d6'],
+            ['Elétrica', '1d6'],
+            ['Corrosiva', '1d6'],
+            ['Cristalina', '1d6'],
+            ['Tumular', '1d8'],
+            ['Piedosa', '1d8'],
+          ];
+          const dadosTokens = dadoExtra.split('+').map(s => s.trim()).filter(Boolean);
+          const usadosEnc = new Set();
+          dadosTokens.forEach(tok => {
+            const matchEnc = encsDadoMap.find(([n, d]) => encsArma.has(n) && d === tok && !usadosEnc.has(n));
+            if (matchEnc) {
+              usadosEnc.add(matchEnc[0]);
+              extraDadosTagged.push(`+ ${tok}[${sanitizarTag(matchEnc[0])}]`);
+            } else {
+              extraDadosTagged.push(`+ ${tok}[Extra]`);
+            }
+          });
+        }
+
         const danoFullParts = [
           dadoBase ? `${dadoBase}[Base]` : (at.dano !== '-' ? at.dano : ''),
-          dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
+          ...extraDadosTagged,
           bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
           ...queriesDano.map(q => `+ ${q}`),
         ].filter(Boolean).join(' ');
 
+        const bonusCritParte = bonusFixo
+          ? (ehLancinante
+              ? (bonusFixo > 0 ? `+ (${bonusFixo}*${mult})[Lancinante x${mult}]` : `- (${Math.abs(bonusFixo)}*${mult})[Lancinante x${mult}]`)
+              : (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`))
+          : '';
+
         const critFullParts = dadoBase
           ? [
               `${multiplicarDado(dadoBase, mult)}[Crítico x${mult}]`,
-              dadoExtra ? `+ ${dadoExtra}[Extra]` : '',
-              bonusFixo ? (bonusFixo > 0 ? `+ ${bonusFixo}[${tagBonusDano}]` : `- ${Math.abs(bonusFixo)}[${tagBonusDano}]`) : '',
+              ...extraDadosTagged,
+              bonusCritParte,
+              ehDilacerante ? '+ 10[Dilacerante]' : '',
               ...queriesDano.map(q => `+ ${q}`),
             ].filter(Boolean).join(' ')
           : '';
@@ -1093,21 +1130,24 @@ async function fillRoll20(ficha, isMenace = false) {
       }
     });
 
-    // Equipamentos (repeating_equipment) com melhorias e material especial
+    // Equipamentos (repeating_equipment) com melhorias, material especial e encantos mágicos
     clearGroup('repeating_equipment');
     equips.forEach(eq => {
       const mels = (eq.melhorias || []).filter(m => m !== 'Material especial');
+      const encs = eq.encantos || [];
       const mat = eq.material_especial || '';
       const sufixoParts = [];
       if (mat) sufixoParts.push(mat);
       if (mels.length) sufixoParts.push(mels.join(', '));
+      if (encs.length) sufixoParts.push(encs.join(', '));
       const nomeExib = sufixoParts.length ? `${eq.nome} [${sufixoParts.join(' · ')}]` : (eq.nome || '');
       const low = String(eq.nome || '').toLowerCase();
-      const esp = (low === 'mochila' || low === 'traje de viajante') ? 0 : (eq.espaco ?? 1);
+      const esp = (low === 'mochila' || low === 'traje de viajante' || encs.includes('Compacto')) ? 0 : (eq.espaco ?? 1);
       const descParts = [];
       if (eq.equipado) descParts.push('Equipado');
       if (mat) descParts.push(`Material: ${mat}`);
       if (mels.length) descParts.push(`Melhorias: ${mels.join(', ')}`);
+      if (encs.length) descParts.push(`Encantos: ${encs.join(', ')}`);
       if (eq.descricao) descParts.push(eq.descricao);
 
       addRow('repeating_equipment', {

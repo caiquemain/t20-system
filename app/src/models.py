@@ -357,6 +357,7 @@ class Item(BaseModel):
     condicao: Optional[str] = None  # None | "Avariado" | "Destruído" (Ameaças de Arton, p. 375)
     melhorias: List[str] = Field(default_factory=list)  # Tabela 3-8 (máx. 4)
     material_especial: Optional[str] = None  # Tabela 3-9 (Aço-Rubi, Adamante, Mitral, etc.)
+    encantos: List[str] = Field(default_factory=list)  # Tabela 8-8/8-10 + Heróis (máx. 3 pts, 4 c/ Obra-Prima)
 
 class Inventario(BaseModel):
     dinheiro: Dinheiro = Field(default_factory=Dinheiro)

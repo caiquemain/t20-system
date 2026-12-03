@@ -3,6 +3,14 @@ import { T20Icon, type IconName } from './T20Icon';
 import { EquipamentoInicialModal } from './EquipamentoInicialModal';
 import { LojaModal } from './LojaModal';
 import type { Item } from '../types';
+import {
+    alternarEncanto,
+    calcularPrecoEncantos,
+    contarPontosEncantos,
+    limiteEncantosDaFicha,
+    listarEncantosCompativeis,
+    motivoBloqueioEncanto,
+} from '../utils/encantosUtils';
 
 interface EquipamentoCardProps {
     inventario: any;
@@ -53,6 +61,10 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const [itemMelhoriaIdx, setItemMelhoriaIdx] = useState<number | null>(null);
     const [melhoriasTemp, setMelhoriasTemp] = useState<string[]>([]);
     const [materialTemp, setMaterialTemp] = useState<string>('');
+    const [encantosTemp, setEncantosTemp] = useState<string[]>([]);
+    const [abaMelhoriaModal, setAbaMelhoriaModal] = useState<'melhorias' | 'encantos'>('melhorias');
+    const [buscaEncanto, setBuscaEncanto] = useState('');
+    const [filtroFonteEncanto, setFiltroFonteEncanto] = useState<'todos' | 'T20 JdA' | 'Heróis de Arton'>('todos');
     const [busca, setBusca] = useState('');
     const [filtroCategoria, setFiltroCategoria] = useState('todas');
     const [filtroProposito, setFiltroProposito] = useState('todos');
@@ -68,6 +80,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const catalogoMelhorias = dadosEquipamentos?.melhorias || {};
     const catalogoMateriais = dadosEquipamentos?.materiais_especiais || {};
     const precoMelhorias = dadosEquipamentos?.preco_melhorias || {};
+    const precoEncantos = dadosEquipamentos?.preco_encantos || {};
+    const limiteEncantos = limiteEncantosDaFicha(ficha?.habilidades);
 
     const totalMoedas =
         Math.max(0, Number(dinheiro.tl || 0)) +
@@ -285,9 +299,40 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         setItemMelhoriaIdx(index);
         setMelhoriasTemp([...(it.melhorias || [])]);
         setMaterialTemp(it.material_especial || '');
+        setEncantosTemp([...(it.encantos || [])]);
+        setAbaMelhoriaModal('melhorias');
+        setBuscaEncanto('');
+        setFiltroFonteEncanto('todos');
     };
 
     const itemEmMelhoria: Item | null = itemMelhoriaIdx !== null ? equipamentos[itemMelhoriaIdx] : null;
+
+    const { catalogoCat: catalogoEncantosItem, lista: encantosCompativeis } = useMemo(
+        () => listarEncantosCompativeis(itemEmMelhoria, dadosEquipamentos),
+        [itemEmMelhoria, dadosEquipamentos],
+    );
+
+    const pontosEncantosTemp = useMemo(
+        () => contarPontosEncantos(encantosTemp, catalogoEncantosItem),
+        [encantosTemp, catalogoEncantosItem],
+    );
+
+    const encantosFiltrados = useMemo(() => {
+        const q = buscaEncanto.trim().toLowerCase();
+        return encantosCompativeis.filter((info) => {
+            if (filtroFonteEncanto !== 'todos' && info.fonte !== filtroFonteEncanto) return false;
+            if (!q) return true;
+            return (
+                info.nome.toLowerCase().includes(q) ||
+                info.efeito.toLowerCase().includes(q) ||
+                info.descricao.toLowerCase().includes(q)
+            );
+        });
+    }, [encantosCompativeis, buscaEncanto, filtroFonteEncanto]);
+
+    const toggleEncanto = (nome: string) => {
+        setEncantosTemp((prev) => alternarEncanto(nome, prev, catalogoEncantosItem, limiteEncantos));
+    };
 
     const melhoriasCompativeis = useMemo(() => {
         if (!itemEmMelhoria) return [];
@@ -344,6 +389,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
             ...novos[itemMelhoriaIdx],
             melhorias: melsFinais,
             material_especial: materialTemp || null,
+            encantos: encantosTemp,
         };
         onUpdateInventario({ ...inventario, equipamentos: novos });
         setItemMelhoriaIdx(null);
@@ -359,8 +405,9 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
             const pMat = catalogoMateriais[materialTemp]?.precos?.[chave];
             if (typeof pMat === 'number') total += pMat;
         }
+        total += calcularPrecoEncantos(encantosTemp, catalogoEncantosItem, precoEncantos);
         return total;
-    }, [itemEmMelhoria, melhoriasTemp, materialTemp, precoMelhorias, catalogoMateriais]);
+    }, [itemEmMelhoria, melhoriasTemp, materialTemp, encantosTemp, catalogoEncantosItem, precoMelhorias, precoEncantos, catalogoMateriais]);
 
     const getBadgeEstado = (item: Item) => {
         const a = armas[item.nome];
@@ -606,9 +653,12 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
                                 : (armas[item.nome] ? 'espada' : 'armadura');
                             const mels = (item.melhorias || []).filter((m) => m !== 'Material especial');
+                            const encs = item.encantos || [];
                             const mat = item.material_especial || '';
                             const espacoExibido =
-                                (item.nome || '').toLowerCase() === 'mochila' || (item.nome || '').toLowerCase() === 'traje de viajante'
+                                (item.nome || '').toLowerCase() === 'mochila' ||
+                                (item.nome || '').toLowerCase() === 'traje de viajante' ||
+                                encs.includes('Compacto')
                                     ? 0
                                     : (cat?.espacos ?? item.espaco);
 
@@ -616,7 +666,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                 <div
                                     key={i}
                                     onClick={() => setModalGerenciarAberto(true)}
-                                    title="Clique para gerenciar (quantidade, melhorias ou remover)"
+                                    title="Clique para gerenciar (quantidade, melhorias, encantos ou remover)"
                                     style={{
                                         background: 'rgba(0,0,0,0.28)',
                                         padding: '7px 10px',
@@ -650,6 +700,11 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                             {mels.length > 0 && (
                                                 <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}>
                                                     +{mels.length}
+                                                </span>
+                                            )}
+                                            {encs.length > 0 && (
+                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7' }}>
+                                                    {encs.length} enc.
                                                 </span>
                                             )}
                                         </div>
@@ -753,9 +808,12 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                         ? (ICONE_GERAL[cat?.subcategoria] || 'mochila')
                                         : (armas[item.nome] ? 'espada' : 'armadura');
                                     const mels = item.melhorias || [];
+                                    const encs = item.encantos || [];
                                     const mat = item.material_especial || '';
                                     const espacoExibido =
-                                        (item.nome || '').toLowerCase() === 'mochila' || (item.nome || '').toLowerCase() === 'traje de viajante'
+                                        (item.nome || '').toLowerCase() === 'mochila' ||
+                                        (item.nome || '').toLowerCase() === 'traje de viajante' ||
+                                        encs.includes('Compacto')
                                             ? 0
                                             : (cat?.espacos ?? item.espaco);
 
@@ -783,6 +841,14 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                                 {m}
                                                             </span>
                                                         ))}
+                                                    {encs.map((enc) => (
+                                                        <span
+                                                            key={enc}
+                                                            style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7' }}
+                                                        >
+                                                            {enc}
+                                                        </span>
+                                                    ))}
                                                 </div>
                                                 <div style={{ fontSize: '0.76rem', color: '#999', marginTop: 2 }}>
                                                     {cat?.dano && <span>{cat.dano} {cat.tipo} · </span>}
@@ -799,11 +865,11 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                             </div>
                                             <button
                                                 onClick={() => abrirModalMelhorias(i)}
-                                                title="Editar melhorias e material especial sem custo (tesouro / recompensa)"
+                                                title="Editar melhorias, material especial e encantos mágicos sem custo (tesouro / recompensa)"
                                                 style={{
-                                                    background: mels.length > 0 || mat ? '#6d4c00' : '#333',
-                                                    border: mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
-                                                    color: '#ffd700',
+                                                    background: encs.length > 0 ? 'rgba(156, 39, 176, 0.35)' : mels.length > 0 || mat ? '#6d4c00' : '#333',
+                                                    border: encs.length > 0 ? '1px solid #ce93d8' : mels.length > 0 || mat ? '1px solid #ffd700' : '1px solid #444',
+                                                    color: encs.length > 0 ? '#e1bee7' : '#ffd700',
                                                     height: 28,
                                                     padding: '0 8px',
                                                     borderRadius: 4,
@@ -814,8 +880,8 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                     gap: 4,
                                                 }}
                                             >
-                                                <T20Icon name="ferramenta" size={13} color="#ffd700" />
-                                                {mels.length > 0 && <span>{mels.length}</span>}
+                                                <T20Icon name="ferramenta" size={13} color={encs.length > 0 ? '#ce93d8' : '#ffd700'} />
+                                                {(mels.length + encs.length) > 0 && <span>{mels.length + encs.length}</span>}
                                             </button>
                                             {podeEquipar && (
                                                 <button onClick={() => toggleEquipado(i)} style={{ background: item.equipado ? '#ff9800' : '#4caf50', border: 'none', color: 'white', padding: '5px 11px', borderRadius: 4, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}>
@@ -916,106 +982,213 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 </div>
             )}
 
-            {/* Modal Melhorias & Material Especial (Sem Custo / Tesouro) */}
+            {/* Modal Melhorias, Material Especial & Encantos Mágicos (Sem Custo / Tesouro) */}
             {itemEmMelhoria && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 16 }} onClick={() => setItemMelhoriaIdx(null)}>
-                    <div style={{ background: '#1c1c1e', border: '1px solid #ffd700', borderRadius: 10, padding: 20, width: '100%', maxWidth: 680, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexShrink: 0 }}>
-                            <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1.05rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                <T20Icon name="ferramenta" size={18} color="#ffd700" />
-                                Itens Superiores — {itemEmMelhoria.nome}
+                    <div style={{ background: '#1c1c1e', border: `1px solid ${abaMelhoriaModal === 'encantos' ? '#ce93d8' : '#ffd700'}`, borderRadius: 10, padding: 20, width: '100%', maxWidth: 720, maxHeight: '88vh', display: 'flex', flexDirection: 'column', color: '#eee', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexShrink: 0, gap: 10, flexWrap: 'wrap' }}>
+                            <h3 style={{ margin: 0, color: abaMelhoriaModal === 'encantos' ? '#ce93d8' : '#ffd700', fontSize: '1.05rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <T20Icon name={abaMelhoriaModal === 'encantos' ? 'magia' : 'ferramenta'} size={18} color={abaMelhoriaModal === 'encantos' ? '#ce93d8' : '#ffd700'} />
+                                {itemEmMelhoria.nome}
                             </h3>
-                            <span style={{ fontSize: '0.82rem', color: melhoriasTemp.length >= 4 ? '#ff9800' : '#80deea', fontWeight: 700 }}>
-                                {melhoriasTemp.length} / 4 melhorias
-                            </span>
+                            <div style={{ display: 'flex', gap: 6 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setAbaMelhoriaModal('melhorias')}
+                                    style={{
+                                        padding: '6px 12px',
+                                        borderRadius: 6,
+                                        cursor: 'pointer',
+                                        fontSize: '0.8rem',
+                                        fontWeight: 700,
+                                        background: abaMelhoriaModal === 'melhorias' ? 'rgba(255, 215, 0, 0.16)' : '#252528',
+                                        border: abaMelhoriaModal === 'melhorias' ? '1px solid #ffd700' : '1px solid #444',
+                                        color: abaMelhoriaModal === 'melhorias' ? '#ffd700' : '#bbb',
+                                    }}
+                                >
+                                    Melhorias ({melhoriasTemp.length}/4)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setAbaMelhoriaModal('encantos')}
+                                    style={{
+                                        padding: '6px 12px',
+                                        borderRadius: 6,
+                                        cursor: 'pointer',
+                                        fontSize: '0.8rem',
+                                        fontWeight: 700,
+                                        background: abaMelhoriaModal === 'encantos' ? 'rgba(156, 39, 176, 0.25)' : '#252528',
+                                        border: abaMelhoriaModal === 'encantos' ? '1px solid #ce93d8' : '1px solid #444',
+                                        color: abaMelhoriaModal === 'encantos' ? '#e1bee7' : '#bbb',
+                                    }}
+                                >
+                                    Encantos Mágicos ({pontosEncantosTemp}/{limiteEncantos})
+                                </button>
+                            </div>
                         </div>
 
-                        {/* Material Especial */}
-                        {Object.keys(catalogoMateriais).length > 0 && (
-                            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #333', borderRadius: 6, padding: 10, marginBottom: 12, flexShrink: 0 }}>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#80deea', fontWeight: 600, marginBottom: 6 }}>
-                                    Material Especial (conta como 1 melhoria — Tabela 3-9)
-                                </label>
-                                <select
-                                    value={materialTemp}
-                                    onChange={(e) => handleChangeMaterial(e.target.value)}
-                                    style={{ width: '100%', margin: 0, padding: '8px 10px', borderRadius: 5, background: '#2a2a2e', color: '#fff', border: '1px solid #444', fontSize: '0.86rem' }}
-                                >
-                                    <option value="">Nenhum (material comum)</option>
-                                    {Object.entries(catalogoMateriais).map(([nomeMat, infoMat]: [string, any]) => {
-                                        const chave = getChavePrecoMaterial(itemEmMelhoria);
-                                        const preco = infoMat?.precos?.[chave];
-                                        if (preco === null) return null;
+                        {abaMelhoriaModal === 'melhorias' ? (
+                            <>
+                                {/* Material Especial */}
+                                {Object.keys(catalogoMateriais).length > 0 && (
+                                    <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #333', borderRadius: 6, padding: 10, marginBottom: 12, flexShrink: 0 }}>
+                                        <label style={{ display: 'block', fontSize: '0.8rem', color: '#80deea', fontWeight: 600, marginBottom: 6 }}>
+                                            Material Especial (conta como 1 melhoria — Tabela 3-9)
+                                        </label>
+                                        <select
+                                            value={materialTemp}
+                                            onChange={(e) => handleChangeMaterial(e.target.value)}
+                                            style={{ width: '100%', margin: 0, padding: '8px 10px', borderRadius: 5, background: '#2a2a2e', color: '#fff', border: '1px solid #444', fontSize: '0.86rem' }}
+                                        >
+                                            <option value="">Nenhum (material comum)</option>
+                                            {Object.entries(catalogoMateriais).map(([nomeMat, infoMat]: [string, any]) => {
+                                                const chave = getChavePrecoMaterial(itemEmMelhoria);
+                                                const preco = infoMat?.precos?.[chave];
+                                                if (preco === null) return null;
+                                                return (
+                                                    <option key={nomeMat} value={nomeMat}>
+                                                        {nomeMat}{typeof preco === 'number' ? ` (+T$ ${preco.toLocaleString('pt-BR')})` : ''}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                        {materialTemp && catalogoMateriais[materialTemp]?.efeitos && (
+                                            <p style={{ margin: '6px 0 0 0', fontSize: '0.78rem', color: '#bbb' }}>
+                                                {catalogoMateriais[materialTemp].efeitos[
+                                                    armas[itemEmMelhoria.nome]
+                                                        ? 'Arma'
+                                                        : armaduras[itemEmMelhoria.nome]
+                                                            ? 'Armadura/Escudo'
+                                                            : 'Esotérico'
+                                                ] || Object.values(catalogoMateriais[materialTemp].efeitos)[0]}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Lista de Melhorias em Grid 2 Colunas */}
+                                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 12, paddingRight: 4 }}>
+                                    {melhoriasCompativeis
+                                        .filter(([nome]) => nome !== 'Material especial')
+                                        .map(([nome, info]: [string, any]) => {
+                                            const ativo = melhoriasTemp.includes(nome);
+                                            const inc = INCOMPATIVEIS[nome];
+                                            const bloqueadoInc = Boolean(inc && melhoriasTemp.includes(inc));
+                                            const reqs: string[] = info?.requisitos || [];
+                                            const reqFaltando = reqs.find((r) =>
+                                                r === 'Outra melhoria' ? melhoriasTemp.length === 0 : !melhoriasTemp.includes(r),
+                                            );
+                                            const desabilitado = !ativo && (melhoriasTemp.length >= 4 || bloqueadoInc || Boolean(reqFaltando));
+
+                                            return (
+                                                <label
+                                                    key={nome}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'flex-start',
+                                                        gap: 10,
+                                                        padding: '9px 11px',
+                                                        borderRadius: 6,
+                                                        background: ativo ? 'rgba(255, 215, 0, 0.12)' : '#242428',
+                                                        border: ativo ? '1px solid #ffd700' : '1px solid #35353a',
+                                                        opacity: desabilitado ? 0.45 : 1,
+                                                        cursor: desabilitado ? 'not-allowed' : 'pointer',
+                                                        margin: 0,
+                                                    }}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={ativo}
+                                                        disabled={desabilitado}
+                                                        onChange={() => toggleMelhoria(nome, info)}
+                                                        style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
+                                                    />
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
+                                                            {nome}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.75rem', color: '#aaa', lineHeight: 1.35, marginTop: 2 }}>{info.efeito}</div>
+                                                        {reqFaltando && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>Requer: {reqFaltando}</div>}
+                                                        {bloqueadoInc && <div style={{ fontSize: '0.71rem', color: '#ff5252', marginTop: 3 }}>Incompatível com {inc}</div>}
+                                                    </div>
+                                                </label>
+                                            );
+                                        })}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                {/* Filtro e Busca de Encantos Mágicos */}
+                                <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexShrink: 0, flexWrap: 'wrap' }}>
+                                    <input
+                                        type="text"
+                                        value={buscaEncanto}
+                                        onChange={(e) => setBuscaEncanto(e.target.value)}
+                                        placeholder="Buscar encanto por nome ou efeito..."
+                                        style={{ flex: 1, minWidth: 200, margin: 0, padding: '7px 10px', borderRadius: 5, background: '#26262a', border: '1px solid #444', color: '#eee', fontSize: '0.84rem' }}
+                                    />
+                                    <select
+                                        value={filtroFonteEncanto}
+                                        onChange={(e) => setFiltroFonteEncanto(e.target.value as any)}
+                                        style={{ margin: 0, padding: '7px 10px', borderRadius: 5, background: '#26262a', border: '1px solid #444', color: '#eee', fontSize: '0.82rem', width: 'auto' }}
+                                    >
+                                        <option value="todos">Todos os livros ({encantosCompativeis.length})</option>
+                                        <option value="T20 JdA">T20 JdA</option>
+                                        <option value="Heróis de Arton">Heróis de Arton</option>
+                                    </select>
+                                </div>
+
+                                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 12, paddingRight: 4 }}>
+                                    {encantosFiltrados.map((info) => {
+                                        const ativo = encantosTemp.includes(info.nome);
+                                        const motivo = motivoBloqueioEncanto(info.nome, encantosTemp, catalogoEncantosItem, limiteEncantos);
+                                        const desabilitado = !ativo && Boolean(motivo);
                                         return (
-                                            <option key={nomeMat} value={nomeMat}>
-                                                {nomeMat}{typeof preco === 'number' ? ` (+T$ ${preco.toLocaleString('pt-BR')})` : ''}
-                                            </option>
+                                            <label
+                                                key={info.nome}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'flex-start',
+                                                    gap: 10,
+                                                    padding: '9px 11px',
+                                                    borderRadius: 6,
+                                                    background: ativo ? 'rgba(156, 39, 176, 0.18)' : '#242428',
+                                                    border: ativo ? '1px solid #ce93d8' : '1px solid #35353a',
+                                                    opacity: desabilitado ? 0.45 : 1,
+                                                    cursor: desabilitado ? 'not-allowed' : 'pointer',
+                                                    margin: 0,
+                                                }}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={ativo}
+                                                    disabled={desabilitado}
+                                                    onChange={() => toggleEncanto(info.nome)}
+                                                    style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
+                                                />
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                        <span style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#e1bee7' : '#eee' }}>
+                                                            {info.nome}
+                                                        </span>
+                                                        {info.conta_como >= 2 && (
+                                                            <span style={{ fontSize: '0.66rem', padding: '1px 5px', borderRadius: 3, background: 'rgba(255, 152, 0, 0.2)', border: '1px solid rgba(255, 152, 0, 0.5)', color: '#ffb74d', fontWeight: 700 }}>
+                                                                2 pts
+                                                            </span>
+                                                        )}
+                                                        <span style={{ fontSize: '0.65rem', color: '#888' }}>{info.fonte}</span>
+                                                    </div>
+                                                    <div style={{ fontSize: '0.74rem', color: '#aaa', lineHeight: 1.35, marginTop: 2 }}>
+                                                        {info.descricao || info.efeito}
+                                                    </div>
+                                                    {motivo && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>{motivo}</div>}
+                                                </div>
+                                            </label>
                                         );
                                     })}
-                                </select>
-                                {materialTemp && catalogoMateriais[materialTemp]?.efeitos && (
-                                    <p style={{ margin: '6px 0 0 0', fontSize: '0.78rem', color: '#bbb' }}>
-                                        {catalogoMateriais[materialTemp].efeitos[
-                                            armas[itemEmMelhoria.nome]
-                                                ? 'Arma'
-                                                : armaduras[itemEmMelhoria.nome]
-                                                    ? 'Armadura/Escudo'
-                                                    : 'Esotérico'
-                                        ] || Object.values(catalogoMateriais[materialTemp].efeitos)[0]}
-                                    </p>
-                                )}
-                            </div>
+                                </div>
+                            </>
                         )}
-
-                        {/* Lista de Melhorias em Grid 2 Colunas */}
-                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 8, alignContent: 'start', marginBottom: 12, paddingRight: 4 }}>
-                            {melhoriasCompativeis
-                                .filter(([nome]) => nome !== 'Material especial')
-                                .map(([nome, info]: [string, any]) => {
-                                    const ativo = melhoriasTemp.includes(nome);
-                                    const inc = INCOMPATIVEIS[nome];
-                                    const bloqueadoInc = Boolean(inc && melhoriasTemp.includes(inc));
-                                    const reqs: string[] = info?.requisitos || [];
-                                    const reqFaltando = reqs.find((r) =>
-                                        r === 'Outra melhoria' ? melhoriasTemp.length === 0 : !melhoriasTemp.includes(r),
-                                    );
-                                    const desabilitado = !ativo && (melhoriasTemp.length >= 4 || bloqueadoInc || Boolean(reqFaltando));
-
-                                    return (
-                                        <label
-                                            key={nome}
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'flex-start',
-                                                gap: 10,
-                                                padding: '9px 11px',
-                                                borderRadius: 6,
-                                                background: ativo ? 'rgba(255, 215, 0, 0.12)' : '#242428',
-                                                border: ativo ? '1px solid #ffd700' : '1px solid #35353a',
-                                                opacity: desabilitado ? 0.45 : 1,
-                                                cursor: desabilitado ? 'not-allowed' : 'pointer',
-                                                margin: 0,
-                                            }}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={ativo}
-                                                disabled={desabilitado}
-                                                onChange={() => toggleMelhoria(nome, info)}
-                                                style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
-                                            />
-                                            <div style={{ flex: 1, minWidth: 0 }}>
-                                                <div style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
-                                                    {nome}
-                                                </div>
-                                                <div style={{ fontSize: '0.75rem', color: '#aaa', lineHeight: 1.35, marginTop: 2 }}>{info.efeito}</div>
-                                                {reqFaltando && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>Requer: {reqFaltando}</div>}
-                                                {bloqueadoInc && <div style={{ fontSize: '0.71rem', color: '#ff5252', marginTop: 3 }}>Incompatível com {inc}</div>}
-                                            </div>
-                                        </label>
-                                    );
-                                })}
-                        </div>
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #333', paddingTop: 12, flexShrink: 0, gap: 10, flexWrap: 'wrap' }}>
                             <div style={{ fontSize: '0.84rem', color: '#ffd700' }}>
@@ -1026,7 +1199,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                     Cancelar
                                 </button>
                                 <button onClick={salvarMelhorias} style={{ background: '#2e7d32', border: 'none', color: '#fff', padding: '7px 16px', borderRadius: 5, cursor: 'pointer', fontWeight: 700 }}>
-                                    Salvar Melhorias
+                                    Salvar Alterações
                                 </button>
                             </div>
                         </div>
@@ -1041,6 +1214,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                 inventario={inventario}
                 dadosEquipamentos={dadosEquipamentos}
                 onUpdateInventario={onUpdateInventario}
+                ficha={ficha}
             />
 
             {/* Modal Equipamento Inicial */}
