@@ -1,6 +1,17 @@
 (function () {
   console.log('[bridge:roll20] content script (isolated) v5 em', location.href);
 
+  // No Firefox MV2, injeta o observador de PM no MAIN world do editor do Roll20
+  try {
+    const mv = chrome?.runtime?.getManifest?.().manifest_version;
+    if (mv === 2 && location.pathname.startsWith('/editor/')) {
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('roll20-mana-watcher.js');
+      s.onload = () => s.remove();
+      (document.head || document.documentElement).appendChild(s);
+    }
+  } catch (e) {}
+
   const charIdVisivel = (() => {
     const m = location.pathname.match(/\/editor\/character\/[^/]+\/([^/]+)/);
     if (m) return m[1];

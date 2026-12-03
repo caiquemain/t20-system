@@ -21,8 +21,8 @@ export const CHANGELOG: VersaoChangelog[] = [
         itens: [
             {
                 tipo: 'novidade',
-                titulo: 'Integração Nativa do Roll20 Bridge + Instalador Guiado',
-                detalhe: 'Botão Roll20 direto na Ficha, no Bestiário e na Home com detecção automática da extensão, suporte à produção e modal passo a passo com download direto do ZIP.',
+                titulo: 'Integração Nativa do Roll20 Bridge + Instalador (Chrome / Edge / Firefox)',
+                detalhe: 'Botão Roll20 direto na Ficha, no Bestiário e na Home com detecção automática do navegador e da extensão, suporte à produção e modal passo a passo com pacotes dedicados para Chrome/Edge e Mozilla Firefox.',
             },
             {
                 tipo: 'novidade',

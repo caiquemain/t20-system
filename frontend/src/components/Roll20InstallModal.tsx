@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { T20Icon } from './T20Icon';
 import { useEscapeKey } from '../hooks/useEscapeKey';
-import { ROLL20_BRIDGE_VERSION, ROLL20_BRIDGE_ZIP_URL } from '../utils/roll20Bridge';
+import {
+    ROLL20_BRIDGE_FIREFOX_ZIP_URL,
+    ROLL20_BRIDGE_VERSION,
+    ROLL20_BRIDGE_ZIP_URL,
+} from '../utils/roll20Bridge';
 
 interface Roll20InstallModalProps {
     aberto: boolean;
@@ -11,6 +15,8 @@ interface Roll20InstallModalProps {
     desatualizada: boolean;
 }
 
+type NavegadorAlvo = 'chromium' | 'firefox';
+
 export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
     aberto,
     onFechar,
@@ -19,6 +25,12 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
     desatualizada,
 }) => {
     const [copiadoUrl, setCopiadoUrl] = useState<string | null>(null);
+    const [navegador, setNavegador] = useState<NavegadorAlvo>(() => {
+        if (typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)) {
+            return 'firefox';
+        }
+        return 'chromium';
+    });
     useEscapeKey(aberto, onFechar);
 
     if (!aberto) return null;
@@ -41,7 +53,7 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                   bg: 'rgba(255, 152, 0, 0.14)',
                   border: 'rgba(255, 183, 77, 0.5)',
                   cor: '#ffb74d',
-                  texto: `Você está usando a versão v${versaoInstalada}. Baixe a v${ROLL20_BRIDGE_VERSION} para ter suporte à produção, Encantos Mágicos e macros interativas.`,
+                  texto: `Você está usando a versão v${versaoInstalada}. Baixe a v${ROLL20_BRIDGE_VERSION} para ter Menu T20 único, auto-desconto de PM e suporte à produção.`,
               }
             : {
                   bg: 'rgba(76, 175, 80, 0.14)',
@@ -50,28 +62,58 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                   texto: `Extensão T20 Roll20 Bridge v${versaoInstalada} detectada e pronta para uso!`,
               };
 
-    const passos = [
-        {
-            num: '1',
-            titulo: 'Baixe e extraia o pacote ZIP',
-            detalhe: 'Clique no botão roxo abaixo para baixar t20-roll20-bridge.zip e extraia a pasta no seu computador.',
-        },
-        {
-            num: '2',
-            titulo: 'Abra a página de extensões do navegador',
-            detalhe: 'Cole o endereço chrome://extensions (Chrome / Brave / Opera) ou edge://extensions (Edge) na barra de endereços.',
-        },
-        {
-            num: '3',
-            titulo: 'Ative o "Modo do desenvolvedor"',
-            detalhe: 'No canto superior direito da página de extensões, ative a chave Modo do desenvolvedor.',
-        },
-        {
-            num: '4',
-            titulo: 'Carregue a pasta e recarregue esta aba',
-            detalhe: 'Clique em "Carregar sem compactação", selecione a pasta t20-roll20-bridge extraída e aperte F5 aqui no T20 System.',
-        },
-    ];
+    const isFirefox = navegador === 'firefox';
+    const zipUrl = isFirefox ? ROLL20_BRIDGE_FIREFOX_ZIP_URL : ROLL20_BRIDGE_ZIP_URL;
+    const zipFilename = isFirefox ? 't20-roll20-bridge-firefox.zip' : 't20-roll20-bridge.zip';
+    const atalhosUrl = isFirefox
+        ? ['about:debugging#/runtime/this-firefox']
+        : ['chrome://extensions', 'edge://extensions'];
+
+    const passos = isFirefox
+        ? [
+              {
+                  num: '1',
+                  titulo: 'Baixe o pacote do Mozilla Firefox',
+                  detalhe: 'Clique no botão abaixo para baixar t20-roll20-bridge-firefox.zip (não precisa nem descompactar!).',
+              },
+              {
+                  num: '2',
+                  titulo: 'Abra o painel de depuração do Firefox',
+                  detalhe: 'Copie e cole about:debugging#/runtime/this-firefox na barra de endereços do Firefox.',
+              },
+              {
+                  num: '3',
+                  titulo: 'Carregue o arquivo ZIP',
+                  detalhe: 'Clique em "Carregar extensão temporária…" e selecione diretamente o arquivo t20-roll20-bridge-firefox.zip (ou manifest.json se preferir extrair).',
+              },
+              {
+                  num: '4',
+                  titulo: 'Recarregue o T20 System e o Roll20 (F5)',
+                  detalhe: 'Requer Firefox 128 ou superior. Aperte F5 aqui no T20 System e na aba do Roll20 para ativar o envio e o auto-desconto de PM.',
+              },
+          ]
+        : [
+              {
+                  num: '1',
+                  titulo: 'Baixe e extraia o pacote ZIP',
+                  detalhe: 'Clique no botão roxo abaixo para baixar t20-roll20-bridge.zip e extraia a pasta no seu computador.',
+              },
+              {
+                  num: '2',
+                  titulo: 'Abra a página de extensões do navegador',
+                  detalhe: 'Cole o endereço chrome://extensions (Chrome / Brave / Opera) ou edge://extensions (Edge) na barra de endereços.',
+              },
+              {
+                  num: '3',
+                  titulo: 'Ative o "Modo do desenvolvedor"',
+                  detalhe: 'No canto superior direito da página de extensões, ative a chave Modo do desenvolvedor.',
+              },
+              {
+                  num: '4',
+                  titulo: 'Carregue a pasta e recarregue esta aba',
+                  detalhe: 'Clique em "Carregar sem compactação", selecione a pasta t20-roll20-bridge extraída e aperte F5 aqui no T20 System.',
+              },
+          ];
 
     return (
         <div
@@ -132,11 +174,43 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                     {statusBanner.texto}
                 </div>
 
+                {/* Seletor de navegador */}
+                <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                    {(
+                        [
+                            { id: 'chromium', label: 'Chrome / Edge / Brave' },
+                            { id: 'firefox', label: 'Mozilla Firefox' },
+                        ] as const
+                    ).map((aba) => {
+                        const ativa = navegador === aba.id;
+                        return (
+                            <button
+                                key={aba.id}
+                                type="button"
+                                onClick={() => setNavegador(aba.id)}
+                                style={{
+                                    flex: 1,
+                                    padding: '8px 12px',
+                                    borderRadius: 6,
+                                    background: ativa ? 'rgba(156, 39, 176, 0.25)' : '#242428',
+                                    border: `1px solid ${ativa ? '#ce93d8' : '#3a3a40'}`,
+                                    color: ativa ? '#f3e5f5' : '#aaa',
+                                    fontWeight: ativa ? 700 : 500,
+                                    fontSize: '0.83rem',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {aba.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
                 {/* Botão principal de download */}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
                     <a
-                        href={ROLL20_BRIDGE_ZIP_URL}
-                        download="t20-roll20-bridge.zip"
+                        href={zipUrl}
+                        download={zipFilename}
                         style={{
                             flex: 1,
                             minWidth: 240,
@@ -146,8 +220,10 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                             gap: 8,
                             padding: '11px 16px',
                             borderRadius: 6,
-                            background: 'linear-gradient(135deg, #7b1fa2, #9c27b0)',
-                            border: '1px solid #ce93d8',
+                            background: isFirefox
+                                ? 'linear-gradient(135deg, #c2410c, #ea580c)'
+                                : 'linear-gradient(135deg, #7b1fa2, #9c27b0)',
+                            border: isFirefox ? '1px solid #fdba74' : '1px solid #ce93d8',
                             color: '#fff',
                             fontWeight: 700,
                             fontSize: '0.9rem',
@@ -156,13 +232,13 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                         }}
                     >
                         <T20Icon name="roll20" size={16} color="#fff" />
-                        Baixar Extensão (t20-roll20-bridge.zip — v{ROLL20_BRIDGE_VERSION})
+                        Baixar para {isFirefox ? 'Firefox' : 'Chrome / Edge'} ({zipFilename} — v{ROLL20_BRIDGE_VERSION})
                     </a>
                 </div>
 
                 {/* Atalhos para copiar URL de extensões */}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-                    {['chrome://extensions', 'edge://extensions'].map((url) => (
+                    {atalhosUrl.map((url) => (
                         <button
                             key={url}
                             type="button"
