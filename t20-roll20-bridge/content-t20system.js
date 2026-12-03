@@ -18,52 +18,59 @@
       return;
     }
 
-    if (event.data.type === 'T20_ENVIAR_FICHA_ROLL20') {
-      const ficha = event.data.ficha;
-      chrome.runtime.sendMessage({ type: 'FICHA_PARA_ROLL20', ficha }, (r) => {
-        if (chrome.runtime.lastError) {
-          window.postMessage({
-            type: 'T20_RESPOSTA_FICHA_ROLL20',
-            ok: false,
-            err: chrome.runtime.lastError.message || 'Extensão sem conexão. Recarregue a página.',
-          }, '*');
-          return;
-        }
-        if (r && r.ok === false) {
-          window.postMessage({
-            type: 'T20_RESPOSTA_FICHA_ROLL20',
-            ok: false,
-            err: r.err || r.erro || 'Abra uma ficha de personagem no Roll20 primeiro.',
-          }, '*');
-          return;
-        }
-        const okRes = r?.results?.find(x => x.r?.ok)?.r;
+    const enviarParaBackground = (msg, replyType, formatOk) => {
+      if (!chrome?.runtime?.id) {
         window.postMessage({
-          type: 'T20_RESPOSTA_FICHA_ROLL20',
-          ok: true,
-          macros: okRes?.macros || 0,
+          type: replyType,
+          ok: false,
+          err: 'Extensão recarregada — dê F5 nesta página e tente novamente.',
         }, '*');
-      });
+        return;
+      }
+      try {
+        chrome.runtime.sendMessage(msg, (r) => {
+          if (chrome.runtime.lastError) {
+            window.postMessage({
+              type: replyType,
+              ok: false,
+              err: chrome.runtime.lastError.message || 'Extensão sem conexão. Recarregue a página (F5).',
+            }, '*');
+            return;
+          }
+          if (!r || r.ok === false) {
+            window.postMessage({
+              type: replyType,
+              ok: false,
+              err: (r && (r.err || r.erro)) || 'Abra uma ficha de personagem no Roll20 primeiro.',
+            }, '*');
+            return;
+          }
+          window.postMessage({ type: replyType, ok: true, ...formatOk(r) }, '*');
+        });
+      } catch (e) {
+        window.postMessage({
+          type: replyType,
+          ok: false,
+          err: 'Extensão recarregada — dê F5 nesta página e tente novamente.',
+        }, '*');
+      }
+    };
+
+    if (event.data.type === 'T20_ENVIAR_FICHA_ROLL20') {
+      enviarParaBackground(
+        { type: 'FICHA_PARA_ROLL20', ficha: event.data.ficha },
+        'T20_RESPOSTA_FICHA_ROLL20',
+        (r) => ({ macros: r?.results?.find(x => x.r?.ok)?.r?.macros || 0 }),
+      );
       return;
     }
 
     if (event.data.type === 'T20_ENVIAR_AMEACA_ROLL20') {
-      const ameaca = event.data.ameaca;
-      chrome.runtime.sendMessage({ type: 'AMEACA_PARA_ROLL20', ameaca }, (resp) => {
-        if (chrome.runtime.lastError) {
-          window.postMessage({
-            type: 'T20_RESPOSTA_ROLL20',
-            ok: false,
-            err: chrome.runtime.lastError.message || 'Extensão sem conexão. Recarregue a página.',
-          }, '*');
-          return;
-        }
-        window.postMessage({
-          type: 'T20_RESPOSTA_ROLL20',
-          ok: resp?.ok,
-          err: resp?.err,
-        }, '*');
-      });
+      enviarParaBackground(
+        { type: 'AMEACA_PARA_ROLL20', ameaca: event.data.ameaca },
+        'T20_RESPOSTA_ROLL20',
+        () => ({}),
+      );
     }
   });
 })();
