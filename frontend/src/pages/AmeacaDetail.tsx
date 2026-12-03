@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { fetchAmeaca, updateAmeaca } from '../services/api';
 import type { Ameaca } from '../types';
 import { T20Icon } from '../components/T20Icon';
+import { useRoll20Bridge } from '../utils/roll20Bridge';
+import { Roll20InstallModal } from '../components/Roll20InstallModal';
 
 const AmeacaDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -11,6 +13,8 @@ const AmeacaDetail: React.FC = () => {
     const [editando, setEditando] = useState(false);
     const [salvando, setSalvando] = useState(false);
     const [draft, setDraft] = useState<Ameaca | null>(null);
+    const roll20 = useRoll20Bridge();
+    const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
 
     useEffect(() => {
         if (id) {
@@ -48,23 +52,18 @@ const AmeacaDetail: React.FC = () => {
         }
     };
 
-    const enviarParaRoll20 = () => {
+    const enviarParaRoll20 = async () => {
         if (!ameaca) return;
-        window.postMessage({ type: 'T20_ENVIAR_AMEACA_ROLL20', ameaca }, '*');
-
-        const handleResposta = (event: MessageEvent) => {
-            if (event.source !== window) return;
-            if (event.data && event.data.type === 'T20_RESPOSTA_ROLL20') {
-                window.removeEventListener('message', handleResposta);
-                if (event.data.ok) {
-                    alert(`${ameaca.nome} enviado para o Roll20 com sucesso!`);
-                } else {
-                    alert(`Erro ao enviar: ${event.data.err || 'Verifique se uma ficha do Roll20 está aberta.'}`);
-                }
-            }
-        };
-        window.addEventListener('message', handleResposta);
-        setTimeout(() => window.removeEventListener('message', handleResposta), 5000);
+        if (!roll20.instalada) {
+            setModalRoll20Aberto(true);
+            return;
+        }
+        const res = await roll20.enviarAmeaca(ameaca);
+        if (res.ok) {
+            alert(`${ameaca.nome} enviado para o Roll20 com sucesso!`);
+        } else {
+            alert(`Erro ao enviar: ${res.err || 'Verifique se uma ficha do Roll20 está aberta.'}`);
+        }
     };
 
     if (loading) return <p className="container">Carregando ficha...</p>;
@@ -376,6 +375,13 @@ const AmeacaDetail: React.FC = () => {
                     )}
                 </div>
             )}
+            <Roll20InstallModal
+                aberto={modalRoll20Aberto}
+                onFechar={() => setModalRoll20Aberto(false)}
+                instalada={roll20.instalada}
+                versaoInstalada={roll20.versaoInstalada}
+                desatualizada={roll20.desatualizada}
+            />
         </div>
     );
 };

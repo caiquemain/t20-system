@@ -4,12 +4,16 @@ import { fetchPersonagens, createPersonagem, deletePersonagem } from '../service
 import { T20Icon } from '../components/T20Icon';
 import { ChangelogSection } from '../components/ChangelogSection';
 import { CHANGELOG } from '../data/changelog';
+import { useRoll20Bridge } from '../utils/roll20Bridge';
+import { Roll20InstallModal } from '../components/Roll20InstallModal';
 import '../Ficha.css';
 
 const Home = () => {
     const navigate = useNavigate();
     const [personagens, setPersonagens] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const roll20 = useRoll20Bridge();
+    const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
 
     const carregarPersonagens = async () => {
         try {
@@ -73,6 +77,33 @@ const Home = () => {
                     >
                         {CHANGELOG[0].versao} • Novidades
                     </a>
+                    <button
+                        type="button"
+                        onClick={() => setModalRoll20Aberto(true)}
+                        style={{
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            background: roll20.instalada && !roll20.desatualizada
+                                ? 'rgba(76, 175, 80, 0.14)'
+                                : 'rgba(156, 39, 176, 0.18)',
+                            border: roll20.instalada && !roll20.desatualizada
+                                ? '1px solid rgba(129, 199, 132, 0.5)'
+                                : '1px solid rgba(206, 147, 216, 0.55)',
+                            color: roll20.instalada && !roll20.desatualizada ? '#81c784' : '#e1bee7',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                        }}
+                        title="Instalar ou atualizar a extensão T20 → Roll20 Bridge"
+                    >
+                        <T20Icon name="roll20" size={12} color={roll20.instalada && !roll20.desatualizada ? '#81c784' : '#ce93d8'} />
+                        {roll20.instalada
+                            ? (roll20.desatualizada ? 'Atualizar Roll20' : `Roll20 v${roll20.versaoInstalada}`)
+                            : 'Extensão Roll20'}
+                    </button>
                 </div>
                 <button className="btn-action" onClick={handleNovoPersonagem} style={{ fontSize: '1rem', padding: '10px 20px' }}>
                     + Novo Personagem (Rápido)
@@ -314,6 +345,13 @@ const Home = () => {
             )}
 
             <ChangelogSection />
+            <Roll20InstallModal
+                aberto={modalRoll20Aberto}
+                onFechar={() => setModalRoll20Aberto(false)}
+                instalada={roll20.instalada}
+                versaoInstalada={roll20.versaoInstalada}
+                desatualizada={roll20.desatualizada}
+            />
         </div>
     );
 };
