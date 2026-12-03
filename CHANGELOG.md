@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.7.0] — 2026-12-03
+### Novidades
+- **Sistema Completo de Encantos Mágicos (130 encantos — T20 JdA + Heróis de Arton):** suporte ponta a ponta para **Armas (51)**, **Armaduras/Escudos (45)**, **Esotéricos (26)** e **Acessórios (8)** com limite oficial (3 pontos, 4 com *Obra-Prima*), encantos duplos (*Magnífica*, *Energética*, *Lancinante*, *Guardião*) absorvendo o pré-requisito, busca rápida, filtro por livro, loot gratuito no `EquipamentoCard` e cobrança oficial da **Tabela 8-7** (`T$ 18.000 / 36.000 / 72.000`, pagando apenas a diferença) na **Forja** da Loja e venda a 50%/60%.
+- **Regras de Encantos no Motor & Roll20:** *Formidável/Magnífica/Energética/Esmagador*, dados elementais (*Flamejante*, *Congelante*, *Elétrica*, *Corrosiva*, *Cristalina*, *Tumular*, *Piedosa* sem multiplicar no crítico), *Ameaçadora* dobrando margem antes de *Precisa/Mitral*, *Dilacerante* (`+10` no crítico), *Lancinante* (multiplica bônus no crítico), Defesa (*Defensora/Defensor/Guardião*), RD (*Invulnerável/Opaco/Abençoado/etc.*), Perícias/Resistências (*Protetor/Acrobático/Sombrio/Astuto/Ajudante*), Esotéricos (*Majestoso/Inquisidor*) e *Compacto* (0 espaço) — **1.383 testes** passando.
+- **Sub-escolhas Inline em 11 Melhorias e Encantos:** seletores dedicados dentro dos cards para *Injeção alquímica*, *Injetora*, *Harmonizada*, *Harmonizado* (`−1 PM` automático na magia escolhida), *Devotado*, *Inscrito*, *Canônico*, *Inquisidor*, *Anticriatura*, *Conjuradora* e *Ajudante* (`+2` automático na perícia escolhida).
+
+### Melhorias de UI & Correções
+- **Tooltips nos chips de Equipamento:** passar o mouse em qualquer chip de Material Especial, Melhoria ou Encanto (na lista compacta e no modal *Gerenciar Equipamento*) mostra um tooltip flutuante com a descrição completa, fonte e sub-escolha configurada.
+- **19 melhorias de suplementos destravadas:** normalizadas as categorias e pré-requisitos das melhorias de *Heróis de Arton*, *Deuses de Arton* e *Ameaças de Arton* (como *Penetrante*, *Guarda* `+1 Def`, *Farpada*, *Pressurizada*, *Inscrito* `+1 res.`, *Conduíte*, *Injetora* e *Potencializador*).
+
+---
+
 ## [2.6.1] — 2026-12-02
 ### Novidades
 - **Foco em Magia (`−1 PM` cumulativo):** seletor clicável inline no `AbilityCard` (com suporte a múltiplas instâncias independentes), badge no `SpellDetailsModal`, reconhecimento da chave `foco_magia_reducao_pm` no backend/frontend e redução automática nas macros interativas do Roll20 Bridge.
