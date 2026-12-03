@@ -15,6 +15,33 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.8.0',
+        data: '03/12/2026',
+        destaque: 'Roll20 Bridge v1.1.0: Botão Nativo, Instalador, Menu Único (T20-Menu) & Auto-Desconto de PM',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Integração Nativa do Roll20 Bridge + Instalador Guiado',
+                detalhe: 'Botão Roll20 direto na Ficha, no Bestiário e na Home com detecção automática da extensão, suporte à produção e modal passo a passo com download direto do ZIP.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Macro Único T20-Menu + Submenu de Perícias Treinadas',
+                detalhe: 'Apenas 1 macro global (T20-Menu) e 1 Token Action por ficha, abrindo um Chat Menu sussurrado com Testes, Ataques, Magias, Especiais e submenu de Perícias, limpando macros antigos automaticamente.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Auto-Desconto de PM no Roll20 (com Desfazer)',
+                detalhe: 'Cards com Custo em PM (Magias, habilidades e Ameaças) descontam automaticamente de PM temporários e depois PM normais — funciona com ou sem barra ligada no token, avisa se faltar PM e traz botão Desfazer por 8s.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Sintaxe de Crítico (cs>), Resistências e Delta de Ameaças no Roll20',
+                detalhe: 'Corrigido 1d20cs> no acerto de PJs e Ameaças, sincronizados Iniciativa/Fort/Ref/Von/Percepção de Ameaças, ajustado bônus de ataque na ficha e blindada a extensão contra recarregamentos de aba.',
+            },
+        ],
+    },
+    {
         versao: 'v2.7.0',
         data: '03/12/2026',
         destaque: 'Encantos Mágicos (130), Sub-escolhas de Melhorias/Encantos, Tooltips & 19 Melhorias de Suplementos',

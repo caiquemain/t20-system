@@ -2,6 +2,19 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.8.0] — 2026-12-03
+### Novidades
+- **Roll20 Bridge v1.1.0 Nativo + Instalador Guiado:** botão nativo **Roll20** integrado na Ficha, no Bestiário (`AmeacaDetail` e `MonsterCard`) e na Home, com detecção automática de instalação/versão da extensão, ícones dedicados, suporte à produção (`*.vercel.app`) e modal passo a passo com download direto de `t20-roll20-bridge.zip` e atalhos copiáveis para `chrome://extensions` e `edge://extensions`.
+- **Menu T20 Único (`T20-Menu`) + Submenu de Perícias (`T20-Pericias`):** substituída a criação de dezenas de macros globais por **1 único macro universal** (`T20-Menu` → `%{selected|T20-Menu}`) e 1 única Token Action por ficha, abrindo um Chat Menu sussurrado (PJ: jogador + Mestre; Ameaça: só Mestre) com **Testes**, **Ataques**, **Magias**, **Especiais** e submenu **Perícias Treinadas**, além de limpeza automática de macros antigos do bridge.
+- **Auto-Desconto de PM no Roll20 (sem precisar de Roll20 Pro):** observador de chat (`roll20-mana-watcher.js`) desconta automaticamente o campo `Custo` em PM de magias e habilidades (PJ e Ameaças), gastando `manatemp` primeiro e depois `mana` (funciona com ou sem barra vinculada no token), bloqueia com aviso quando falta PM e exibe toast discreto com botão **Desfazer** por 8 segundos.
+
+### Correções
+- **Sintaxe de Crítico no Roll20 (`cs>`):** corrigido `1d20cs>=` para `1d20cs>` em ataques de PJs e Ameaças (evitando retorno `1` no acerto).
+- **Resistências e Ataques de Ameaças no Roll20:** sincronizados `Iniciativa`, `Fortitude`, `Reflexos`, `Vontade` e `Percepção` de topo em Ameaças, corrigido o delta de `bonusataque` na ficha para não dobrar Luta/Pontaria, e incluídas magias e habilidades com custo em PM no `T20-Menu`.
+- **Estabilidade da Extensão:** corrigido `ReferenceError: cab` em `fillRoll20`, adicionado `try/catch` global para exibir erros reais em vez de `"sem resultado"` e protegido `chrome.runtime.sendMessage` contra `Extension context invalidated` ao recarregar a extensão em abas abertas.
+
+---
+
 ## [2.7.0] — 2026-12-03
 ### Novidades
 - **Sistema Completo de Encantos Mágicos (130 encantos — T20 JdA + Heróis de Arton):** suporte ponta a ponta para **Armas (51)**, **Armaduras/Escudos (45)**, **Esotéricos (26)** e **Acessórios (8)** com limite oficial (3 pontos, 4 com *Obra-Prima*), encantos duplos (*Magnífica*, *Energética*, *Lancinante*, *Guardião*) absorvendo o pré-requisito, busca rápida, filtro por livro, loot gratuito no `EquipamentoCard` e cobrança oficial da **Tabela 8-7** (`T$ 18.000 / 36.000 / 72.000`, pagando apenas a diferença) na **Forja** da Loja e venda a 50%/60%.
