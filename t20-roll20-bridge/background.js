@@ -1403,9 +1403,11 @@ async function fillRoll20(ficha, isMenace = false) {
 // =====================================================================
 // INJEÇÃO E MENSAGERIA
 // =====================================================================
+const extApi = typeof browser !== 'undefined' ? browser : chrome;
+
 async function runFillInTab(tabId, payload, isMenace = false) {
   try {
-    const res = await chrome.scripting.executeScript({
+    const res = await extApi.scripting.executeScript({
       target: { tabId }, world: 'MAIN', func: fillRoll20, args: [payload, isMenace]
     });
     return (res && res[0] && res[0].result) || { ok: false, err: 'sem resultado' };
@@ -1417,7 +1419,7 @@ async function runFillInTab(tabId, payload, isMenace = false) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'FICHA_PARA_ROLL20') {
     chrome.storage.local.set({ pontePendente: msg.ficha, ponteTs: Date.now(), ponteTipo: 'pj' }, async () => {
-      const tabs = await chrome.tabs.query({ url: 'https://app.roll20.net/*' });
+      const tabs = await extApi.tabs.query({ url: 'https://app.roll20.net/*' });
       const results = [];
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ficha, false) });
       const ok = results.find(x => x.r && x.r.ok);
@@ -1429,7 +1431,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.type === 'AMEACA_PARA_ROLL20') {
     chrome.storage.local.set({ pontePendente: msg.ameaca, ponteTs: Date.now(), ponteTipo: 'ameaca' }, async () => {
-      const tabs = await chrome.tabs.query({ url: 'https://app.roll20.net/*' });
+      const tabs = await extApi.tabs.query({ url: 'https://app.roll20.net/*' });
       const results = [];
       for (const t of tabs) results.push({ tab: t.id, r: await runFillInTab(t.id, msg.ameaca, true) });
       const ok = results.find(x => x.r && x.r.ok);
