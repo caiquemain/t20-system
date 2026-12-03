@@ -349,6 +349,37 @@ async function fillRoll20(ficha, isMenace = false) {
     const periciasAmeacaMap = {};
     const periciasTreinadasAmeaca = [];
 
+    // Zera perícias anteriores para evitar sobra de ficha antiga reutilizada
+    Object.values(SKILL_SLUG).forEach(slug => {
+      setAttr(`${slug}_treinada`, 0);
+      setAttr(`${slug}outros`, 0);
+    });
+
+    const aplicarPericiaAmeaca = (slug, valorAlvo, treinada = 1) => {
+      const attrKey = DEFAULT_ATTR[slug] || 'destreza';
+      setAttr(`${slug}_treinada`, treinada ? 1 : 0);
+      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + (treinada ? bonusTreino : 0);
+      setAttr(`${slug}outros`, Number(valorAlvo) - esperado);
+    };
+
+    // Campos de topo da Ameaça (Iniciativa, Fortitude, Reflexos, Vontade, Percepção)
+    const TOPO_PERICIAS = [
+      ['iniciativa', 'Iniciativa'],
+      ['fortitude', 'Fortitude'],
+      ['reflexos', 'Reflexos'],
+      ['vontade', 'Vontade'],
+      ['percepcao', 'Percepção'],
+    ];
+    TOPO_PERICIAS.forEach(([slug, nome]) => {
+      if (ficha[slug] !== undefined && ficha[slug] !== null && ficha[slug] !== '') {
+        const val = Number(ficha[slug]);
+        if (!Number.isNaN(val)) {
+          periciasAmeacaMap[nome] = val;
+          aplicarPericiaAmeaca(slug, val, 1);
+        }
+      }
+    });
+
     (ficha.pericias || []).forEach(p => {
       const bonusNum = Number(p.bonus ?? 0);
       periciasAmeacaMap[p.nome] = bonusNum;
@@ -360,10 +391,7 @@ async function fillRoll20(ficha, isMenace = false) {
         action: `&{template:default} {{name=@{character_name} — ${p.nome}}} {{Teste=[[1d20 + ${exprRoll} + ?{Bônus|0}]]}}`,
       });
       if (!slug) return;
-      const attrKey = DEFAULT_ATTR[slug] || 'destreza';
-      setAttr(`${slug}_treinada`, 1);
-      const esperado = metadeNivel + (modsAttr[attrKey] ?? 0) + bonusTreino;
-      setAttr(`${slug}outros`, bonusNum - esperado);
+      aplicarPericiaAmeaca(slug, bonusNum, 1);
     });
 
     clearGroup('repeating_attacks');
@@ -371,7 +399,11 @@ async function fillRoll20(ficha, isMenace = false) {
       const margem = a.margem_critico ?? 20;
       const mult = a.multiplicador_critico ?? 2;
       const { dadoBase, dadoExtra, bonusFixo } = parseDano(a.dano);
-      const bonusPericia = periciasAmeacaMap[a.pericia] ?? 0;
+      const periciaAtqNome = a.pericia || (a.modalidade === 'à distância' ? 'Pontaria' : 'Luta');
+      const periciaAtqSlug = SKILL_SLUG[periciaAtqNome] || 'luta';
+      const bonusPericia = periciasAmeacaMap[periciaAtqNome] !== undefined
+        ? periciasAmeacaMap[periciaAtqNome]
+        : (metadeNivel + (modsAttr[DEFAULT_ATTR[periciaAtqSlug] || 'forca'] ?? 0));
       const bonusTotal = parseInt(a.bonus_ataque, 10) || 0;
       addRow('repeating_attacks', {
         nomeataque: a.nome || '',
@@ -383,18 +415,18 @@ async function fillRoll20(ficha, isMenace = false) {
         multiplicadorcriticoataque: mult,
         ataquetipodedano: a.tipo_dano || '',
         ataquealcance: a.alcance || '',
-        ataquepericia: PERICIA_ATQ[a.pericia] || PERICIA_ATQ['Luta'],
+        ataquepericia: PERICIA_ATQ[periciaAtqNome] || PERICIA_ATQ['Luta'],
         ataquedescricao: inlineRolls(a.descricao),
       });
 
-      // Macro de Token Action para o ataque da ameaça
+      // Macro de ataque da ameaça (no Roll20, cs>N significa >= N)
       const critExpr = dadoBase ? multiplicarDado(dadoBase, mult) + (dadoExtra ? `+${dadoExtra}` : '') + (bonusFixo ? (bonusFixo > 0 ? `+${bonusFixo}` : `${bonusFixo}`) : '') : '';
       const danoExpr = a.dano ? `[[${a.dano}]]` : '—';
       macrosParaCriar.push({
         name: `Atq: ${a.nome || 'Ataque'}`,
         action:
           `&{template:default} {{name=@{character_name} — ${a.nome || 'Ataque'}}}` +
-          ` {{Acerto=[[1d20cs>=${margem} + ${bonusTotal} + ?{Bônus|0}]]}}` +
+          ` {{Acerto=[[1d20cs>${margem} + ${bonusTotal} + ?{Bônus|0}]]}}` +
           ` {{Dano=${danoExpr} ${a.tipo_dano || ''}}}` +
           (critExpr ? ` {{Crítico (${margem}/x${mult})=[[${critExpr}]]}}` : '') +
           (a.descricao ? ` {{Efeito=${inlineRolls(a.descricao)}}}` : ''),
@@ -780,7 +812,7 @@ async function fillRoll20(ficha, isMenace = false) {
           action:
             `&{template:default} {{name=@{character_name} — ${at.nome}}}` +
             (gifAtqMd ? ` {{=${gifAtqMd}}}` : '') +
-            ` {{Acerto=[[1d20cs>=${margem} + ${periciaRef}[${tagPericia}] ${extraAtqParts}]]}}` +
+            ` {{Acerto=[[1d20cs>${margem} + ${periciaRef}[${tagPericia}] ${extraAtqParts}]]}}` +
             (danoFullParts ? ` {{Dano=[[${danoFullParts}]] ${at.tipo || ''}}}` : '') +
             (critFullParts ? ` {{Crítico (${margem}/x${mult})=[[${critFullParts}]]}}` : '') +
             (at.alcance && at.alcance !== '-' ? ` {{Alcance=${at.alcance}}}` : '') +
