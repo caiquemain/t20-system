@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Ameaca } from '../types';
 import { Link } from 'react-router-dom';
 import { T20Icon } from './T20Icon';
+import { useRoll20Bridge } from '../utils/roll20Bridge';
+import { Roll20InstallModal } from './Roll20InstallModal';
 
 interface MonsterCardProps {
     ameaca: Ameaca;
@@ -22,29 +24,27 @@ const getTypeColor = (tipo?: string) => {
 
 export const MonsterCard: React.FC<MonsterCardProps> = ({ ameaca }) => {
     const typeColor = getTypeColor(ameaca.tipo);
+    const roll20 = useRoll20Bridge();
+    const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
 
-    const enviarParaRoll20 = (e: React.MouseEvent) => {
+    const enviarParaRoll20 = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
 
-        window.postMessage({ type: 'T20_ENVIAR_AMEACA_ROLL20', ameaca }, '*');
-
-        const handleResposta = (event: MessageEvent) => {
-            if (event.source !== window) return;
-            if (event.data && event.data.type === 'T20_RESPOSTA_ROLL20') {
-                window.removeEventListener('message', handleResposta);
-                if (event.data.ok) {
-                    alert(`${ameaca.nome} enviado para o Roll20 com sucesso!`);
-                } else {
-                    alert(`Erro ao enviar: ${event.data.err || 'Verifique se uma ficha do Roll20 está aberta.'}`);
-                }
-            }
-        };
-        window.addEventListener('message', handleResposta);
-        setTimeout(() => window.removeEventListener('message', handleResposta), 5000);
+        if (!roll20.instalada) {
+            setModalRoll20Aberto(true);
+            return;
+        }
+        const res = await roll20.enviarAmeaca(ameaca);
+        if (res.ok) {
+            alert(`${ameaca.nome} enviado para o Roll20 com sucesso!`);
+        } else {
+            alert(`Erro ao enviar: ${res.err || 'Verifique se uma ficha do Roll20 está aberta.'}`);
+        }
     };
 
     return (
+        <>
         <Link to={`/ameaca/${ameaca._id}`} style={{ textDecoration: 'none', color: 'inherit', height: '100%' }}>
             <div
                 className="spell-card"
@@ -165,5 +165,13 @@ export const MonsterCard: React.FC<MonsterCardProps> = ({ ameaca }) => {
                 </div>
             </div>
         </Link>
+        <Roll20InstallModal
+            aberto={modalRoll20Aberto}
+            onFechar={() => setModalRoll20Aberto(false)}
+            instalada={roll20.instalada}
+            versaoInstalada={roll20.versaoInstalada}
+            desatualizada={roll20.desatualizada}
+        />
+        </>
     );
 };

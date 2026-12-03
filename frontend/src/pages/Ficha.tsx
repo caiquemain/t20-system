@@ -32,6 +32,8 @@ import { DistincoesPanel } from '../components/suplementos/DistincoesPanel';
 import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
 import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisPanel';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
+import { Roll20InstallModal } from '../components/Roll20InstallModal';
+import { useRoll20Bridge } from '../utils/roll20Bridge';
 
 // Tipos
 import type { Magia } from '../types';
@@ -56,6 +58,10 @@ const extrairPoderesDaClasse = (dadosHabilidadesClasse: any, nomeClasse: string)
 function Ficha() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const roll20 = useRoll20Bridge();
+    const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
+    const [enviandoRoll20, setEnviandoRoll20] = useState(false);
+    const [feedbackRoll20, setFeedbackRoll20] = useState<string | null>(null);
 
     const {
         ficha, setFicha, loading,
@@ -596,6 +602,78 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     />
 
                     <div className="header-actions">
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <button
+                                type="button"
+                                disabled={enviandoRoll20}
+                                onClick={async () => {
+                                    if (!roll20.instalada) {
+                                        setModalRoll20Aberto(true);
+                                        return;
+                                    }
+                                    if (enviandoRoll20 || !ficha) return;
+                                    setEnviandoRoll20(true);
+                                    setFeedbackRoll20(null);
+                                    try {
+                                        const res = await roll20.enviarFicha(ficha);
+                                        if (res.ok) {
+                                            const info = res.macros ? ` (${res.macros} macros)` : '';
+                                            setFeedbackRoll20(`Enviada${info}`);
+                                            window.setTimeout(() => setFeedbackRoll20(null), 4000);
+                                        } else {
+                                            alert('Roll20 Bridge: ' + (res.err || 'Abra uma ficha no Roll20 primeiro.'));
+                                        }
+                                    } finally {
+                                        setEnviandoRoll20(false);
+                                    }
+                                }}
+                                title={
+                                    roll20.instalada
+                                        ? `Enviar ficha para o Roll20 (Extensão v${roll20.versaoInstalada})`
+                                        : 'Instalar extensão T20 → Roll20 Bridge'
+                                }
+                                style={{
+                                    padding: '8px 14px',
+                                    backgroundColor: enviandoRoll20 ? '#555' : '#7b1fa2',
+                                    color: 'white',
+                                    border: roll20.desatualizada ? '1px solid #ffb74d' : '1px solid #ce93d8',
+                                    borderRadius: '4px',
+                                    cursor: enviandoRoll20 ? 'wait' : 'pointer',
+                                    fontWeight: 'bold',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                }}
+                            >
+                                <T20Icon name="roll20" size={15} color="#fff" />
+                                {enviandoRoll20
+                                    ? 'Enviando...'
+                                    : feedbackRoll20
+                                        ? feedbackRoll20
+                                        : roll20.instalada
+                                            ? 'Roll20'
+                                            : 'Instalar Roll20'}
+                            </button>
+                            {roll20.instalada && (
+                                <button
+                                    type="button"
+                                    onClick={() => setModalRoll20Aberto(true)}
+                                    title={roll20.desatualizada ? 'Nova versão da extensão Roll20 disponível — clique para atualizar' : 'Ajuda / Reinstalar extensão Roll20'}
+                                    style={{
+                                        padding: '8px 9px',
+                                        backgroundColor: roll20.desatualizada ? 'rgba(255, 152, 0, 0.2)' : '#2a2233',
+                                        color: roll20.desatualizada ? '#ffb74d' : '#ce93d8',
+                                        border: roll20.desatualizada ? '1px solid #ffb74d' : '1px solid #553366',
+                                        borderRadius: '4px',
+                                        cursor: 'pointer',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {roll20.desatualizada ? 'Atualizar' : '?'}
+                                </button>
+                            )}
+                        </div>
                         <button
                             disabled={exportandoPdf}
                             onClick={async () => {
@@ -1199,6 +1277,13 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 </div>
             </div>
         )}
+        <Roll20InstallModal
+            aberto={modalRoll20Aberto}
+            onFechar={() => setModalRoll20Aberto(false)}
+            instalada={roll20.instalada}
+            versaoInstalada={roll20.versaoInstalada}
+            desatualizada={roll20.desatualizada}
+        />
      </div>
     );
 }
