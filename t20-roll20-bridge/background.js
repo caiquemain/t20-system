@@ -5,6 +5,7 @@ console.log('[bridge:bg] service worker v5 (PJ + Ameaças + Macros/Token Actions
 // Executada no MAIN world do Roll20 via chrome.scripting.executeScript
 // =====================================================================
 async function fillRoll20(ficha, isMenace = false) {
+  try {
   const findCharId = () => {
     const m = location.pathname.match(/\/editor\/character\/[^/]+\/([^/]+)/);
     if (m) return decodeURIComponent(m[1]);
@@ -971,7 +972,7 @@ async function fillRoll20(ficha, isMenace = false) {
         const baseFaces = mBaseDados ? parseInt(mBaseDados[2], 10) : 0;
         const baseFixo = parsedBase ? Number(parsedBase.bonusFixo || 0) : 0;
 
-        const limitePmChar = Math.max(1, Number(cab.nivel_total || cab.nivel || 1));
+        const limitePmChar = Math.max(1, Number(c.nivel_total || c.nivel || 1));
         const aprimSpecs = [];
         let truqueSpec = null;
 
@@ -1224,6 +1225,10 @@ async function fillRoll20(ficha, isMenace = false) {
   }
 
   return { ok: true, charId, attrs: n, macros: macrosCriadas };
+  } catch (err) {
+    console.error('[bridge:roll20] erro em fillRoll20:', err);
+    return { ok: false, err: String(err && err.message ? err.message : err) };
+  }
 }
 
 // =====================================================================
