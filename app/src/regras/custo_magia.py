@@ -188,6 +188,16 @@ def calcular_custo_magia(ficha: Personagem, magia,
                 total -= 1
                 calc.adicionar_bonus("Poder: Foco em Magia (−1 PM)", "Poder", -1)
 
+    # Melhoria Harmonizado em Esotérico equipado (T20 JdA p.165): -1 PM na magia escolhida
+    for it_h in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if not it_h.equipado or (getattr(it_h, "condicao", None) or "").strip() == "Destruído":
+            continue
+        if "Harmonizado" in (getattr(it_h, "melhorias", None) or []):
+            alvo_h = (getattr(it_h, "opcoes_melhorias", None) or {}).get("Harmonizado", "").strip().lower()
+            if alvo_h and alvo_h == (magia.nome or "").strip().lower():
+                total -= 1
+                calc.adicionar_bonus(f"Melhoria Harmonizado ({it_h.nome}, −1 PM)", "Item", -1)
+
     # Mago Branco (Frade): magias de cura de luz custam -1 PM
     if eh_cura_luz(magia):
         for hab in ficha.habilidades:
@@ -545,11 +555,21 @@ def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:
     for fonte_sit, val_sit in _somar_sit_cd(ficha, "cd_magias"):
         cd_calc.adicionar_bonus(fonte=f"Situacional: {fonte_sit}", categoria="Situacional", valor=val_sit)
 
-    # Melhoria Poderoso em esotérico equipado (+1 CD de magias, T20 JdA p.165)
+    # Melhoria Poderoso e Encantos de Esotéricos (Majestoso / Inquisidor) em esotérico equipado
     for it_pod in (getattr(ficha.inventario, "equipamentos", None) or []):
-        if it_pod.equipado and "Poderoso" in (getattr(it_pod, "melhorias", None) or []):
+        if not it_pod.equipado or (getattr(it_pod, "condicao", None) or "").strip() == "Destruído":
+            continue
+        if "Poderoso" in (getattr(it_pod, "melhorias", None) or []):
             cd_calc.adicionar_bonus(fonte=f"Melhoria Poderoso ({it_pod.nome})", categoria="Item", valor=1)
-            break
+        encs_pod = set(getattr(it_pod, "encantos", None) or [])
+        if "Majestoso" in encs_pod:
+            tem_magias_hab = any((h.nome or "") == "Magias" for h in (ficha.habilidades or []))
+            val_maj = 2 if tem_magias_hab else 1
+            cd_calc.adicionar_bonus(fonte=f"Encanto Majestoso ({it_pod.nome})", categoria="Item", valor=val_maj)
+        if "Inquisidor" in encs_pod:
+            tem_devoto_fiel = any((h.nome or "") == "Devoto Fiel" for h in (ficha.habilidades or []))
+            val_inq = 2 if tem_devoto_fiel else 1
+            cd_calc.adicionar_bonus(fonte=f"Encanto Inquisidor ({it_pod.nome})", categoria="Item", valor=val_inq)
 
     # Esotéricos e cajados mágicos equipados que aumentam CD de magias arcanas (T20 JdA p.160, 337)
     eh_arcano_ficha = any(

@@ -138,6 +138,18 @@ export function calcularCustoMagiaView(magia: any, ficha: any, pmExtras = 0) {
         }
     }
 
+    // Melhoria Harmonizado em Esotérico equipado (−1 PM na magia escolhida)
+    for (const it of ficha?.inventario?.equipamentos || []) {
+        if (!it?.equipado || String(it?.condicao || '').trim() === 'Destruído') continue;
+        if ((it.melhorias || []).includes('Harmonizado')) {
+            const alvoH = String((it.opcoes_melhorias || {}).Harmonizado || '').trim().toLowerCase();
+            if (alvoH && alvoH === nomeMagiaLow) {
+                total -= 1;
+                fontes.push({ label: `Harmonizado (${it.nome}, −1 PM)`, valor: -1 });
+            }
+        }
+    }
+
     // Mago Branco (Frade): magias de cura de luz custam −1 PM
     const rolMagia: any = magia?.rolagem || {};
     if (String(rolMagia.tipo || '').toLowerCase() === 'cura' && /^luz/i.test(String(rolMagia.tipo_dano || '').trim())) {

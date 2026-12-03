@@ -15,6 +15,38 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.7.0',
+        data: '03/12/2026',
+        destaque: 'Encantos Mágicos (130), Sub-escolhas de Melhorias/Encantos, Tooltips & 19 Melhorias de Suplementos',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Sistema Completo de Encantos Mágicos (T20 JdA + Heróis de Arton)',
+                detalhe: '130 encantos (51 Armas, 45 Armaduras/Escudos, 26 Esotéricos e 8 Acessórios) com limite oficial (3 pts, 4 com Obra-Prima), pré-requisitos, busca por livro, edição gratuita (loot) e cobrança da Tabela 8-7 na Forja da Loja.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Cálculo Automático na Ficha e nas Macros do Roll20',
+                detalhe: 'Formidável/Magnífica/Energética, dados elementais sem multiplicar no crítico, Ameaçadora antes de Precisa/Mitral, Dilacerante (+10 crítico), Lancinante, Defesa, RD, Perícias, CD de Esotéricos e Compacto (1.383 testes).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Sub-escolhas Inline em 11 Melhorias e Encantos',
+                detalhe: 'Configure direto no card: Injeção alquímica, Injetora, Harmonizada, Harmonizado (−1 PM automático), Anticriatura, Conjuradora, Ajudante (+2 perícia automático), Devotado, Inscrito, Canônico e Inquisidor.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Tooltips ricos em todos os chips de Equipamento',
+                detalhe: 'Passe o mouse em Material Especial, Melhorias e Encantos (na lista compacta e em Gerenciar Equipamento) para ver a descrição completa, fonte e escolha configurada.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: '19 melhorias de suplementos destravadas na interface',
+                detalhe: 'Normalizadas categorias e pré-requisitos de melhorias de Heróis, Deuses e Ameaças de Arton (Penetrante, Guarda +1 Def, Farpada, Pressurizada, Inscrito +1 res., Conduíte, Injetora, Potencializador e outras).',
+            },
+        ],
+    },
+    {
         versao: 'v2.6.1',
         data: '02/12/2026',
         destaque: 'Foco em Magia, Especialização em Magia & Força da Natureza na Ficha e no Roll20',

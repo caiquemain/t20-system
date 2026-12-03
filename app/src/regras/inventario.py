@@ -99,7 +99,10 @@ def sincronizar_carga(ficha: Personagem) -> None:
 
     inv.carga_maxima = base_carga + bonus_carga
     espacos_itens = sum(
-        0 if (i.nome or "").strip().lower() == "mochila de carga" else espacos_item(i, inventario_organizado=tem_inv_org)
+        0
+        if (i.nome or "").strip().lower() == "mochila de carga"
+        or "Compacto" in (getattr(i, "encantos", None) or [])
+        else espacos_item(i, inventario_organizado=tem_inv_org)
         for i in inv.equipamentos
     )
     total_moedas = max(0, int(inv.dinheiro.tl or 0)) + max(0, int(inv.dinheiro.tp or 0)) + max(0, int(inv.dinheiro.to or 0))
@@ -349,6 +352,8 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         mels_item = list(getattr(item, "melhorias", None) or [])
         mels_set = set(mels_item)
         mat_item = (getattr(item, "material_especial", None) or "").strip()
+        encs_item = list(getattr(item, "encantos", None) or [])
+        encs_set = set(encs_item)
 
         # Melhorias de ataque (T20 JdA p.164-165): Certeira (+1) / Pungente (+2 total, substitui Certeira)
         if "Pungente" in mels_set:
@@ -359,6 +364,24 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             bonus_atq_item += 1
             atq_fontes.append("Melhoria (Certeira): +1")
             especial.append("Certeira (+1 ataque)")
+
+        # Encantos de ataque (T20 JdA p.335-336): Magnífica (+4), Energética (+4), Formidável (+2), Esmagador (+2 escudo)
+        if "Magnífica" in encs_set:
+            bonus_atq_item += 4
+            atq_fontes.append("Encanto (Magnífica): +4")
+            especial.append("Magnífica (+4 ataque/dano)")
+        elif "Energética" in encs_set:
+            bonus_atq_item += 4
+            atq_fontes.append("Encanto (Energética): +4")
+            especial.append("Energética (+4 ataque, ignora 20 RD, dano de essência)")
+        elif "Formidável" in encs_set:
+            bonus_atq_item += 2
+            atq_fontes.append("Encanto (Formidável): +2")
+            especial.append("Formidável (+2 ataque/dano)")
+        if "Esmagador" in encs_set:
+            bonus_atq_item += 2
+            atq_fontes.append("Encanto (Esmagador): +2")
+            especial.append("Esmagador (+2 ataque/dano, +1 passo)")
 
         if "desbalanceada" in cat.get("habilidades", []):
             bonus_atq_item -= 2
@@ -375,13 +398,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         bonus_atq_str = f"+{bonus_atq_item}" if bonus_atq_item >= 0 else str(bonus_atq_item)
         atq_fontes.append(f"Total: {bonus_atq_str}")
 
-        # Melhorias de dano: Cruel (+1) / Atroz (+2 total, substitui Cruel) + Materiais Especiais
+        # Melhorias de dano: Cruel (+1) / Atroz (+2 total, substitui Cruel) + Materiais Especiais + Encantos
         dano_orig_arma = cat.get("dano") or "-"
         dano_base_arma = dano_orig_arma
         dano_fontes_arma = [f"Dado base ({item.nome}): {dano_orig_arma}"]
         tamanho_char = (getattr(ficha.descricao, "tamanho", None) or "Médio").strip()
         delta_tam = {"Minúsculo": -1, "Pequeno": 0, "Médio": 0, "Grande": 1, "Enorme": 2, "Colossal": 3}.get(tamanho_char, 0)
-        passo_extra_arma = delta_tam + (1 if mat_item == "Adamante" else 0)
+        passo_extra_arma = delta_tam + (1 if mat_item == "Adamante" else 0) + (1 if "Esmagador" in encs_set else 0)
         if passo_extra_arma != 0 and dano_base_arma != "-":
             import re as _re_tam
             from .situacionais import _subir_passo_dano
@@ -395,6 +418,8 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                     if mat_item == "Adamante":
                         dano_fontes_arma.append("Material (Adamante): +1 passo")
                         especial.append("Adamante (+1 passo de dano)")
+                    if "Esmagador" in encs_set:
+                        dano_fontes_arma.append("Encanto (Esmagador): +1 passo")
 
         if "Atroz" in mels_set:
             bonus_dano_arma += 2
@@ -404,6 +429,17 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             bonus_dano_arma += 1
             dano_fontes_arma.append("Melhoria (Cruel): +1")
             especial.append("Cruel (+1 dano)")
+
+        if "Magnífica" in encs_set:
+            bonus_dano_arma += 4
+            dano_fontes_arma.append("Encanto (Magnífica): +4")
+        elif "Formidável" in encs_set:
+            bonus_dano_arma += 2
+            dano_fontes_arma.append("Encanto (Formidável): +2")
+        if "Esmagador" in encs_set:
+            bonus_dano_arma += 2
+            dano_fontes_arma.append("Encanto (Esmagador): +2")
+
         if mat_item == "Gelo Eterno":
             bonus_dano_arma += 2
             dano_fontes_arma.append("Material (Gelo Eterno): +2 frio")
@@ -411,31 +447,63 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         if mat_item == "Aço-Rubi":
             especial.append("Aço-Rubi (ignora 10 RD e imunidade a crítico de lefeu)")
 
-        extra_dado_mat = "+1d6" if mat_item == "Matéria Vermelha" else ""
-        if extra_dado_mat:
+        dados_extras_lista: List[str] = []
+        if mat_item == "Matéria Vermelha":
+            dados_extras_lista.append("+1d6")
             dano_fontes_arma.append("Material (Matéria Vermelha): +1d6")
             especial.append("Matéria Vermelha (+1d6 dano)")
 
+        _ENCANTOS_DADO_EXTRA = [
+            ("Flamejante", "+1d6", "fogo"),
+            ("Congelante", "+1d6", "frio"),
+            ("Elétrica", "+1d6", "eletricidade"),
+            ("Corrosiva", "+1d6", "ácido"),
+            ("Cristalina", "+1d6", "luz"),
+            ("Tumular", "+1d8", "trevas"),
+            ("Piedosa", "+1d8", "não letal"),
+        ]
+        for enc_nome, enc_dado, enc_tipo in _ENCANTOS_DADO_EXTRA:
+            if enc_nome in encs_set:
+                dados_extras_lista.append(enc_dado)
+                dano_fontes_arma.append(f"Encanto ({enc_nome}): {enc_dado} {enc_tipo}")
+                especial.append(f"{enc_nome} ({enc_dado} {enc_tipo})")
+
         dano_final_arma = dano_base_arma
         if dano_base_arma != "-":
-            if extra_dado_mat:
-                dano_final_arma = f"{dano_final_arma}{extra_dado_mat}"
+            for d_ext in dados_extras_lista:
+                dano_final_arma = f"{dano_final_arma}{d_ext}"
             if bonus_dano_arma:
                 dano_final_arma = f"{dano_final_arma}+{bonus_dano_arma}"
+        _chaves_ja_listadas = (
+            "Atroz", "Cruel", "Adamante", "Gelo Eterno", "Matéria Vermelha",
+            "Magnífica", "Formidável", "Energética", "Esmagador",
+            "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
+        )
         for esp_item in especial:
-            if "dano" in esp_item.lower() and not any(k in esp_item for k in ("Atroz", "Cruel", "Adamante", "Gelo Eterno", "Matéria Vermelha")):
+            if "dano" in esp_item.lower() and not any(k in esp_item for k in _chaves_ja_listadas):
                 dano_fontes_arma.append(esp_item)
         dano_fontes_arma.append(f"Total: {dano_final_arma}")
 
-        # Crítico: Precisa (+1 margem), Maciça (+1 multiplicador), Mitral (+1 margem)
+        # Crítico: Ameaçadora (duplica margem ANTES de aumentos), Precisa (+1 margem), Maciça (+1 mult), Mitral (+1 margem)
         critico_base = cat.get("critico") or "-"
         critico_final = critico_base
         critico_fontes_arma = [f"Base ({item.nome}): {critico_base}"] if critico_base != "-" else []
-        margem_mel = (1 if "Precisa" in mels_set else 0) + (1 if mat_item == "Mitral" else 0)
+        margem_ameacadora = 0
+        if "Ameaçadora" in encs_set and critico_base != "-":
+            import re as _re_crit
+            m_cb = _re_crit.match(r"^(\d+)(?:-20)?(?:/x(\d+))?$|^x(\d+)$", critico_base.strip())
+            if m_cb:
+                margem_orig = int(m_cb.group(1)) if m_cb.group(1) else 20
+                faixa_orig = max(1, 21 - margem_orig)  # ex.: 20->1, 19-20->2, 18-20->3
+                margem_ameacadora = faixa_orig  # duplicar faixa adiciona faixa_orig à margem
+        margem_mel = margem_ameacadora + (1 if "Precisa" in mels_set else 0) + (1 if mat_item == "Mitral" else 0)
         mult_mel = 1 if "Maciça" in mels_set else 0
         if (margem_mel or mult_mel) and critico_base != "-":
             from .situacionais import _ajustar_critico
             critico_final = _ajustar_critico(critico_base, margem_mel, mult_mel)
+            if "Ameaçadora" in encs_set:
+                critico_fontes_arma.append(f"Encanto (Ameaçadora): dobra margem (+{margem_ameacadora})")
+                especial.append("Ameaçadora (dobra margem de ameaça)")
             if "Precisa" in mels_set:
                 critico_fontes_arma.append("Melhoria (Precisa): +1 margem")
                 especial.append("Precisa (+1 margem)")
@@ -447,12 +515,53 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 especial.append("Maciça (+1 multiplicador)")
             critico_fontes_arma.append(f"Total: {critico_final}")
 
+        if "Lancinante" in encs_set:
+            critico_fontes_arma.append("Encanto (Lancinante): crítico multiplica bônus numéricos")
+            especial.append("Lancinante (crítico multiplica bônus numéricos)")
+        elif "Dilacerante" in encs_set:
+            critico_fontes_arma.append("Encanto (Dilacerante): +10 dano em críticos")
+            especial.append("Dilacerante (+10 dano em críticos)")
+
+        # Encantos especiais/condicionais restantes registrados em `especial`
+        opcs_item = dict(getattr(item, "opcoes_melhorias", None) or {})
+        _ENCANTOS_JA_TRATADOS = {
+            "Magnífica", "Formidável", "Energética", "Esmagador",
+            "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
+            "Ameaçadora", "Lancinante", "Dilacerante",
+        }
+        for enc_extra in encs_item:
+            if enc_extra not in _ENCANTOS_JA_TRATADOS:
+                opc_val = (opcs_item.get(enc_extra) or "").strip()
+                if opc_val:
+                    especial.append(f"Encanto: {enc_extra} ({opc_val})")
+                else:
+                    especial.append(f"Encanto: {enc_extra}")
+
+        # Melhorias especiais/com escolha registradas em `especial`
+        for mel_esp, sufixo_padrao in (
+            ("Injeção alquímica", "2 doses"),
+            ("Harmonizada", "−1 PM"),
+            ("Penetrante", "ignora 5 RD"),
+            ("Farpada", "crítico causa sangramento"),
+            ("Guarda", "+1 Defesa"),
+            ("Pressurizada", "+2 atq/dano ao acionar"),
+            ("Conduíte", "Abençoar Arma −1 PM"),
+        ):
+            if mel_esp in mels_set:
+                opc_val = (opcs_item.get(mel_esp) or "").strip()
+                if opc_val:
+                    especial.append(f"{mel_esp} ({opc_val})")
+                else:
+                    especial.append(f"{mel_esp} ({sufixo_padrao})")
+
+        tipo_dano_final = "Essência" if "Energética" in encs_set else (cat.get("tipo") or "-")
+
         ataques.append(Ataque(
             nome=item.nome,
             bonus_ataque=bonus_atq_str,
             dano=dano_final_arma,
             critico=critico_final,
-            tipo=cat.get("tipo") or "-",
+            tipo=tipo_dano_final,
             alcance=cat.get("alcance") or "Curto",
             teste=teste,
             especial="; ".join(especial),

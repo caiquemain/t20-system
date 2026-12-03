@@ -207,15 +207,127 @@ async def get_equipamentos():
     )
     from src.dados_equipamentos_herois import DADOS_ITENS_MAGICOS_HEROIS
     from src.dados_equipamentos_deuses import DADOS_ITENS_LITURGICOS_DEUSES
+    from src.dados_recompensas import (
+        ENCANTOS_ARMADURAS_ESCUDOS,
+        ENCANTOS_ARMAS,
+        PRECO_ENCANTOS,
+    )
+    from src.dados_itens_magicos_herois import (
+        DADOS_ENCANTOS_ACESSORIOS_HEROIS,
+        DADOS_ENCANTOS_ARMADURAS_HEROIS,
+        DADOS_ENCANTOS_ARMAS_HEROIS,
+        DADOS_ENCANTOS_ESOTERICOS_HEROIS,
+    )
+
+    def _norm_encantos(base_dict: dict, herois_dict: dict, categoria: str) -> dict:
+        out = {}
+        for k, v in (base_dict or {}).items():
+            out[k] = {
+                "nome": k,
+                "categoria": categoria,
+                "conta_como": int(v.get("conta_como", 1) or 1),
+                "prerequisito": v.get("prerequisito"),
+                "incompativel": v.get("incompativel"),
+                "apenas_escudo": bool(v.get("apenas_escudo", False)),
+                "efeito": v.get("efeito") or "",
+                "descricao": v.get("descricao") or "",
+                "fonte": v.get("fonte") or "T20 JdA",
+            }
+        # Regras conhecidas de pré-requisitos / incompatibilidades nos encantos do Heróis de Arton
+        _PREREQ_HEROIS = {
+            "Cronal": "Formidável",
+            "Manáfaga": "Formidável",
+            "Reflexiva": "Cristalina",
+            "Sepulcral": "Tumular",
+            "Anulador": "Abascanto",
+            "Estígio": "Abençoado",
+            "Implacável": "Outro encanto",
+            "Majestoso": "Outro encanto",
+            "Pulverizante": "Outro encanto",
+        }
+        _INCOMP_HEROIS = {
+            "Khalmyrita": "Nímbico",
+            "Nímbico": "Khalmyrita",
+            "Pulverizante": "Contido",
+            "Contido": "Pulverizante",
+        }
+        for k, v in (herois_dict or {}).items():
+            if k in out:
+                continue
+            desc = v.get("descricao") or ""
+            out[k] = {
+                "nome": k,
+                "categoria": categoria,
+                "conta_como": int(v.get("conta_como", 1) or 1),
+                "prerequisito": v.get("prerequisito") or _PREREQ_HEROIS.get(k),
+                "incompativel": v.get("incompativel") or _INCOMP_HEROIS.get(k),
+                "apenas_escudo": bool(v.get("apenas_escudo", False)),
+                "efeito": v.get("efeito") or (desc.split(".")[0] if desc else ""),
+                "descricao": desc,
+                "fonte": v.get("fonte") or "Heróis de Arton",
+            }
+        return out
+
+    encantos_unificados = {
+        "armas": _norm_encantos(ENCANTOS_ARMAS, DADOS_ENCANTOS_ARMAS_HEROIS, "Arma"),
+        "armaduras_escudos": _norm_encantos(ENCANTOS_ARMADURAS_ESCUDOS, DADOS_ENCANTOS_ARMADURAS_HEROIS, "Armadura/Escudo"),
+        "esotericos": _norm_encantos({}, DADOS_ENCANTOS_ESOTERICOS_HEROIS, "Esotérico"),
+        "acessorios": _norm_encantos({}, DADOS_ENCANTOS_ACESSORIOS_HEROIS, "Acessório"),
+    }
+
+    def _norm_melhorias(raw: dict) -> dict:
+        out = {}
+        for k, v in (raw or {}).items():
+            d = dict(v)
+            cats = list(d.get("categorias") or [])
+            if not cats:
+                ap_em = d.get("aplica_em")
+                ap_a = str(d.get("aplica_a") or "")
+                if isinstance(ap_em, list):
+                    cats = list(ap_em)
+                elif ap_a:
+                    low = ap_a.lower()
+                    if "qualquer" in low:
+                        cats = ["Arma", "Armadura", "Escudo", "Esotérico", "Ferramenta", "Vestuário"]
+                    else:
+                        if "arma" in low and not low.startswith("armadura"):
+                            cats.append("Arma")
+                        if "armadura" in low:
+                            cats.append("Armadura")
+                        if "escudo" in low:
+                            cats.append("Escudo")
+                        if "esotérico" in low or "esoterico" in low:
+                            cats.append("Esotérico")
+                        if "ferramenta" in low:
+                            cats.append("Ferramenta")
+                        if "vestuário" in low or "vestuario" in low:
+                            cats.append("Vestuário")
+            reqs = list(d.get("requisitos") or [])
+            if not reqs and d.get("requisito"):
+                reqs = [str(d["requisito"])]
+            elif not reqs:
+                ef_low = str(d.get("efeito") or "").lower()
+                if "pré-requisito: inscrito" in ef_low:
+                    reqs = ["Inscrito"]
+                elif "pré-requisito: canalizador" in ef_low:
+                    reqs = ["Canalizador"]
+            d["categorias"] = cats
+            d["requisitos"] = reqs
+            d.setdefault("fonte", "T20 JdA")
+            out[k] = d
+        return out
+
     return {
         "armas": DADOS_ARMAS,
         "armaduras": DADOS_ARMADURAS,
         "gerais": DADOS_GERAIS,
         "itens_magicos_herois": DADOS_ITENS_MAGICOS_HEROIS,
         "itens_liturgicos_deuses": DADOS_ITENS_LITURGICOS_DEUSES,
-        "melhorias": DADOS_MELHORIAS,
+        "melhorias": _norm_melhorias(DADOS_MELHORIAS),
         "materiais_especiais": DADOS_MATERIAIS_ESPECIAIS,
         "preco_melhorias": PRECO_MELHORIAS,
+        "encantos": encantos_unificados,
+        "preco_encantos": PRECO_ENCANTOS,
         "dinheiro_inicial": DINHEIRO_INICIAL_POR_NIVEL,
     }
 

@@ -394,6 +394,7 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
         tipo_arm = cat.get("tipo_armadura")
         mels_it = set(getattr(item, "melhorias", None) or [])
         mat_it = (getattr(item, "material_especial", None) or "").strip()
+        encs_it = set(getattr(item, "encantos", None) or [])
         if tipo_arm in ["Leve", "Pesada", "Escudo"]:
             bonus_def = cat.get("bonus_defesa", 0)
             if bonus_def > 0:
@@ -407,6 +408,18 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                     fonte=f"Melhoria Reforçada ({item.nome})",
                     categoria="Equipamento",
                     valor=1,
+                )
+            if "Guardião" in encs_it:
+                defesa_calc.adicionar_bonus(
+                    fonte=f"Encanto Guardião ({item.nome})",
+                    categoria="Equipamento",
+                    valor=4,
+                )
+            elif "Defensor" in encs_it:
+                defesa_calc.adicionar_bonus(
+                    fonte=f"Encanto Defensor ({item.nome})",
+                    categoria="Equipamento",
+                    valor=2,
                 )
             if tipo_arm == "Pesada" and mod_des > 0:
                 if mat_it == "Mitral":
@@ -427,6 +440,18 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                     categoria="Condição de Item",
                     valor=-5
                 )
+        if "Defensora" in encs_it:
+            defesa_calc.adicionar_bonus(
+                fonte=f"Encanto Defensora ({item.nome})",
+                categoria="Equipamento",
+                valor=2,
+            )
+        if "Guarda" in mels_it:
+            defesa_calc.adicionar_bonus(
+                fonte=f"Melhoria Guarda ({item.nome})",
+                categoria="Equipamento",
+                valor=1,
+            )
         if "Vigilante" in mels_it and cat.get("subcategoria") == "Esotérico":
             defesa_calc.adicionar_bonus(
                 fonte=f"Melhoria Vigilante ({item.nome})",
@@ -1781,22 +1806,42 @@ def calcular_reducoes_dano(ficha: Personagem):
             else:
                 bonus_dano_geral += dano_base
 
-    # Materiais especiais em armaduras/escudos equipados (T20 JdA p.166-167): Adamante (RD 2/5), Gelo Eterno (fogo 5/10)
+    # Materiais especiais e Encantos Mágicos em armaduras/escudos equipados
     for it_rd in (ficha.inventario.equipamentos or []):
         if not it_rd.equipado or (getattr(it_rd, "condicao", None) or "").strip() == "Destruído":
             continue
         mat_rd = (getattr(it_rd, "material_especial", None) or "").strip()
-        if mat_rd not in ("Adamante", "Gelo Eterno"):
-            continue
+        encs_rd = set(getattr(it_rd, "encantos", None) or [])
         cat_rd = catalogo_do_item(it_rd.nome) or {}
         t_arm_rd = cat_rd.get("tipo_armadura")
-        if t_arm_rd in ("Leve", "Pesada", "Escudo"):
+        if mat_rd in ("Adamante", "Gelo Eterno") and t_arm_rd in ("Leve", "Pesada", "Escudo"):
             if mat_rd == "Adamante":
                 val_rd = 5 if t_arm_rd == "Pesada" else 2
                 lista_rd.append(f"geral {val_rd}")
             else:
                 val_rd = 10 if t_arm_rd == "Pesada" else 5
                 lista_rd.append(f"fogo {val_rd}")
+        if encs_rd:
+            if "Invulnerável" in encs_rd:
+                lista_rd.append("geral 2" if t_arm_rd == "Escudo" else "geral 5")
+            if "Abençoado" in encs_rd:
+                lista_rd.append("trevas 10")
+            if "Cáustica" in encs_rd or "Esmérico" in encs_rd:
+                lista_rd.append("ácido 10")
+            if "Gélido" in encs_rd:
+                lista_rd.append("frio 10")
+            if "Incandescente" in encs_rd:
+                lista_rd.append("fogo 10")
+            if "Relampejante" in encs_rd:
+                lista_rd.append("eletricidade 10")
+            if "Opaco" in encs_rd:
+                for _t_op in ("ácido", "eletricidade", "fogo", "frio"):
+                    lista_rd.append(f"{_t_op} 10")
+            if "Abissal" in encs_rd:
+                lista_rd.append("ácido 10")
+                lista_rd.append("fogo 10")
+            if "Geomântico" in encs_rd:
+                lista_rd.append("impacto 10")
 
     if rd_armadura_pesada_total > 0:
         lista_rd.append(f"geral {rd_armadura_pesada_total}")
