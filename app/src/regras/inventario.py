@@ -523,6 +523,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             especial.append("Dilacerante (+10 dano em críticos)")
 
         # Encantos especiais/condicionais restantes registrados em `especial`
+        opcs_item = dict(getattr(item, "opcoes_melhorias", None) or {})
         _ENCANTOS_JA_TRATADOS = {
             "Magnífica", "Formidável", "Energética", "Esmagador",
             "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
@@ -530,7 +531,28 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         }
         for enc_extra in encs_item:
             if enc_extra not in _ENCANTOS_JA_TRATADOS:
-                especial.append(f"Encanto: {enc_extra}")
+                opc_val = (opcs_item.get(enc_extra) or "").strip()
+                if opc_val:
+                    especial.append(f"Encanto: {enc_extra} ({opc_val})")
+                else:
+                    especial.append(f"Encanto: {enc_extra}")
+
+        # Melhorias especiais/com escolha registradas em `especial`
+        for mel_esp, sufixo_padrao in (
+            ("Injeção alquímica", "2 doses"),
+            ("Harmonizada", "−1 PM"),
+            ("Penetrante", "ignora 5 RD"),
+            ("Farpada", "crítico causa sangramento"),
+            ("Guarda", "+1 Defesa"),
+            ("Pressurizada", "+2 atq/dano ao acionar"),
+            ("Conduíte", "Abençoar Arma −1 PM"),
+        ):
+            if mel_esp in mels_set:
+                opc_val = (opcs_item.get(mel_esp) or "").strip()
+                if opc_val:
+                    especial.append(f"{mel_esp} ({opc_val})")
+                else:
+                    especial.append(f"{mel_esp} ({sufixo_padrao})")
 
         tipo_dano_final = "Essência" if "Energética" in encs_set else (cat.get("tipo") or "-")
 

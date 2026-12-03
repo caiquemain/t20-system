@@ -2,12 +2,14 @@ import React, { useState, useMemo } from 'react';
 import { T20Icon, type IconName } from './T20Icon';
 import type { Item, Dinheiro } from '../types';
 import {
+    SUB_ESCOLHAS_ITEM,
     alternarEncanto,
     calcularPrecoEncantos,
     contarPontosEncantos,
     limiteEncantosDaFicha,
     listarEncantosCompativeis,
     motivoBloqueioEncanto,
+    obterOpcoesSubEscolha,
 } from '../utils/encantosUtils';
 
 interface LojaModalProps {
@@ -122,6 +124,7 @@ export const LojaModal: React.FC<LojaModalProps> = ({
     const [melsForja, setMelsForja] = useState<string[]>([]);
     const [matForja, setMatForja] = useState<string>('');
     const [encantosForja, setEncantosForja] = useState<string[]>([]);
+    const [opcoesForja, setOpcoesForja] = useState<Record<string, string>>({});
     const [subAbaForja, setSubAbaForja] = useState<'melhorias' | 'encantos'>('melhorias');
     const [buscaEncantoForja, setBuscaEncantoForja] = useState('');
     const [filtroFonteEncantoForja, setFiltroFonteEncantoForja] = useState<'todos' | 'T20 JdA' | 'Heróis de Arton'>('todos');
@@ -270,6 +273,7 @@ export const LojaModal: React.FC<LojaModalProps> = ({
         setMelsForja([...(it?.melhorias || [])]);
         setMatForja(it?.material_especial || '');
         setEncantosForja([...(it?.encantos || [])]);
+        setOpcoesForja({ ...(it?.opcoes_melhorias || {}) });
         setBuscaEncantoForja('');
         setFiltroFonteEncantoForja('todos');
     };
@@ -380,11 +384,19 @@ export const LojaModal: React.FC<LojaModalProps> = ({
         const melsFinais = matForja
             ? Array.from(new Set([...melsForja, 'Material especial'])).slice(0, 4)
             : melsForja.filter((m) => m !== 'Material especial');
+        const ativosSet = new Set([...melsFinais, ...encantosForja]);
+        const opcoesLimpas: Record<string, string> = {};
+        Object.entries(opcoesForja).forEach(([k, v]) => {
+            if (ativosSet.has(k) && String(v || '').trim()) {
+                opcoesLimpas[k] = String(v).trim();
+            }
+        });
         novos[itemForjaIdx] = {
             ...itemForja,
             melhorias: melsFinais,
             material_especial: matForja || null,
             encantos: encantosForja,
+            opcoes_melhorias: opcoesLimpas,
         };
         onUpdateInventario({
             ...inventario,
@@ -737,12 +749,46 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                                                             style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
                                                         />
                                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                                            <div style={{ fontSize: '0.84rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
-                                                                {nome}
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
+                                                                    {nome}
+                                                                </span>
+                                                                {info.fonte && info.fonte !== 'T20 JdA' && (
+                                                                    <span style={{ fontSize: '0.64rem', color: '#888' }}>{info.fonte}</span>
+                                                                )}
                                                             </div>
                                                             <div style={{ fontSize: '0.74rem', color: '#aaa', lineHeight: 1.35 }}>{info.efeito}</div>
                                                             {reqFaltando && <div style={{ fontSize: '0.7rem', color: '#ff9800', marginTop: 2 }}>Requer: {reqFaltando}</div>}
                                                             {bloqueadoInc && <div style={{ fontSize: '0.7rem', color: '#ff5252', marginTop: 2 }}>Incompatível com {inc}</div>}
+                                                            {ativo && SUB_ESCOLHAS_ITEM[nome] && (() => {
+                                                                const cfgSub = SUB_ESCOLHAS_ITEM[nome];
+                                                                const opcsSub = obterOpcoesSubEscolha(nome, ficha, dadosEquipamentos);
+                                                                return (
+                                                                    <div style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+                                                                        <div style={{ fontSize: '0.68rem', color: '#ffd700', marginBottom: 3, fontWeight: 600 }}>{cfgSub.rotulo}</div>
+                                                                        {opcsSub.length > 0 ? (
+                                                                            <select
+                                                                                value={opcoesForja[nome] || ''}
+                                                                                onChange={(e) => setOpcoesForja((prev) => ({ ...prev, [nome]: e.target.value }))}
+                                                                                style={{ width: '100%', margin: 0, padding: '4px 6px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ffd700', color: '#fff', fontSize: '0.76rem' }}
+                                                                            >
+                                                                                <option value="">{cfgSub.placeholder}</option>
+                                                                                {opcsSub.map((op) => (
+                                                                                    <option key={op} value={op}>{op}</option>
+                                                                                ))}
+                                                                            </select>
+                                                                        ) : (
+                                                                            <input
+                                                                                type="text"
+                                                                                value={opcoesForja[nome] || ''}
+                                                                                onChange={(e) => setOpcoesForja((prev) => ({ ...prev, [nome]: e.target.value }))}
+                                                                                placeholder={cfgSub.placeholder}
+                                                                                style={{ width: '100%', margin: 0, padding: '4px 6px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ffd700', color: '#fff', fontSize: '0.76rem' }}
+                                                                            />
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            })()}
                                                         </div>
                                                     </label>
                                                 );
@@ -791,6 +837,35 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                                                         </div>
                                                         <div style={{ fontSize: '0.73rem', color: '#aaa', lineHeight: 1.35 }}>{info.descricao || info.efeito}</div>
                                                         {motivo && <div style={{ fontSize: '0.7rem', color: '#ff9800', marginTop: 2 }}>{motivo}</div>}
+                                                        {ativo && SUB_ESCOLHAS_ITEM[info.nome] && (() => {
+                                                            const cfgSub = SUB_ESCOLHAS_ITEM[info.nome];
+                                                            const opcsSub = obterOpcoesSubEscolha(info.nome, ficha, dadosEquipamentos);
+                                                            return (
+                                                                <div style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+                                                                    <div style={{ fontSize: '0.68rem', color: '#ce93d8', marginBottom: 3, fontWeight: 600 }}>{cfgSub.rotulo}</div>
+                                                                    {opcsSub.length > 0 ? (
+                                                                        <select
+                                                                            value={opcoesForja[info.nome] || ''}
+                                                                            onChange={(e) => setOpcoesForja((prev) => ({ ...prev, [info.nome]: e.target.value }))}
+                                                                            style={{ width: '100%', margin: 0, padding: '4px 6px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ce93d8', color: '#fff', fontSize: '0.76rem' }}
+                                                                        >
+                                                                            <option value="">{cfgSub.placeholder}</option>
+                                                                            {opcsSub.map((op) => (
+                                                                                <option key={op} value={op}>{op}</option>
+                                                                            ))}
+                                                                        </select>
+                                                                    ) : (
+                                                                        <input
+                                                                            type="text"
+                                                                            value={opcoesForja[info.nome] || ''}
+                                                                            onChange={(e) => setOpcoesForja((prev) => ({ ...prev, [info.nome]: e.target.value }))}
+                                                                            placeholder={cfgSub.placeholder}
+                                                                            style={{ width: '100%', margin: 0, padding: '4px 6px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ce93d8', color: '#fff', fontSize: '0.76rem' }}
+                                                                        />
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                     </div>
                                                 </label>
                                             );

@@ -4,12 +4,14 @@ import { EquipamentoInicialModal } from './EquipamentoInicialModal';
 import { LojaModal } from './LojaModal';
 import type { Item } from '../types';
 import {
+    SUB_ESCOLHAS_ITEM,
     alternarEncanto,
     calcularPrecoEncantos,
     contarPontosEncantos,
     limiteEncantosDaFicha,
     listarEncantosCompativeis,
     motivoBloqueioEncanto,
+    obterOpcoesSubEscolha,
 } from '../utils/encantosUtils';
 
 interface EquipamentoCardProps {
@@ -62,6 +64,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const [melhoriasTemp, setMelhoriasTemp] = useState<string[]>([]);
     const [materialTemp, setMaterialTemp] = useState<string>('');
     const [encantosTemp, setEncantosTemp] = useState<string[]>([]);
+    const [opcoesTemp, setOpcoesTemp] = useState<Record<string, string>>({});
     const [abaMelhoriaModal, setAbaMelhoriaModal] = useState<'melhorias' | 'encantos'>('melhorias');
     const [buscaEncanto, setBuscaEncanto] = useState('');
     const [filtroFonteEncanto, setFiltroFonteEncanto] = useState<'todos' | 'T20 JdA' | 'Heróis de Arton'>('todos');
@@ -300,9 +303,48 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         setMelhoriasTemp([...(it.melhorias || [])]);
         setMaterialTemp(it.material_especial || '');
         setEncantosTemp([...(it.encantos || [])]);
+        setOpcoesTemp({ ...(it.opcoes_melhorias || {}) });
         setAbaMelhoriaModal('melhorias');
         setBuscaEncanto('');
         setFiltroFonteEncanto('todos');
+    };
+
+    const mostrarTooltipChip = (
+        e: React.MouseEvent<HTMLElement>,
+        titulo: string,
+        linhas: string[],
+        corBorda: string = '#ffd700',
+    ) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const abaixo = rect.top < 140;
+        setTt({
+            x: Math.min(window.innerWidth - 160, Math.max(160, rect.left + rect.width / 2)),
+            top: abaixo ? rect.bottom + 8 : rect.top - 8,
+            abaixo,
+            conteudo: (
+                <div style={{
+                    background: '#16161a',
+                    border: `1px solid ${corBorda}`,
+                    borderRadius: 6,
+                    padding: '8px 11px',
+                    maxWidth: 300,
+                    boxShadow: '0 6px 20px rgba(0,0,0,0.75)',
+                    color: '#ddd',
+                    fontSize: '0.76rem',
+                    lineHeight: 1.4,
+                }}>
+                    <div style={{ fontWeight: 700, color: corBorda, marginBottom: 4 }}>{titulo}</div>
+                    {linhas.filter(Boolean).map((l, idx) => (
+                        <div key={idx} style={{ marginTop: idx > 0 ? 4 : 0 }}>{l}</div>
+                    ))}
+                </div>
+            ),
+        });
+    };
+
+    const getInfoEncantoDoItem = (item: Item, nomeEnc: string) => {
+        const { catalogoCat } = listarEncantosCompativeis(item, dadosEquipamentos);
+        return catalogoCat[nomeEnc] || null;
     };
 
     const itemEmMelhoria: Item | null = itemMelhoriaIdx !== null ? equipamentos[itemMelhoriaIdx] : null;
@@ -385,11 +427,19 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
         const melsFinais = materialTemp
             ? Array.from(new Set([...melhoriasTemp, 'Material especial'])).slice(0, 4)
             : melhoriasTemp.filter((m) => m !== 'Material especial');
+        const ativosSet = new Set([...melsFinais, ...encantosTemp]);
+        const opcoesLimpas: Record<string, string> = {};
+        Object.entries(opcoesTemp).forEach(([k, v]) => {
+            if (ativosSet.has(k) && String(v || '').trim()) {
+                opcoesLimpas[k] = String(v).trim();
+            }
+        });
         novos[itemMelhoriaIdx] = {
             ...novos[itemMelhoriaIdx],
             melhorias: melsFinais,
             material_especial: materialTemp || null,
             encantos: encantosTemp,
+            opcoes_melhorias: opcoesLimpas,
         };
         onUpdateInventario({ ...inventario, equipamentos: novos });
         setItemMelhoriaIdx(null);
@@ -693,17 +743,51 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                 </span>
                                             )}
                                             {mat && (
-                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd' }}>
+                                                <span
+                                                    onMouseEnter={(e) => {
+                                                        const efMat = catalogoMateriais[mat]?.efeitos;
+                                                        const txtMat = efMat
+                                                            ? String(efMat[armas[item.nome] ? 'Arma' : armaduras[item.nome] ? 'Armadura/Escudo' : 'Esotérico'] || Object.values(efMat)[0] || '')
+                                                            : '';
+                                                        mostrarTooltipChip(e, `Material: ${mat}`, [txtMat || 'Material especial'], '#64b5f6');
+                                                    }}
+                                                    onMouseLeave={() => setTt(null)}
+                                                    style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', cursor: 'help' }}
+                                                >
                                                     {mat}
                                                 </span>
                                             )}
                                             {mels.length > 0 && (
-                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}>
+                                                <span
+                                                    onMouseEnter={(e) => {
+                                                        const opcs = item.opcoes_melhorias || {};
+                                                        const linhas = mels.map((m) => {
+                                                            const ef = catalogoMelhorias[m]?.efeito || '';
+                                                            const opc = opcs[m] ? ` [${opcs[m]}]` : '';
+                                                            return `• ${m}${opc}: ${ef}`;
+                                                        });
+                                                        mostrarTooltipChip(e, `Melhorias (${mels.length})`, linhas, '#ffd700');
+                                                    }}
+                                                    onMouseLeave={() => setTt(null)}
+                                                    style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', cursor: 'help' }}
+                                                >
                                                     +{mels.length}
                                                 </span>
                                             )}
                                             {encs.length > 0 && (
-                                                <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7' }}>
+                                                <span
+                                                    onMouseEnter={(e) => {
+                                                        const opcs = item.opcoes_melhorias || {};
+                                                        const linhas = encs.map((enc) => {
+                                                            const info = getInfoEncantoDoItem(item, enc);
+                                                            const opc = opcs[enc] ? ` [${opcs[enc]}]` : '';
+                                                            return `• ${enc}${opc}: ${info?.descricao || info?.efeito || 'Encanto mágico'}`;
+                                                        });
+                                                        mostrarTooltipChip(e, `Encantos Mágicos (${encs.length})`, linhas, '#ce93d8');
+                                                    }}
+                                                    onMouseLeave={() => setTt(null)}
+                                                    style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7', cursor: 'help' }}
+                                                >
                                                     {encs.length} enc.
                                                 </span>
                                             )}
@@ -827,28 +911,60 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                         {badge.label}
                                                     </span>
                                                     {mat && (
-                                                        <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', fontWeight: 600 }}>
+                                                        <span
+                                                            onMouseEnter={(e) => {
+                                                                const efMat = catalogoMateriais[mat]?.efeitos;
+                                                                const txtMat = efMat
+                                                                    ? String(efMat[armas[item.nome] ? 'Arma' : armaduras[item.nome] ? 'Armadura/Escudo' : 'Esotérico'] || Object.values(efMat)[0] || '')
+                                                                    : '';
+                                                                mostrarTooltipChip(e, `Material: ${mat}`, [txtMat || 'Material especial'], '#64b5f6');
+                                                            }}
+                                                            onMouseLeave={() => setTt(null)}
+                                                            style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#1565c0', color: '#e3f2fd', fontWeight: 600, cursor: 'help' }}
+                                                        >
                                                             {mat}
                                                         </span>
                                                     )}
                                                     {mels
                                                         .filter((m) => m !== 'Material especial')
-                                                        .map((m) => (
+                                                        .map((m) => {
+                                                            const sub = (item.opcoes_melhorias || {})[m];
+                                                            return (
+                                                                <span
+                                                                    key={m}
+                                                                    onMouseEnter={(e) => {
+                                                                        const infoM = catalogoMelhorias[m];
+                                                                        const linhas = [infoM?.efeito || 'Melhoria de item superior'];
+                                                                        if (sub) linhas.push(`Configurado: ${sub}`);
+                                                                        if (infoM?.fonte && infoM.fonte !== 'T20 JdA') linhas.push(`Fonte: ${infoM.fonte}`);
+                                                                        mostrarTooltipChip(e, m, linhas, '#ffd700');
+                                                                    }}
+                                                                    onMouseLeave={() => setTt(null)}
+                                                                    style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700', cursor: 'help' }}
+                                                                >
+                                                                    {sub ? `${m}: ${sub}` : m}
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    {encs.map((enc) => {
+                                                        const sub = (item.opcoes_melhorias || {})[enc];
+                                                        return (
                                                             <span
-                                                                key={m}
-                                                                style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: '#4a3800', border: '1px solid #ffd700', color: '#ffd700' }}
+                                                                key={enc}
+                                                                onMouseEnter={(e) => {
+                                                                    const infoE = getInfoEncantoDoItem(item, enc);
+                                                                    const linhas = [infoE?.descricao || infoE?.efeito || 'Encanto mágico'];
+                                                                    if (sub) linhas.push(`Configurado: ${sub}`);
+                                                                    if (infoE?.fonte) linhas.push(`Fonte: ${infoE.fonte}`);
+                                                                    mostrarTooltipChip(e, enc, linhas, '#ce93d8');
+                                                                }}
+                                                                onMouseLeave={() => setTt(null)}
+                                                                style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7', cursor: 'help' }}
                                                             >
-                                                                {m}
+                                                                {sub ? `${enc}: ${sub}` : enc}
                                                             </span>
-                                                        ))}
-                                                    {encs.map((enc) => (
-                                                        <span
-                                                            key={enc}
-                                                            style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.25)', border: '1px solid #ce93d8', color: '#e1bee7' }}
-                                                        >
-                                                            {enc}
-                                                        </span>
-                                                    ))}
+                                                        );
+                                                    })}
                                                 </div>
                                                 <div style={{ fontSize: '0.76rem', color: '#999', marginTop: 2 }}>
                                                     {cat?.dano && <span>{cat.dano} {cat.tipo} · </span>}
@@ -1104,12 +1220,46 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                         style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
                                                     />
                                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
-                                                            {nome}
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                            <span style={{ fontSize: '0.86rem', fontWeight: 600, color: ativo ? '#ffd700' : '#eee' }}>
+                                                                {nome}
+                                                            </span>
+                                                            {info.fonte && info.fonte !== 'T20 JdA' && (
+                                                                <span style={{ fontSize: '0.64rem', color: '#888' }}>{info.fonte}</span>
+                                                            )}
                                                         </div>
                                                         <div style={{ fontSize: '0.75rem', color: '#aaa', lineHeight: 1.35, marginTop: 2 }}>{info.efeito}</div>
                                                         {reqFaltando && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>Requer: {reqFaltando}</div>}
                                                         {bloqueadoInc && <div style={{ fontSize: '0.71rem', color: '#ff5252', marginTop: 3 }}>Incompatível com {inc}</div>}
+                                                        {ativo && SUB_ESCOLHAS_ITEM[nome] && (() => {
+                                                            const cfgSub = SUB_ESCOLHAS_ITEM[nome];
+                                                            const opcsSub = obterOpcoesSubEscolha(nome, ficha, dadosEquipamentos);
+                                                            return (
+                                                                <div style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+                                                                    <div style={{ fontSize: '0.7rem', color: '#ffd700', marginBottom: 3, fontWeight: 600 }}>{cfgSub.rotulo}</div>
+                                                                    {opcsSub.length > 0 ? (
+                                                                        <select
+                                                                            value={opcoesTemp[nome] || ''}
+                                                                            onChange={(e) => setOpcoesTemp((prev) => ({ ...prev, [nome]: e.target.value }))}
+                                                                            style={{ width: '100%', margin: 0, padding: '5px 7px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ffd700', color: '#fff', fontSize: '0.78rem' }}
+                                                                        >
+                                                                            <option value="">{cfgSub.placeholder}</option>
+                                                                            {opcsSub.map((op) => (
+                                                                                <option key={op} value={op}>{op}</option>
+                                                                            ))}
+                                                                        </select>
+                                                                    ) : (
+                                                                        <input
+                                                                            type="text"
+                                                                            value={opcoesTemp[nome] || ''}
+                                                                            onChange={(e) => setOpcoesTemp((prev) => ({ ...prev, [nome]: e.target.value }))}
+                                                                            placeholder={cfgSub.placeholder}
+                                                                            style={{ width: '100%', margin: 0, padding: '5px 7px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ffd700', color: '#fff', fontSize: '0.78rem' }}
+                                                                        />
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                     </div>
                                                 </label>
                                             );
@@ -1182,6 +1332,35 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                                         {info.descricao || info.efeito}
                                                     </div>
                                                     {motivo && <div style={{ fontSize: '0.71rem', color: '#ff9800', marginTop: 3 }}>{motivo}</div>}
+                                                    {ativo && SUB_ESCOLHAS_ITEM[info.nome] && (() => {
+                                                        const cfgSub = SUB_ESCOLHAS_ITEM[info.nome];
+                                                        const opcsSub = obterOpcoesSubEscolha(info.nome, ficha, dadosEquipamentos);
+                                                        return (
+                                                            <div style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+                                                                <div style={{ fontSize: '0.7rem', color: '#ce93d8', marginBottom: 3, fontWeight: 600 }}>{cfgSub.rotulo}</div>
+                                                                {opcsSub.length > 0 ? (
+                                                                    <select
+                                                                        value={opcoesTemp[info.nome] || ''}
+                                                                        onChange={(e) => setOpcoesTemp((prev) => ({ ...prev, [info.nome]: e.target.value }))}
+                                                                        style={{ width: '100%', margin: 0, padding: '5px 7px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ce93d8', color: '#fff', fontSize: '0.78rem' }}
+                                                                    >
+                                                                        <option value="">{cfgSub.placeholder}</option>
+                                                                        {opcsSub.map((op) => (
+                                                                            <option key={op} value={op}>{op}</option>
+                                                                        ))}
+                                                                    </select>
+                                                                ) : (
+                                                                    <input
+                                                                        type="text"
+                                                                        value={opcoesTemp[info.nome] || ''}
+                                                                        onChange={(e) => setOpcoesTemp((prev) => ({ ...prev, [info.nome]: e.target.value }))}
+                                                                        placeholder={cfgSub.placeholder}
+                                                                        style={{ width: '100%', margin: 0, padding: '5px 7px', borderRadius: 4, background: '#1c1c20', border: '1px solid #ce93d8', color: '#fff', fontSize: '0.78rem' }}
+                                                                    />
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </label>
                                         );
@@ -1236,7 +1415,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                     left: tt.x,
                     top: tt.top,
                     transform: tt.abaixo ? 'translateX(-50%)' : 'translate(-50%, -100%)',
-                    zIndex: 10000,
+                    zIndex: 10050,
                     pointerEvents: 'none',
                 }}>
                     {tt.conteudo}

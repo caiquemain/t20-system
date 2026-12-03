@@ -153,3 +153,109 @@ export function listarEncantosCompativeis(
         .sort((a, b) => a.nome.localeCompare(b.nome));
     return { categoria, catalogoCat, lista };
 }
+
+export interface ConfigSubEscolhaItem {
+    rotulo: string;
+    placeholder: string;
+    tipo: 'preparado' | 'habilidade_ataque' | 'magia' | 'poder_concedido' | 'divindade' | 'tipo_criatura' | 'pericia';
+}
+
+export const SUB_ESCOLHAS_ITEM: Record<string, ConfigSubEscolhaItem> = {
+    'Injeção alquímica': { rotulo: 'Preparado / Água benta (2 doses)', placeholder: 'Escolha o preparado...', tipo: 'preparado' },
+    'Injetora': { rotulo: 'Preparado / Poção carregada', placeholder: 'Escolha o preparado/poção...', tipo: 'preparado' },
+    'Harmonizada': { rotulo: 'Habilidade de ataque (−1 PM)', placeholder: 'Escolha ou digite a habilidade...', tipo: 'habilidade_ataque' },
+    'Harmonizado': { rotulo: 'Magia escolhida (−1 PM)', placeholder: 'Escolha a magia...', tipo: 'magia' },
+    'Devotado': { rotulo: 'Poder Concedido (−1 PM)', placeholder: 'Escolha o poder concedido...', tipo: 'poder_concedido' },
+    'Inscrito': { rotulo: 'Divindade das inscrições', placeholder: 'Ex.: Khalmyr, Valkaria...', tipo: 'divindade' },
+    'Canônico': { rotulo: 'Divindade (+1 CD divinas)', placeholder: 'Ex.: Khalmyr, Azgher...', tipo: 'divindade' },
+    'Inquisidor': { rotulo: 'Divindade do símbolo (+1/+2 CD)', placeholder: 'Ex.: Khalmyr, Lin-Wu...', tipo: 'divindade' },
+    'Anticriatura': { rotulo: 'Tipo de criatura (+4d8 p/ 2 PM)', placeholder: 'Escolha o tipo de criatura...', tipo: 'tipo_criatura' },
+    'Conjuradora': { rotulo: 'Magia armazenada', placeholder: 'Escolha a magia...', tipo: 'magia' },
+    'Ajudante': { rotulo: 'Perícia da ferramenta (+2)', placeholder: 'Escolha a perícia...', tipo: 'pericia' },
+};
+
+const PREPARADOS_PADRAO = [
+    'Ácido',
+    'Água benta',
+    'Bomba',
+    'Fogo alquímico',
+    'Pó de azul',
+    'Pó de giz',
+    'Pó do desaparecimento',
+    'Bálsamo restaurador',
+    'Essência de mana',
+    'Veneno (Beladona)',
+    'Veneno (Peçonha comum)',
+    'Veneno (Peçonha concentrada)',
+    'Veneno (Peçonha potente)',
+];
+
+const TIPOS_CRIATURA_T20 = [
+    'Animais',
+    'Construtos',
+    'Espíritos',
+    'Humanoides',
+    'Monstros',
+    'Mortos-vivos',
+];
+
+const PERICIAS_T20 = [
+    'Acrobacia', 'Adestramento', 'Atletismo', 'Atuação', 'Cavalgar', 'Conhecimento',
+    'Cura', 'Diplomacia', 'Enganação', 'Fortitude', 'Furtividade', 'Guerra',
+    'Iniciativa', 'Intimidação', 'Intuição', 'Investigação', 'Jogatina',
+    'Ladinagem', 'Luta', 'Misticismo', 'Nobreza', 'Ofício', 'Percepção',
+    'Pilotagem', 'Pontaria', 'Reflexos', 'Religião', 'Sobrevivência', 'Vontade',
+];
+
+const DEUSES_MAIORES = [
+    'Aharadak', 'Allihanna', 'Arsenal', 'Azgher', 'Hyninn', 'Kallyadranoch',
+    'Khalmyr', 'Lena', 'Lin-Wu', 'Marah', 'Megalokk', 'Nimb', 'Oceano',
+    'Sszzaas', 'Tanna-Toh', 'Tenebra', 'Thwor', 'Thyatis', 'Valkaria', 'Wynna',
+];
+
+export function obterOpcoesSubEscolha(
+    nome: string,
+    ficha?: any,
+    dadosEquipamentos?: any,
+): string[] {
+    const cfg = SUB_ESCOLHAS_ITEM[nome];
+    if (!cfg) return [];
+    if (cfg.tipo === 'tipo_criatura') return TIPOS_CRIATURA_T20;
+    if (cfg.tipo === 'pericia') return PERICIAS_T20;
+    if (cfg.tipo === 'divindade') {
+        const deusChar = String(ficha?.cabecalho?.deus || '').trim();
+        return deusChar && !DEUSES_MAIORES.includes(deusChar)
+            ? [deusChar, ...DEUSES_MAIORES]
+            : DEUSES_MAIORES;
+    }
+    if (cfg.tipo === 'preparado') {
+        const gerais = dadosEquipamentos?.gerais || {};
+        const alqs = Object.entries(gerais)
+            .filter(([, v]: [string, any]) => v?.subcategoria === 'Alquímico')
+            .map(([k]) => k);
+        return Array.from(new Set([...PREPARADOS_PADRAO, ...alqs])).sort((a, b) => a.localeCompare(b));
+    }
+    if (cfg.tipo === 'magia') {
+        return Array.from(new Set((ficha?.combate?.magias || []).map((m: any) => m.nome).filter(Boolean))) as string[];
+    }
+    if (cfg.tipo === 'poder_concedido') {
+        return Array.from(
+            new Set(
+                (ficha?.habilidades || [])
+                    .filter((h: any) => String(h.tipo || '').toLowerCase().includes('concedido'))
+                    .map((h: any) => h.nome)
+                    .filter(Boolean),
+            ),
+        ) as string[];
+    }
+    if (cfg.tipo === 'habilidade_ataque') {
+        return Array.from(
+            new Set(
+                (ficha?.habilidades || [])
+                    .map((h: any) => h.nome)
+                    .filter(Boolean),
+            ),
+        ) as string[];
+    }
+    return [];
+}

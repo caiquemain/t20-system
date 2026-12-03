@@ -358,6 +358,7 @@ class Item(BaseModel):
     melhorias: List[str] = Field(default_factory=list)  # Tabela 3-8 (máx. 4)
     material_especial: Optional[str] = None  # Tabela 3-9 (Aço-Rubi, Adamante, Mitral, etc.)
     encantos: List[str] = Field(default_factory=list)  # Tabela 8-8/8-10 + Heróis (máx. 3 pts, 4 c/ Obra-Prima)
+    opcoes_melhorias: Dict[str, str] = Field(default_factory=dict)  # Sub-escolhas (Injeção alquímica, Anticriatura, etc.)
 
 class Inventario(BaseModel):
     dinheiro: Dinheiro = Field(default_factory=Dinheiro)

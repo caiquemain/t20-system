@@ -275,13 +275,55 @@ async def get_equipamentos():
         "acessorios": _norm_encantos({}, DADOS_ENCANTOS_ACESSORIOS_HEROIS, "Acessório"),
     }
 
+    def _norm_melhorias(raw: dict) -> dict:
+        out = {}
+        for k, v in (raw or {}).items():
+            d = dict(v)
+            cats = list(d.get("categorias") or [])
+            if not cats:
+                ap_em = d.get("aplica_em")
+                ap_a = str(d.get("aplica_a") or "")
+                if isinstance(ap_em, list):
+                    cats = list(ap_em)
+                elif ap_a:
+                    low = ap_a.lower()
+                    if "qualquer" in low:
+                        cats = ["Arma", "Armadura", "Escudo", "Esotérico", "Ferramenta", "Vestuário"]
+                    else:
+                        if "arma" in low and not low.startswith("armadura"):
+                            cats.append("Arma")
+                        if "armadura" in low:
+                            cats.append("Armadura")
+                        if "escudo" in low:
+                            cats.append("Escudo")
+                        if "esotérico" in low or "esoterico" in low:
+                            cats.append("Esotérico")
+                        if "ferramenta" in low:
+                            cats.append("Ferramenta")
+                        if "vestuário" in low or "vestuario" in low:
+                            cats.append("Vestuário")
+            reqs = list(d.get("requisitos") or [])
+            if not reqs and d.get("requisito"):
+                reqs = [str(d["requisito"])]
+            elif not reqs:
+                ef_low = str(d.get("efeito") or "").lower()
+                if "pré-requisito: inscrito" in ef_low:
+                    reqs = ["Inscrito"]
+                elif "pré-requisito: canalizador" in ef_low:
+                    reqs = ["Canalizador"]
+            d["categorias"] = cats
+            d["requisitos"] = reqs
+            d.setdefault("fonte", "T20 JdA")
+            out[k] = d
+        return out
+
     return {
         "armas": DADOS_ARMAS,
         "armaduras": DADOS_ARMADURAS,
         "gerais": DADOS_GERAIS,
         "itens_magicos_herois": DADOS_ITENS_MAGICOS_HEROIS,
         "itens_liturgicos_deuses": DADOS_ITENS_LITURGICOS_DEUSES,
-        "melhorias": DADOS_MELHORIAS,
+        "melhorias": _norm_melhorias(DADOS_MELHORIAS),
         "materiais_especiais": DADOS_MATERIAIS_ESPECIAIS,
         "preco_melhorias": PRECO_MELHORIAS,
         "encantos": encantos_unificados,

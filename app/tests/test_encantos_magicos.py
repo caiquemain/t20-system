@@ -126,3 +126,44 @@ def test_encanto_esoterico_majestoso_aumenta_cd():
         Item(nome="Varinha arcana", tipo="Geral", equipado=True, encantos=["Majestoso"]),
     ])
     assert f_com.combate.cd_magias == f_sem.combate.cd_magias + 2
+
+
+def test_melhorias_suplementos_normalizadas_e_sub_escolhas():
+    from src.models import Magia
+    from src.regras.custo_magia import calcular_custo_magia
+
+    data = asyncio.run(get_equipamentos())
+    # Todas as 48 melhorias devem ter categorias populadas (incluindo Heróis, Deuses e Ameaças)
+    for nome_m, info_m in data["melhorias"].items():
+        assert len(info_m.get("categorias") or []) > 0, f"Melhoria sem categorias: {nome_m}"
+    assert "Penetrante" in data["melhorias"] and "Arma" in data["melhorias"]["Penetrante"]["categorias"]
+    assert "Guarda" in data["melhorias"] and "Arma" in data["melhorias"]["Guarda"]["categorias"]
+
+    f_sem = _ficha(equipamentos=[
+        Item(nome="Espada longa", tipo="Arma", equipado=True),
+        Item(nome="Varinha arcana", tipo="Geral", equipado=True),
+    ])
+    f_com = _ficha(equipamentos=[
+        Item(
+            nome="Espada longa", tipo="Arma", equipado=True,
+            melhorias=["Injeção alquímica", "Guarda", "Inscrito"],
+            encantos=["Anticriatura"],
+            opcoes_melhorias={"Injeção alquímica": "Fogo alquímico", "Anticriatura": "Mortos-vivos"},
+        ),
+        Item(
+            nome="Varinha arcana", tipo="Geral", equipado=True,
+            melhorias=["Harmonizado"],
+            encantos=["Ajudante"],
+            opcoes_melhorias={"Harmonizado": "Bola de Fogo", "Ajudante": "Misticismo"},
+        ),
+    ])
+    atq = next(a for a in f_com.combate.ataques if a.nome == "Espada longa")
+    assert "Injeção alquímica (Fogo alquímico)" in atq.especial
+    assert "Encanto: Anticriatura (Mortos-vivos)" in atq.especial
+    assert f_com.status.defesa.total == f_sem.status.defesa.total + 1  # Guarda
+    assert f_com.pericias["Fortitude"].total == f_sem.pericias["Fortitude"].total + 1  # Inscrito
+    assert f_com.pericias["Misticismo"].total == f_sem.pericias["Misticismo"].total + 2  # Ajudante
+
+    magia = Magia(nome="Bola de Fogo", circulo=2, escola="Evocação", tipo="Arcana", custo_pm=3)
+    assert calcular_custo_magia(f_com, magia).total == 2  # Harmonizado (-1 PM)
+

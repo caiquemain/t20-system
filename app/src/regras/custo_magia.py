@@ -188,6 +188,16 @@ def calcular_custo_magia(ficha: Personagem, magia,
                 total -= 1
                 calc.adicionar_bonus("Poder: Foco em Magia (−1 PM)", "Poder", -1)
 
+    # Melhoria Harmonizado em Esotérico equipado (T20 JdA p.165): -1 PM na magia escolhida
+    for it_h in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if not it_h.equipado or (getattr(it_h, "condicao", None) or "").strip() == "Destruído":
+            continue
+        if "Harmonizado" in (getattr(it_h, "melhorias", None) or []):
+            alvo_h = (getattr(it_h, "opcoes_melhorias", None) or {}).get("Harmonizado", "").strip().lower()
+            if alvo_h and alvo_h == (magia.nome or "").strip().lower():
+                total -= 1
+                calc.adicionar_bonus(f"Melhoria Harmonizado ({it_h.nome}, −1 PM)", "Item", -1)
+
     # Mago Branco (Frade): magias de cura de luz custam -1 PM
     if eh_cura_luz(magia):
         for hab in ficha.habilidades:

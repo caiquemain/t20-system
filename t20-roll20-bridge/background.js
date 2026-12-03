@@ -836,6 +836,18 @@ async function fillRoll20(ficha, isMenace = false) {
         fontesMagia.push(`Força da Natureza (-${redForcaNat} PM)`);
       }
 
+      // Melhoria Harmonizado em Esotérico equipado: −1 PM na magia escolhida
+      const redHarmonizado = equips.reduce((acc, eq) => {
+        if (!eq.equipado || String(eq.condicao || '').trim() === 'Destruído') return acc;
+        if (!(eq.melhorias || []).includes('Harmonizado')) return acc;
+        const alvoH = String((eq.opcoes_melhorias || {}).Harmonizado || '').trim().toLowerCase();
+        return alvoH && alvoH === mgLow ? acc + 1 : acc;
+      }, 0);
+      if (redHarmonizado > 0) {
+        redTotal += redHarmonizado;
+        fontesMagia.push(`Harmonizado (-${redHarmonizado} PM)`);
+      }
+
       // Especialização em Magia (Heróis de Arton): +2 CD na magia escolhida
       const temEspecMagia = (ficha.habilidades || []).some(h =>
         h.nome === 'Especialização em Magia' &&
@@ -1026,7 +1038,7 @@ async function fillRoll20(ficha, isMenace = false) {
         });
 
         // Monta expressão de custo em PM dinâmico
-        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0) + Number(redFocoValor || 0) + Number(redForcaNat || 0);
+        const redFixaMacro = Number(redCura || 0) + Number(redEscola || 0) + Number(redPrimValor || 0) + Number(redFocoValor || 0) + Number(redForcaNat || 0) + Number(redHarmonizado || 0);
         const aprimPmTermos = aprimSpecs.map(s => {
           const q = usarQuery(s.label, s.opcoes);
           if (!s.escalavel) return q;
@@ -1130,11 +1142,14 @@ async function fillRoll20(ficha, isMenace = false) {
       }
     });
 
-    // Equipamentos (repeating_equipment) com melhorias, material especial e encantos mágicos
+    // Equipamentos (repeating_equipment) com melhorias, material especial, encantos e sub-escolhas
     clearGroup('repeating_equipment');
     equips.forEach(eq => {
-      const mels = (eq.melhorias || []).filter(m => m !== 'Material especial');
-      const encs = eq.encantos || [];
+      const opcs = eq.opcoes_melhorias || {};
+      const fmtItem = nome => (opcs[nome] ? `${nome}: ${opcs[nome]}` : nome);
+      const mels = (eq.melhorias || []).filter(m => m !== 'Material especial').map(fmtItem);
+      const encsRaw = eq.encantos || [];
+      const encs = encsRaw.map(fmtItem);
       const mat = eq.material_especial || '';
       const sufixoParts = [];
       if (mat) sufixoParts.push(mat);
@@ -1142,7 +1157,7 @@ async function fillRoll20(ficha, isMenace = false) {
       if (encs.length) sufixoParts.push(encs.join(', '));
       const nomeExib = sufixoParts.length ? `${eq.nome} [${sufixoParts.join(' · ')}]` : (eq.nome || '');
       const low = String(eq.nome || '').toLowerCase();
-      const esp = (low === 'mochila' || low === 'traje de viajante' || encs.includes('Compacto')) ? 0 : (eq.espaco ?? 1);
+      const esp = (low === 'mochila' || low === 'traje de viajante' || encsRaw.includes('Compacto')) ? 0 : (eq.espaco ?? 1);
       const descParts = [];
       if (eq.equipado) descParts.push('Equipado');
       if (mat) descParts.push(`Material: ${mat}`);

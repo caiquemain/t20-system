@@ -446,6 +446,12 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
                 categoria="Equipamento",
                 valor=2,
             )
+        if "Guarda" in mels_it:
+            defesa_calc.adicionar_bonus(
+                fonte=f"Melhoria Guarda ({item.nome})",
+                categoria="Equipamento",
+                valor=1,
+            )
         if "Vigilante" in mels_it and cat.get("subcategoria") == "Esotérico":
             defesa_calc.adicionar_bonus(
                 fonte=f"Melhoria Vigilante ({item.nome})",

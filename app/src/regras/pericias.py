@@ -509,6 +509,13 @@ def inicializar_pericias(ficha: Personagem):
             detalhamento_bonus.setdefault("Diplomacia", []).append({"fonte": f"Encanto Imaculado ({_it_m.nome})", "valor": 2})
         if "Insinuante" in _encs:
             detalhamento_bonus.setdefault("Enganação", []).append({"fonte": f"Encanto Insinuante ({_it_m.nome})", "valor": 2})
+        if "Inscrito" in _mels:
+            for _res_p in ("Fortitude", "Reflexos", "Vontade"):
+                detalhamento_bonus.setdefault(_res_p, []).append({"fonte": f"Melhoria Inscrito ({_it_m.nome})", "valor": 1})
+        if "Ajudante" in _encs:
+            _per_ajud = (getattr(_it_m, "opcoes_melhorias", None) or {}).get("Ajudante", "").strip()
+            if _per_ajud:
+                detalhamento_bonus.setdefault(_per_ajud, []).append({"fonte": f"Encanto Ajudante ({_it_m.nome})", "valor": 2})
 
     # 3. Lista de Perícias Treinadas/Extras
     pericias_extras: List[str] = []
