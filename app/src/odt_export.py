@@ -602,24 +602,95 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
         n_dir = col_dir[i] if i < len(col_dir) else None
         add_row(t_per, _celulas_pericia(n_esq) + _celulas_pericia(n_dir))
 
-    # ── 6. HABILIDADES & PODERES (INICIA PÁGINA 2 NO MODO COMPACTO) ───
+    # ── 6. EQUIPAMENTOS (NA PÁG. 1 NO MODO 2 PÁG. PARA EQUILIBRAR) ───
+    def _render_equipamentos():
+        equips = ficha.inventario.equipamentos or []
+        din = ficha.inventario.dinheiro
+        carga_atual = ficha.inventario.carga_total
+        carga_max = ficha.inventario.carga_maxima
+        add_secao(
+            f"EQUIPAMENTOS  •  Carga: {carga_atual:g} / {carga_max:g} esp.  •  "
+            f"TO {din.to} | T$ {din.tp} | TC {din.tl}",
+            iniciar_pag2=False,
+        )
+        if equips:
+            if compacto:
+                t_eq = nova_tabela([13.2, 1.6, 1.8, 2.8], "Equipamentos")
+                add_row(
+                    t_eq,
+                    [
+                        ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
+                        ("Qtd", "CTh", "ThC"),
+                        ("Esp.", "CTh", "ThC"),
+                        ("Status", "CTh", "ThC"),
+                    ],
+                )
+                for idx, eq in enumerate(equips):
+                    cs = "CTdAlt" if idx % 2 else "CTd"
+                    nome_fmt = _formatar_nome_equipamento(eq)
+                    status_eq = "Equipado" if eq.equipado else "Guardado"
+                    add_row(
+                        t_eq,
+                        [
+                            (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
+                            (str(eq.qtd), cs, "TdC"),
+                            (f"{eq.espaco:g}", cs, "TdC"),
+                            (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
+                        ],
+                    )
+            else:
+                t_eq = nova_tabela([10.0, 1.5, 1.5, 2.2, 3.4], "Equipamentos")
+                add_row(
+                    t_eq,
+                    [
+                        ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
+                        ("Qtd", "CTh", "ThC"),
+                        ("Esp.", "CTh", "ThC"),
+                        ("Status", "CTh", "ThC"),
+                        ("Observações", "CTh", "Th"),
+                    ],
+                )
+                for idx, eq in enumerate(equips):
+                    cs = "CTdAlt" if idx % 2 else "CTd"
+                    nome_fmt = _formatar_nome_equipamento(eq)
+                    status_eq = "Equipado" if eq.equipado else "Guardado"
+                    add_row(
+                        t_eq,
+                        [
+                            (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
+                            (str(eq.qtd), cs, "TdC"),
+                            (f"{eq.espaco:g}", cs, "TdC"),
+                            (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
+                            (eq.descricao or "—", cs, "Td"),
+                        ],
+                    )
+        else:
+            add_p(text_el, "Nenhum equipamento cadastrado na mochila.", "TdMuted")
+
+    if compacto:
+        _render_equipamentos()
+
+    # ── 7. HABILIDADES & PODERES (INICIA PÁGINA 2 NO MODO COMPACTO) ───
     habs = ficha.habilidades or []
     if habs:
         add_secao(f"HABILIDADES & PODERES ({len(habs)})", iniciar_pag2=True)
         if compacto:
-            # 2 colunas compactas para caber todas as habilidades na Página 2
-            metade_h = math.ceil(len(habs) / 2)
-            t_hab = nova_tabela([1, 1], "Habilidades")
-            for i in range(metade_h):
-                h1 = habs[i]
-                h2 = habs[i + metade_h] if i + metade_h < len(habs) else None
+            # 3 colunas quando há muitas habilidades (>14), senão 2 colunas — 1 parágrafo compacto por célula
+            n_cols = 3 if len(habs) > 14 else 2
+            max_chars = 72 if n_cols == 3 else 100
+            linhas_h = math.ceil(len(habs) / n_cols)
+            t_hab = nova_tabela([1] * n_cols, "Habilidades")
+            for i in range(linhas_h):
                 cs = "CTdAlt" if i % 2 else "CTd"
                 row = ET.SubElement(t_hab, _q(_NS_TABLE, "table-row"))
-                for hx in (h1, h2):
+                for col_idx in range(n_cols):
+                    pos = i + col_idx * linhas_h
                     cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): cs})
-                    if hx:
-                        add_p(cell, hx.nome, "TdB")
-                        add_p(cell, _truncar(hx.descricao or "—", 105), "Td")
+                    if pos < len(habs):
+                        hx = habs[pos]
+                        resumo = _truncar(hx.descricao or "", max_chars)
+                        txt_unido = f"{hx.nome}: {resumo}" if resumo else hx.nome
+                        add_p(cell, txt_unido, "Td")
                     else:
                         add_p(cell, "", "Td")
         else:
@@ -631,69 +702,8 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
                 cab_hab = f"{h.nome}\n({sub})" if sub else h.nome
                 add_row(t_hab, [(cab_hab, cs, "TdB"), (h.descricao or "—", cs, "Td")])
 
-    # ── 7. EQUIPAMENTOS & DINHEIRO ───────────────────────────────────
-    equips = ficha.inventario.equipamentos or []
-    din = ficha.inventario.dinheiro
-    carga_atual = ficha.inventario.carga_total
-    carga_max = ficha.inventario.carga_maxima
-    add_secao(
-        f"EQUIPAMENTOS  •  Carga: {carga_atual:g} / {carga_max:g} esp.  •  "
-        f"TO {din.to} | T$ {din.tp} | TC {din.tl}",
-        iniciar_pag2=True,
-    )
-    if equips:
-        if compacto:
-            t_eq = nova_tabela([13.2, 1.6, 1.8, 2.8], "Equipamentos")
-            add_row(
-                t_eq,
-                [
-                    ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
-                    ("Qtd", "CTh", "ThC"),
-                    ("Esp.", "CTh", "ThC"),
-                    ("Status", "CTh", "ThC"),
-                ],
-            )
-            for idx, eq in enumerate(equips):
-                cs = "CTdAlt" if idx % 2 else "CTd"
-                nome_fmt = _formatar_nome_equipamento(eq)
-                status_eq = "Equipado" if eq.equipado else "Guardado"
-                add_row(
-                    t_eq,
-                    [
-                        (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
-                        (str(eq.qtd), cs, "TdC"),
-                        (f"{eq.espaco:g}", cs, "TdC"),
-                        (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
-                    ],
-                )
-        else:
-            t_eq = nova_tabela([10.0, 1.5, 1.5, 2.2, 3.4], "Equipamentos")
-            add_row(
-                t_eq,
-                [
-                    ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
-                    ("Qtd", "CTh", "ThC"),
-                    ("Esp.", "CTh", "ThC"),
-                    ("Status", "CTh", "ThC"),
-                    ("Observações", "CTh", "Th"),
-                ],
-            )
-            for idx, eq in enumerate(equips):
-                cs = "CTdAlt" if idx % 2 else "CTd"
-                nome_fmt = _formatar_nome_equipamento(eq)
-                status_eq = "Equipado" if eq.equipado else "Guardado"
-                add_row(
-                    t_eq,
-                    [
-                        (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
-                        (str(eq.qtd), cs, "TdC"),
-                        (f"{eq.espaco:g}", cs, "TdC"),
-                        (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
-                        (eq.descricao or "—", cs, "Td"),
-                    ],
-                )
-    else:
-        add_p(text_el, "Nenhum equipamento cadastrado na mochila.", "TdMuted")
+    if not compacto:
+        _render_equipamentos()
 
     # ── 8. GRIMÓRIO DINÂMICO (SÓ PARA CONJURADORES) ──────────────────
     magias = ficha.combate.magias or []
@@ -707,18 +717,31 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
         )
         if magias:
             magias_ord = sorted(magias, key=lambda m: (int(m.circulo or 1), m.nome or ""))
-            t_mag = nova_tabela([4.4, 4.4, 10.6] if compacto else [4.2, 4.4, 10.0], "Grimorio")
-            add_row(t_mag, [("Magia / Círculo", "CTh", "Th"), ("Detalhes", "CTh", "Th"), ("Descrição", "CTh", "Th")])
-            for idx, m in enumerate(magias_ord):
-                cs = "CTdAlt" if idx % 2 else "CTd"
-                custo = getattr(m, "custo_pm", None) or [0, 1, 3, 6, 10, 15][min(max(int(m.circulo or 1), 1), 5)]
-                titulo_m = f"{m.nome} ({m.circulo}º · {custo} PM)" if compacto else f"{m.nome}\n({m.circulo}º Círculo · {custo} PM)"
-                if compacto:
-                    det = " · ".join(
-                        x for x in [m.execucao, m.alcance, m.resistencia] if x
-                    ) or "—"
-                    desc_m = _truncar(m.descricao or "—", 105)
-                else:
+            if compacto:
+                # 2 colunas compactas para caber todas as magias na Página 2
+                metade_m = math.ceil(len(magias_ord) / 2)
+                t_mag = nova_tabela([1, 1], "Grimorio")
+                for i in range(metade_m):
+                    cs = "CTdAlt" if i % 2 else "CTd"
+                    row = ET.SubElement(t_mag, _q(_NS_TABLE, "table-row"))
+                    for col_idx in range(2):
+                        pos = i + col_idx * metade_m
+                        cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): cs})
+                        if pos < len(magias_ord):
+                            m = magias_ord[pos]
+                            custo = getattr(m, "custo_pm", None) or [0, 1, 3, 6, 10, 15][min(max(int(m.circulo or 1), 1), 5)]
+                            meta_m = " · ".join(x for x in [m.execucao, m.alcance, m.resistencia] if x)
+                            cab_m = f"{m.nome} ({m.circulo}º · {custo} PM)" + (f" [{meta_m}]" if meta_m else "")
+                            add_p(cell, f"{cab_m}: {_truncar(m.descricao or '—', 82)}", "Td")
+                        else:
+                            add_p(cell, "", "Td")
+            else:
+                t_mag = nova_tabela([4.2, 4.4, 10.0], "Grimorio")
+                add_row(t_mag, [("Magia / Círculo", "CTh", "Th"), ("Detalhes", "CTh", "Th"), ("Descrição", "CTh", "Th")])
+                for idx, m in enumerate(magias_ord):
+                    cs = "CTdAlt" if idx % 2 else "CTd"
+                    custo = getattr(m, "custo_pm", None) or [0, 1, 3, 6, 10, 15][min(max(int(m.circulo or 1), 1), 5)]
+                    titulo_m = f"{m.nome}\n({m.circulo}º Círculo · {custo} PM)"
                     det = "\n".join(
                         x
                         for x in [
@@ -730,8 +753,7 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
                         ]
                         if x
                     ) or "—"
-                    desc_m = m.descricao or "—"
-                add_row(t_mag, [(titulo_m, cs, "TdB"), (det, cs, "Td"), (desc_m, cs, "Td")])
+                    add_row(t_mag, [(titulo_m, cs, "TdB"), (det, cs, "Td"), (m.descricao or "—", cs, "Td")])
         else:
             add_p(text_el, "Nenhuma magia adicionada ao grimório ainda.", "TdMuted")
 
