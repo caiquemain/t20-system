@@ -52,6 +52,26 @@ export const PowerSelectorModal: React.FC<PowerSelectorModalProps> = ({
         return () => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); };
     }, []);
 
+    useEffect(() => {
+        if (!tooltipData) return;
+        const esconder = () => {
+            if (hoverTimeoutRef.current) {
+                clearTimeout(hoverTimeoutRef.current);
+                hoverTimeoutRef.current = null;
+            }
+            setHoveredItem(null);
+            setTooltipData(null);
+        };
+        window.addEventListener('scroll', esconder, true);
+        window.addEventListener('pointerdown', esconder, true);
+        window.addEventListener('blur', esconder);
+        return () => {
+            window.removeEventListener('scroll', esconder, true);
+            window.removeEventListener('pointerdown', esconder, true);
+            window.removeEventListener('blur', esconder);
+        };
+    }, [tooltipData]);
+
     const handleMouseEnter = (itemNome: string, itemType: string) => {
         if (itemType === 'Magia' && dadosMagias[itemNome]) {
             hoverTimeoutRef.current = setTimeout(() => {

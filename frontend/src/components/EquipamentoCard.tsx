@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { T20Icon, type IconName } from './T20Icon';
 import { EquipamentoInicialModal } from './EquipamentoInicialModal';
 import { LojaModal } from './LojaModal';
@@ -74,6 +74,28 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const [filtroTipo, setFiltroTipo] = useState('todos');
     const [filtroGeral, setFiltroGeral] = useState('todos');
     const [tt, setTt] = useState<any>(null);
+
+    useEffect(() => {
+        setTt(null);
+    }, [modalAberto, modalLojaAberto, modalKitAberto, modalGerenciarAberto, itemMelhoriaIdx]);
+
+    useEffect(() => {
+        if (!tt) return;
+        const esconder = () => setTt(null);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setTt(null);
+        };
+        window.addEventListener('scroll', esconder, true);
+        window.addEventListener('pointerdown', esconder, true);
+        window.addEventListener('blur', esconder);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('scroll', esconder, true);
+            window.removeEventListener('pointerdown', esconder, true);
+            window.removeEventListener('blur', esconder);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [tt]);
 
     const { equipamentos = [], carga_total = 0, carga_maxima = 0, sobrecargado = false } = inventario || {};
     const dinheiro = inventario?.dinheiro || { tl: 0, tp: 0, to: 0 };

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface TooltipLinha {
@@ -32,6 +32,24 @@ export const PortalTooltip: React.FC<PortalTooltipProps> = ({
         abaixo: false,
     });
     const ref = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+        if (!visivel) return;
+        const esconder = () => setVisivel(false);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setVisivel(false);
+        };
+        window.addEventListener('scroll', esconder, true);
+        window.addEventListener('pointerdown', esconder, true);
+        window.addEventListener('blur', esconder);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('scroll', esconder, true);
+            window.removeEventListener('pointerdown', esconder, true);
+            window.removeEventListener('blur', esconder);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [visivel]);
 
     if (!linhas || linhas.length === 0) {
         return <>{children}</>;

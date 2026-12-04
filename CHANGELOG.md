@@ -10,6 +10,7 @@ Todas as mudanças notáveis do projeto são registradas neste arquivo.
 - **Filtro de Livros em Poderes e Magias (#25):** ao marcar apenas *T20 JdA* (ou um subconjunto de livros), poderes gerais, poderes de classe, poderes concedidos e magias de suplementos desmarcados agora ficam ocultos em todos os seletores (`PowerSelectorModal`, `StepPoderes`, `AbilityConfigModal` e `GrimorioModal`).
 - **Magias Bônus de Habilidades/Raças não consomem cota de classe (#23):** magias concedidas por habilidades (como *Tatuagem Mística* do Qareen) deixaram de contar como magias de classe no `LevelUpModal` e no Passo 6 do Wizard, exibindo `+N bônus` separadamente e alertando corretamente novas magias ao subir de nível.
 - **Poderes de Classe no Wizard:** corrigido o seletor *Poder de Nível* em `StepPoderes` para exibir a categoria **Classe** e todos os poderes da classe/variante.
+- **Tooltips flutuantes presos na tela (#28):** corrigido o travamento de tooltips de itens (`EquipamentoCard`), `PortalTooltip` e `PowerSelectorModal` ao clicar, fechar modais, rolar a tela, pressionar `Esc` ou alternar de janela.
 - **Validação Mozilla AMO (Firefox):** adicionados `data_collection_permissions` (`required: ["none"]`) e `gecko_android` (`142.0`) em `manifest.firefox.json` (0 erros e 0 alertas na loja da Mozilla).
 
 ---
