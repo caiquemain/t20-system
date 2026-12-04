@@ -94,4 +94,7 @@ def test_odt_modo_2_paginas_e_sem_marcacoes_calculo():
     assert 'break-before="page"' in content_raw
     assert 'margin-top="0.8cm"' in styles_raw
     assert "Temp: ___" not in content_raw
+    assert "total=" not in content_raw
+    assert "detalhes=" not in content_raw
+    assert "{'limite'" not in content_raw
     assert "2 Páginas" in content_raw

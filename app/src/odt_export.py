@@ -475,12 +475,19 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
     # ── 2. CARDS DE COMBATE LIMPOS (SEM MARCAÇÕES DE CÁLCULO) ────────
     pv = ficha.status.pv
     pm = ficha.status.pm
-    defesa_total = ficha.status.defesa
+    defesa_obj = ficha.status.defesa
+    defesa_total = int(getattr(defesa_obj, "total", defesa_obj) or 10)
     desl = ficha.status.deslocamento
     ini = ficha.pericias.get("Iniciativa")
     ini_val = _fmt_mod(ini.total if ini else 0)
     circ_max = int(ficha.combate.circulo_maximo or 0)
     eh_conjurador = circ_max > 0 or bool(ficha.combate.magias)
+
+    def _limite_pm_int() -> int:
+        res = calcular_limite_pm_magia(ficha)
+        if isinstance(res, dict):
+            return int(res.get("limite", 0) or 0)
+        return int(res or 0)
 
     t_cards = nova_tabela([1, 1, 1, 1], "CardsCombate")
     r_cards = ET.SubElement(t_cards, _q(_NS_TABLE, "table-row"))
@@ -494,13 +501,14 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
 
     add_metric_card("PONTOS DE VIDA", f"{pv.atual} / {pv.maximo}")
     add_metric_card("PONTOS DE MANA", f"{pm.atual} / {pm.maximo}")
-    rd_str = ", ".join(f"{k} {v}" for k, v in (ficha.status.rd or {}).items()) if getattr(ficha.status, "rd", None) else ""
+    rd_dict = getattr(ficha.status, "rd", None)
+    rd_str = ", ".join(f"{k} {v}" for k, v in rd_dict.items()) if isinstance(rd_dict, dict) and rd_dict else ""
     add_metric_card("DEFESA", str(defesa_total), f"RD: {rd_str}" if rd_str else f"Deslocamento: {desl}m")
     if eh_conjurador:
-        lim_pm = calcular_limite_pm_magia(ficha)
+        lim_pm = _limite_pm_int()
         add_metric_card(
             "MAGIA & INICIATIVA",
-            f"CD {ficha.combate.cd_magias}",
+            f"CD {int(ficha.combate.cd_magias or 10)}",
             f"Limite {lim_pm} PM  •  Inic {ini_val}",
         )
     else:
@@ -709,10 +717,10 @@ def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
     magias = ficha.combate.magias or []
     if eh_conjurador:
         attr_chave = obter_atributo_chave_magia(ficha) or "—"
-        lim_pm = calcular_limite_pm_magia(ficha)
+        lim_pm = _limite_pm_int()
         add_secao(
             f"GRIMÓRIO  •  Círculo Máx: {circ_max}º  •  "
-            f"Atributo-Chave: {attr_chave.upper()}  •  CD {ficha.combate.cd_magias}  •  Limite {lim_pm} PM",
+            f"Atributo-Chave: {attr_chave.upper()}  •  CD {int(ficha.combate.cd_magias or 10)}  •  Limite {lim_pm} PM",
             iniciar_pag2=True,
         )
         if magias:
