@@ -26,7 +26,12 @@ import { T20Icon, getEfeitoVisual } from '../components/T20Icon';
 import { formatarResumoDeus, formatarTooltipDeus } from '../utils/deusTooltip';
 import { formatarResumoClasse, formatarDescricaoClasse, formatarTooltipClasse } from '../utils/classeTooltip';
 import { formatarResumoOrigem, formatarTooltipOrigem } from '../utils/origemTooltip';
-import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
+import {
+    SUPLEMENTOS_OFICIAIS,
+    TODOS_SUPLEMENTOS_IDS,
+    entidadePermitidaPorSuplementos,
+} from '../utils/suplementos';
+import { SeletorSuplementos } from '../components/SeletorSuplementos';
 import { ToquesFinaisTab, TABELA_TAMANHO_TOOLTIP } from '../components/ToquesFinaisTab';
 import { DistincoesPanel } from '../components/suplementos/DistincoesPanel';
 import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
@@ -50,6 +55,7 @@ const extrairPoderesDaClasse = (dadosHabilidadesClasse: any, nomeClasse: string)
             nome: h.nome,
             tipo: h.tipo,
             categoria: h.classe,
+            fonte: h.fonte,
             descricao: h.descricao,
             requisitos: h.requisitos || []
         }));
@@ -60,6 +66,7 @@ function Ficha() {
     const navigate = useNavigate();
     const roll20 = useRoll20Bridge();
     const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
+    const [showLivrosModal, setShowLivrosModal] = useState(false);
     const [enviandoRoll20, setEnviandoRoll20] = useState(false);
     const [feedbackRoll20, setFeedbackRoll20] = useState<string | null>(null);
 
@@ -602,6 +609,37 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     />
 
                     <div className="header-actions">
+                        {(() => {
+                            const supAtivos =
+                                ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0
+                                    ? ficha.suplementos_ativos
+                                    : TODOS_SUPLEMENTOS_IDS;
+                            const qtdLivros = SUPLEMENTOS_OFICIAIS.filter((s) => supAtivos.includes(s.id)).length;
+                            const restrito = qtdLivros < SUPLEMENTOS_OFICIAIS.length;
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowLivrosModal(true)}
+                                    title="Configurar livros e suplementos permitidos nesta ficha"
+                                    style={{
+                                        padding: '8px 12px',
+                                        backgroundColor: restrito ? 'rgba(183, 28, 28, 0.25)' : '#1e2438',
+                                        color: restrito ? '#fecaca' : '#cbd5e1',
+                                        border: `1px solid ${restrito ? '#b71c1c' : '#3b4266'}`,
+                                        borderRadius: '4px',
+                                        cursor: 'pointer',
+                                        fontWeight: 'bold',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        fontSize: '0.84rem',
+                                    }}
+                                >
+                                    <T20Icon name="grimorio" size={14} color={restrito ? '#fca5a5' : '#94a3b8'} />
+                                    Livros ({qtdLivros}/{SUPLEMENTOS_OFICIAIS.length})
+                                </button>
+                            );
+                        })()}
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <button
                                 type="button"
@@ -1274,6 +1312,74 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             })}
                         </div>
                     )}
+                </div>
+            </div>
+        )}
+        {showLivrosModal && (
+            <div
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(0,0,0,0.78)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 10015,
+                    padding: 16,
+                }}
+                onClick={() => setShowLivrosModal(false)}
+            >
+                <div
+                    style={{
+                        background: '#181a24',
+                        border: '1px solid #3b4266',
+                        borderRadius: 10,
+                        padding: 20,
+                        width: '100%',
+                        maxWidth: 560,
+                        color: '#eee',
+                        boxShadow: '0 14px 40px rgba(0,0,0,0.7)',
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1.05rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <T20Icon name="grimorio" size={18} color="#ffd700" />
+                            Livros Permitidos nesta Ficha
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={() => setShowLivrosModal(false)}
+                            style={{ background: 'transparent', border: 'none', color: '#aaa', fontSize: '1.3rem', cursor: 'pointer', lineHeight: 1 }}
+                        >
+                            &times;
+                        </button>
+                    </div>
+                    <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: '#94a3b8', lineHeight: 1.45 }}>
+                        Os livros desmarcados ficam ocultos nos seletores de Raças, Classes, Origens, Deuses, Poderes e Magias desta ficha. Itens ou poderes que você já adicionou continuam preservados.
+                    </p>
+                    <SeletorSuplementos
+                        suplementosAtivos={ficha.suplementos_ativos}
+                        onChange={(novos) => updateFicha({ suplementos_ativos: novos }, true)}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+                        <button
+                            type="button"
+                            onClick={() => setShowLivrosModal(false)}
+                            style={{
+                                padding: '7px 16px',
+                                borderRadius: 6,
+                                border: 'none',
+                                background: '#b71c1c',
+                                color: '#fff',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                fontSize: '0.84rem',
+                            }}
+                        >
+                            Concluir
+                        </button>
+                    </div>
                 </div>
             </div>
         )}
