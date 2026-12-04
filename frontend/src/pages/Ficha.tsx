@@ -32,6 +32,8 @@ import {
     entidadePermitidaPorSuplementos,
 } from '../utils/suplementos';
 import { SeletorSuplementos } from '../components/SeletorSuplementos';
+import { RetratoPersonagemModal } from '../components/RetratoPersonagemModal';
+import { AnotacoesCard } from '../components/AnotacoesCard';
 import { ToquesFinaisTab, TABELA_TAMANHO_TOOLTIP } from '../components/ToquesFinaisTab';
 import { DistincoesPanel } from '../components/suplementos/DistincoesPanel';
 import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
@@ -67,6 +69,7 @@ function Ficha() {
     const roll20 = useRoll20Bridge();
     const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
     const [showLivrosModal, setShowLivrosModal] = useState(false);
+    const [showRetratoModal, setShowRetratoModal] = useState(false);
     const [enviandoRoll20, setEnviandoRoll20] = useState(false);
     const [feedbackRoll20, setFeedbackRoll20] = useState<string | null>(null);
 
@@ -601,6 +604,40 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         <T20Icon name="voltar" size={15} /> Voltar
                     </button>
 
+                    <button
+                        type="button"
+                        onClick={() => setShowRetratoModal(true)}
+                        title={
+                            ficha.cabecalho.imagem_url
+                                ? 'Clique para alterar a imagem do personagem'
+                                : 'Clique para adicionar uma imagem do personagem'
+                        }
+                        style={{
+                            width: 46,
+                            height: 46,
+                            padding: 0,
+                            borderRadius: 8,
+                            border: `2px solid ${ficha.cabecalho.imagem_url ? '#d4af37' : '#3b4266'}`,
+                            background: '#141622',
+                            overflow: 'hidden',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                        }}
+                    >
+                        {ficha.cabecalho.imagem_url ? (
+                            <img
+                                src={ficha.cabecalho.imagem_url}
+                                alt={ficha.cabecalho.nome || 'Retrato'}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                        ) : (
+                            <T20Icon name="usuario" size={22} color="#64748b" />
+                        )}
+                    </button>
+
                     <input
                         className="input-nome"
                         placeholder="Nome do Personagem"
@@ -1122,6 +1159,23 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     dadosClasses={dadosClasses}
                 />
             </div>
+
+            <div style={{ margin: '0 20px 20px' }}>
+                <AnotacoesCard
+                    anotacoes={ficha.descricao?.anotacoes || ''}
+                    onSalvar={(novoTexto) =>
+                        updateFicha(
+                            {
+                                descricao: {
+                                    ...ficha.descricao,
+                                    anotacoes: novoTexto,
+                                },
+                            },
+                            true,
+                        )
+                    }
+                />
+            </div>
             {/* ── Modais de seleção de entidade (raça/origem/deus/classe) ── */}
             <EntitySelectorModal
                 aberto={selectorAtivo === 'raca'}
@@ -1383,6 +1437,15 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 </div>
             </div>
         )}
+        <RetratoPersonagemModal
+            aberto={showRetratoModal}
+            onFechar={() => setShowRetratoModal(false)}
+            imagemAtual={ficha.cabecalho.imagem_url || ''}
+            nomePersonagem={ficha.cabecalho.nome || 'Personagem'}
+            onSalvar={(novaUrl) =>
+                updateFicha({ cabecalho: { ...ficha.cabecalho, imagem_url: novaUrl } }, true)
+            }
+        />
         <Roll20InstallModal
             aberto={modalRoll20Aberto}
             onFechar={() => setModalRoll20Aberto(false)}

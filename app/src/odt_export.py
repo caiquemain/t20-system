@@ -1,17 +1,29 @@
-"""Gerador nativo de ficha editável em formato LibreOffice Writer (.odt — ODF 1.2)."""
+"""Gerador nativo de ficha editável em formato LibreOffice Writer (.odt — ODF 1.2).
+
+Layout dinâmico com tema Tormenta20 (carmesim, dourado e creme suave):
+- Banner hero com retrato embutido (base64 ou URL externa)
+- Cards de PV, PM, Defesa e Combate/Magia em destaque
+- Barra de Atributos em 6 colunas
+- Perícias compactas em 2 colunas lado a lado
+- Ataques, Equipamentos (com Material Especial, Melhorias, Encantos e sub-escolhas)
+- Habilidades & Poderes
+- Grimório dinâmico (omitido automaticamente quando o personagem não conjura)
+- Quadro pautado de Anotações de Sessão + Descrição
+"""
+import base64
 from datetime import datetime
 from io import BytesIO
 import logging
 import math
+import re
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
-from .dados_equipamentos import DADOS_ARMADURAS
 from .dados_pericias import DADOS_PERICIAS
 from .models import Personagem
 from .regras import atualizar_ficha
 from .regras.custo_magia import calcular_limite_pm_magia, obter_atributo_chave_magia
-from .regras.utils import calcular_modificador
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +35,8 @@ _NS_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 _NS_TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 _NS_FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
 _NS_SVG = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+_NS_DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+_NS_XLINK = "http://www.w3.org/1999/xlink"
 _NS_DC = "http://purl.org/dc/elements/1.1/"
 _NS_META = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
 _NS_MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
@@ -41,6 +55,8 @@ _ATTR_SHORT = {
     "sab": "SAB",
     "car": "CAR",
 }
+
+_DATA_URI_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,(.+)$", re.IGNORECASE | re.DOTALL)
 
 
 def _q(ns: str, tag: str) -> str:
@@ -63,8 +79,68 @@ def _formatar_classes(ficha: Personagem) -> str:
     return " / ".join(f"{c.nome} {c.nivel}" for c in classes)
 
 
+def _carregar_retrato(imagem_url: str) -> tuple[bytes, str, str] | None:
+    """Retorna (bytes, extensao, media_type) para embutir no ODT, ou None."""
+    url = (imagem_url or "").strip()
+    if not url:
+        return None
+
+    m = _DATA_URI_RE.match(url)
+    if m:
+        ext_raw = m.group(1).lower()
+        ext = "jpg" if ext_raw in ("jpg", "jpeg") else ext_raw
+        media = f"image/{'jpeg' if ext == 'jpg' else ext}"
+        try:
+            raw = base64.b64decode(m.group(2), validate=False)
+            if 0 < len(raw) <= 2_500_000:
+                return raw, ext, media
+        except Exception as e:
+            logger.warning(f"Falha ao decodificar retrato base64 no ODT: {e}")
+        return None
+
+    if url.startswith(("http://", "https://")):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "T20-System-ODT/1.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                if not ctype.startswith("image/"):
+                    return None
+                raw = resp.read(2_500_001)
+                if not raw or len(raw) > 2_500_000:
+                    return None
+                ext_map = {
+                    "image/jpeg": "jpg",
+                    "image/jpg": "jpg",
+                    "image/png": "png",
+                    "image/webp": "webp",
+                    "image/gif": "gif",
+                }
+                ext = ext_map.get(ctype, "png")
+                return raw, ext, ctype
+        except Exception as e:
+            logger.warning(f"Não foi possível baixar retrato externo para o ODT: {e}")
+    return None
+
+
+def _formatar_nome_equipamento(eq) -> str:
+    opcs = getattr(eq, "opcoes_melhorias", None) or {}
+    fmt = lambda n: f"{n}: {opcs[n]}" if opcs.get(n) else n
+    partes = []
+    mat = (getattr(eq, "material_especial", None) or "").strip()
+    if mat:
+        partes.append(mat)
+    mels = [fmt(m) for m in (getattr(eq, "melhorias", None) or []) if m != "Material especial"]
+    if mels:
+        partes.extend(mels)
+    encs = [fmt(e) for e in (getattr(eq, "encantos", None) or [])]
+    if encs:
+        partes.extend(encs)
+    nome = eq.nome or "Item"
+    return f"{nome} [{', '.join(partes)}]" if partes else nome
+
+
 def gerar_odt_bytes(personagem: Personagem) -> bytes:
-    """Gera um documento LibreOffice Writer (.odt) ODF 1.2 estruturado e 100% editável."""
+    """Gera um documento LibreOffice Writer (.odt) ODF 1.2 com tema Tormenta20, dinâmico e editável."""
     ficha = personagem.model_copy(deep=True)
     pv_atual_orig = ficha.status.pv.atual
     pm_atual_orig = ficha.status.pm.atual
@@ -84,574 +160,598 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         ("table", _NS_TABLE),
         ("fo", _NS_FO),
         ("svg", _NS_SVG),
+        ("draw", _NS_DRAW),
+        ("xlink", _NS_XLINK),
         ("dc", _NS_DC),
         ("meta", _NS_META),
         ("manifest", _NS_MANIFEST),
     ]:
         ET.register_namespace(prefix, uri)
 
-    # ── 1. manifest.xml ──
-    manifest = ET.Element(_q(_NS_MANIFEST, "manifest"), {_q(_NS_MANIFEST, "version"): "1.2"})
-    for full_path, media_type in [
+    retrato_info = _carregar_retrato(getattr(ficha.cabecalho, "imagem_url", "") or "")
+    retrato_path = f"Pictures/retrato.{retrato_info[1]}" if retrato_info else None
+
+    # ── content.xml ──────────────────────────────────────────────────
+    doc = ET.Element(
+        _q(_NS_OFFICE, "document-content"),
+        {_q(_NS_OFFICE, "version"): "1.2"},
+    )
+    auto_styles = ET.SubElement(doc, _q(_NS_OFFICE, "automatic-styles"))
+
+    # Helpers de estilos ODF
+    def add_p_style(
+        name: str,
+        size: str = "9pt",
+        bold: bool = False,
+        italic: bool = False,
+        color: str = "#22252A",
+        align: str = "start",
+        margin_top: str = "0.04cm",
+        margin_bottom: str = "0.04cm",
+        bg: str | None = None,
+        border_bottom: str | None = None,
+        padding: str | None = None,
+    ):
+        st = ET.SubElement(
+            auto_styles,
+            _q(_NS_STYLE, "style"),
+            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "paragraph"},
+        )
+        p_props: dict[str, str] = {
+            _q(_NS_FO, "text-align"): align,
+            _q(_NS_FO, "margin-top"): margin_top,
+            _q(_NS_FO, "margin-bottom"): margin_bottom,
+        }
+        if bg:
+            p_props[_q(_NS_FO, "background-color")] = bg
+        if border_bottom:
+            p_props[_q(_NS_FO, "border-bottom")] = border_bottom
+        if padding:
+            p_props[_q(_NS_FO, "padding")] = padding
+        ET.SubElement(st, _q(_NS_STYLE, "paragraph-properties"), p_props)
+        t_props: dict[str, str] = {
+            _q(_NS_FO, "font-family"): "Liberation Sans",
+            _q(_NS_FO, "font-size"): size,
+            _q(_NS_FO, "color"): color,
+        }
+        if bold:
+            t_props[_q(_NS_FO, "font-weight")] = "bold"
+        if italic:
+            t_props[_q(_NS_FO, "font-style")] = "italic"
+        ET.SubElement(st, _q(_NS_STYLE, "text-properties"), t_props)
+
+    def add_cell_style(
+        name: str,
+        bg: str = "#FFFFFF",
+        border: str = "0.5pt solid #D6C7B2",
+        padding: str = "0.11cm",
+        valign: str = "middle",
+    ):
+        st = ET.SubElement(
+            auto_styles,
+            _q(_NS_STYLE, "style"),
+            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "table-cell"},
+        )
+        ET.SubElement(
+            st,
+            _q(_NS_STYLE, "table-cell-properties"),
+            {
+                _q(_NS_FO, "background-color"): bg,
+                _q(_NS_FO, "border"): border,
+                _q(_NS_FO, "padding"): padding,
+                _q(_NS_STYLE, "vertical-align"): valign,
+            },
+        )
+
+    def add_col_style(name: str, width: str):
+        st = ET.SubElement(
+            auto_styles,
+            _q(_NS_STYLE, "style"),
+            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "table-column"},
+        )
+        ET.SubElement(st, _q(_NS_STYLE, "table-column-properties"), {_q(_NS_STYLE, "column-width"): width})
+
+    def add_table_style(name: str, width: str = "18.6cm", margin_bottom: str = "0.24cm"):
+        st = ET.SubElement(
+            auto_styles,
+            _q(_NS_STYLE, "style"),
+            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "table"},
+        )
+        ET.SubElement(
+            st,
+            _q(_NS_STYLE, "table-properties"),
+            {
+                _q(_NS_STYLE, "width"): width,
+                _q(_NS_TABLE, "align"): "margins",
+                _q(_NS_FO, "margin-bottom"): margin_bottom,
+            },
+        )
+
+    # Estilo de frame do retrato
+    st_fr = ET.SubElement(
+        auto_styles,
+        _q(_NS_STYLE, "style"),
+        {_q(_NS_STYLE, "name"): "FrRetrato", _q(_NS_STYLE, "family"): "graphic"},
+    )
+    ET.SubElement(
+        st_fr,
+        _q(_NS_STYLE, "graphic-properties"),
+        {
+            _q(_NS_FO, "border"): "1.5pt solid #C89B3C",
+            _q(_NS_STYLE, "vertical-pos"): "middle",
+            _q(_NS_STYLE, "vertical-rel"): "baseline",
+        },
+    )
+
+    # Paleta Tormenta20
+    CRIMSON = "#8B1A1A"
+    CRIMSON_DARK = "#5E1111"
+    GOLD = "#C89B3C"
+    CREAM = "#FBF7EF"
+    CREAM_ALT = "#F4ECE0"
+    SLATE = "#1F242D"
+    MUTED = "#5C6370"
+
+    # Parágrafos
+    add_p_style("HeroNome", size="18pt", bold=True, color="#FFFFFF", margin_top="0.02cm", margin_bottom="0.06cm")
+    add_p_style("HeroSub", size="10pt", bold=True, color="#F3D68A", margin_top="0.02cm", margin_bottom="0.08cm")
+    add_p_style("HeroMeta", size="8.5pt", color="#F5EFE6", margin_top="0.02cm", margin_bottom="0.02cm")
+    add_p_style(
+        "Secao",
+        size="10.5pt",
+        bold=True,
+        color="#FFFFFF",
+        bg=CRIMSON,
+        border_bottom=f"2pt solid {GOLD}",
+        padding="0.1cm",
+        margin_top="0.28cm",
+        margin_bottom="0.12cm",
+    )
+    add_p_style("CardLbl", size="7.5pt", bold=True, color=CRIMSON, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
+    add_p_style("CardVal", size="13.5pt", bold=True, color=SLATE, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
+    add_p_style("CardSub", size="7.5pt", color=MUTED, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
+    add_p_style("Th", size="8pt", bold=True, color="#FFFFFF", align="start")
+    add_p_style("ThC", size="8pt", bold=True, color="#FFFFFF", align="center")
+    add_p_style("Td", size="8.2pt", color=SLATE)
+    add_p_style("TdB", size="8.2pt", bold=True, color=SLATE)
+    add_p_style("TdC", size="8.2pt", color=SLATE, align="center")
+    add_p_style("TdCB", size="8.2pt", bold=True, color=CRIMSON, align="center")
+    add_p_style("TdMuted", size="7.8pt", italic=True, color=MUTED)
+    add_p_style("NotaLinha", size="8.5pt", color=SLATE, margin_top="0.05cm", margin_bottom="0.05cm")
+    add_p_style(
+        "NotaPauta",
+        size="8.5pt",
+        color="#BDB3A3",
+        border_bottom="0.5pt dotted #C7B9A5",
+        margin_top="0.12cm",
+        margin_bottom="0.12cm",
+    )
+    add_p_style("Rodape", size="7.5pt", italic=True, color=MUTED, align="center", margin_top="0.28cm")
+
+    # Células
+    add_cell_style("CHeroImg", bg=CRIMSON_DARK, border=f"1.5pt solid {GOLD}", padding="0.12cm", valign="middle")
+    add_cell_style("CHeroTxt", bg=CRIMSON, border=f"1.5pt solid {GOLD}", padding="0.2cm", valign="middle")
+    add_cell_style("CCard", bg=CREAM, border=f"1pt solid {GOLD}", padding="0.14cm", valign="middle")
+    add_cell_style("CAttr", bg=CREAM, border=f"1pt solid {CRIMSON}", padding="0.12cm", valign="middle")
+    add_cell_style("CTh", bg=CRIMSON_DARK, border=f"0.6pt solid {GOLD}", padding="0.1cm", valign="middle")
+    add_cell_style("CTd", bg="#FFFFFF", border="0.5pt solid #DFD3C3", padding="0.09cm", valign="middle")
+    add_cell_style("CTdAlt", bg=CREAM, border="0.5pt solid #DFD3C3", padding="0.09cm", valign="middle")
+    add_cell_style("CTdTreino", bg=CREAM_ALT, border="0.5pt solid #D4B98C", padding="0.08cm", valign="middle")
+    add_cell_style("CNotaBox", bg=CREAM, border=f"1pt solid {GOLD}", padding="0.2cm", valign="top")
+
+    # Tabelas e colunas (largura útil A4 com margem 1.2cm = 18.6cm)
+    add_table_style("TblFull", width="18.6cm", margin_bottom="0.22cm")
+    for cname, w in [
+        ("W186", "18.6cm"),
+        ("W33", "3.3cm"),
+        ("W153", "15.3cm"),
+        ("W465", "4.65cm"),
+        ("W31", "3.1cm"),
+        ("W48", "4.8cm"),
+        ("W17", "1.7cm"),
+        ("W28", "2.8cm"),
+        ("W19", "1.9cm"),
+        ("W34", "3.4cm"),
+        ("W40", "4.0cm"),
+        ("W52", "5.2cm"),
+        ("W13", "1.3cm"),
+        ("W15", "1.5cm"),
+        ("W12", "1.2cm"),
+        ("W68", "6.8cm"),
+        ("W22", "2.2cm"),
+        ("W26", "2.6cm"),
+        ("W70", "7.0cm"),
+        ("W45", "4.5cm"),
+        ("W141", "14.1cm"),
+        ("W93", "9.3cm"),
+        ("W42", "4.2cm"),
+        ("W100", "10.0cm"),
+        ("W44", "4.4cm"),
+    ]:
+        add_col_style(cname, w)
+
+    body = ET.SubElement(doc, _q(_NS_OFFICE, "body"))
+    text_el = ET.SubElement(body, _q(_NS_OFFICE, "text"))
+
+    def add_p(parent, texto: str, style_name: str = "Td"):
+        p = ET.SubElement(parent, _q(_NS_TEXT, "p"), {_q(_NS_TEXT, "style-name"): style_name})
+        p.text = str(texto)
+        return p
+
+    def add_secao(titulo: str):
+        add_p(text_el, titulo, "Secao")
+
+    def nova_tabela(col_styles: list[str], name: str):
+        tbl = ET.SubElement(
+            text_el,
+            _q(_NS_TABLE, "table"),
+            {_q(_NS_TABLE, "name"): name, _q(_NS_TABLE, "style-name"): "TblFull"},
+        )
+        for cs in col_styles:
+            ET.SubElement(tbl, _q(_NS_TABLE, "table-column"), {_q(_NS_TABLE, "style-name"): cs})
+        return tbl
+
+    def add_row(tbl, celulas: list[tuple[str, str, str]]):
+        """celulas: lista de (texto, cell_style, p_style)."""
+        row = ET.SubElement(tbl, _q(_NS_TABLE, "table-row"))
+        for texto, c_style, p_style in celulas:
+            cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): c_style})
+            for linha in str(texto).split("\n"):
+                add_p(cell, linha, p_style)
+        return row
+
+    # ── 1. BANNER HERO (COM RETRATO SE DISPONÍVEL) ───────────────────
+    cab = ficha.cabecalho
+    desc = ficha.descricao
+    if retrato_path:
+        t_hero = nova_tabela(["W33", "W153"], "Hero")
+        r_hero = ET.SubElement(t_hero, _q(_NS_TABLE, "table-row"))
+        c_img = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroImg"})
+        p_img = ET.SubElement(c_img, _q(_NS_TEXT, "p"), {_q(_NS_TEXT, "style-name"): "CardVal"})
+        frame = ET.SubElement(
+            p_img,
+            _q(_NS_DRAW, "frame"),
+            {
+                _q(_NS_DRAW, "style-name"): "FrRetrato",
+                _q(_NS_DRAW, "name"): "RetratoPersonagem",
+                _q(_NS_TEXT, "anchor-type"): "as-char",
+                _q(_NS_SVG, "width"): "2.8cm",
+                _q(_NS_SVG, "height"): "2.8cm",
+            },
+        )
+        ET.SubElement(
+            frame,
+            _q(_NS_DRAW, "image"),
+            {
+                _q(_NS_XLINK, "href"): retrato_path,
+                _q(_NS_XLINK, "type"): "simple",
+                _q(_NS_XLINK, "show"): "embed",
+                _q(_NS_XLINK, "actuate"): "onLoad",
+            },
+        )
+        c_txt = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroTxt"})
+    else:
+        t_hero = nova_tabela(["W186"], "Hero")
+        r_hero = ET.SubElement(t_hero, _q(_NS_TABLE, "table-row"))
+        c_txt = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroTxt"})
+
+    add_p(c_txt, cab.nome or "Personagem Sem Nome", "HeroNome")
+    add_p(c_txt, _formatar_classes(ficha), "HeroSub")
+    meta_1 = (
+        f"Raça: {cab.raca or '—'}   •   Origem: {cab.origem or '—'}   •   "
+        f"Divindade: {cab.deus or 'Nenhuma'}"
+    )
+    meta_2 = (
+        f"Jogador: {cab.jogador or '—'}   •   Tamanho: {desc.tamanho or 'Médio'}   •   "
+        f"XP: {cab.xp.atual if cab.xp else 0}"
+    )
+    add_p(c_txt, meta_1, "HeroMeta")
+    add_p(c_txt, meta_2, "HeroMeta")
+
+    # ── 2. CARDS DE COMBATE EM DESTAQUE ──────────────────────────────
+    pv = ficha.status.pv
+    pm = ficha.status.pm
+    defesa_total = ficha.status.defesa
+    desl = ficha.status.deslocamento
+    ini = ficha.pericias.get("Iniciativa")
+    ini_val = _fmt_mod(ini.total if ini else 0)
+    circ_max = int(ficha.combate.circulo_maximo or 0)
+    eh_conjurador = circ_max > 0 or bool(ficha.combate.magias)
+
+    t_cards = nova_tabela(["W465", "W465", "W465", "W465"], "CardsCombate")
+    r_cards = ET.SubElement(t_cards, _q(_NS_TABLE, "table-row"))
+
+    def add_metric_card(titulo: str, valor: str, sub: str):
+        c = ET.SubElement(r_cards, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CCard"})
+        add_p(c, titulo, "CardLbl")
+        add_p(c, valor, "CardVal")
+        add_p(c, sub, "CardSub")
+
+    add_metric_card("PONTOS DE VIDA", f"{pv.atual} / {pv.maximo}", "Temp: ___   Atual: ___")
+    add_metric_card("PONTOS DE MANA", f"{pm.atual} / {pm.maximo}", "Temp: ___   Atual: ___")
+    rd_str = ", ".join(f"{k} {v}" for k, v in (ficha.status.rd or {}).items()) if getattr(ficha.status, "rd", None) else ""
+    add_metric_card("DEFESA", str(defesa_total), f"RD: {rd_str}" if rd_str else f"Deslocamento: {desl}m")
+    if eh_conjurador:
+        lim_pm = calcular_limite_pm_magia(ficha)
+        add_metric_card(
+            "MAGIA & INICIATIVA",
+            f"CD {ficha.combate.cd_magias}",
+            f"Limite {lim_pm} PM  •  Inic {ini_val}",
+        )
+    else:
+        add_metric_card("INICIATIVA & DESLOC.", ini_val, f"Deslocamento: {desl}m ({int(desl // 1.5)}q)")
+
+    # ── 3. ATRIBUTOS ─────────────────────────────────────────────────
+    add_secao("ATRIBUTOS")
+    t_attr = nova_tabela(["W31"] * 6, "Atributos")
+    r_attr = ET.SubElement(t_attr, _q(_NS_TABLE, "table-row"))
+    for campo, sigla in [
+        ("forca", "FOR"),
+        ("destreza", "DES"),
+        ("constituicao", "CON"),
+        ("inteligencia", "INT"),
+        ("sabedoria", "SAB"),
+        ("carisma", "CAR"),
+    ]:
+        val = int(getattr(ficha.atributos, campo, 0) or 0)
+        c = ET.SubElement(r_attr, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CAttr"})
+        add_p(c, sigla, "CardLbl")
+        add_p(c, _fmt_mod(val), "CardVal")
+
+    # ── 4. ATAQUES (DINÂMICO: SÓ SE HOUVER) ──────────────────────────
+    ataques = ficha.combate.ataques or []
+    if ataques:
+        add_secao("ATAQUES")
+        t_atq = nova_tabela(["W48", "W17", "W28", "W19", "W34", "W40"], "Ataques")
+        add_row(
+            t_atq,
+            [
+                ("Arma / Ataque", "CTh", "Th"),
+                ("Acerto", "CTh", "ThC"),
+                ("Dano", "CTh", "ThC"),
+                ("Crítico", "CTh", "ThC"),
+                ("Tipo / Alcance", "CTh", "ThC"),
+                ("Especial", "CTh", "Th"),
+            ],
+        )
+        for idx, at in enumerate(ataques):
+            cs = "CTdAlt" if idx % 2 else "CTd"
+            tipo_alc = " / ".join(x for x in [at.tipo, at.alcance] if x and x != "-") or "—"
+            add_row(
+                t_atq,
+                [
+                    (at.nome or "Ataque", cs, "TdB"),
+                    (str(at.bonus_ataque or "+0"), cs, "TdCB"),
+                    (str(at.dano or "—"), cs, "TdC"),
+                    (str(at.critico or "20/x2"), cs, "TdC"),
+                    (tipo_alc, cs, "TdC"),
+                    (str(at.especial or "—"), cs, "Td"),
+                ],
+            )
+
+    # ── 5. PERÍCIAS EM 2 COLUNAS COMPACTAS ───────────────────────────
+    add_secao("PERÍCIAS  (● = Treinada)")
+    pericias_dict = ficha.pericias or {}
+    nomes_pericias = sorted(set(list(DADOS_PERICIAS.keys()) + list(pericias_dict.keys())))
+    metade = math.ceil(len(nomes_pericias) / 2)
+    col_esq = nomes_pericias[:metade]
+    col_dir = nomes_pericias[metade:]
+
+    t_per = nova_tabela(["W52", "W13", "W15", "W13", "W52", "W13", "W15", "W13"], "Pericias")
+    add_row(
+        t_per,
+        [
+            ("Perícia", "CTh", "Th"),
+            ("Attr", "CTh", "ThC"),
+            ("Total", "CTh", "ThC"),
+            ("Out", "CTh", "ThC"),
+            ("Perícia", "CTh", "Th"),
+            ("Attr", "CTh", "ThC"),
+            ("Total", "CTh", "ThC"),
+            ("Out", "CTh", "ThC"),
+        ],
+    )
+
+    def _celulas_pericia(nome: str | None) -> list[tuple[str, str, str]]:
+        if not nome:
+            return [("", "CTd", "Td"), ("", "CTd", "TdC"), ("", "CTd", "TdC"), ("", "CTd", "TdC")]
+        p = pericias_dict.get(nome)
+        meta = DADOS_PERICIAS.get(nome, {})
+        attr_key = (
+            (getattr(p, "atributo_usado", None) or getattr(p, "atributo", None))
+            if p
+            else None
+        ) or meta.get("atributo", "inteligencia")
+        sigla = _ATTR_SHORT.get(attr_key, attr_key[:3].upper())
+        treinada = bool(p and (p.treino or 0) > 0)
+        total = int(p.total) if p else 0
+        outros = int(p.outros) if p else 0
+        cs = "CTdTreino" if treinada else "CTd"
+        marc = "● " if treinada else "○ "
+        return [
+            (f"{marc}{nome}", cs, "TdB" if treinada else "Td"),
+            (sigla, cs, "TdC"),
+            (_fmt_mod(total), cs, "TdCB" if treinada else "TdC"),
+            (_fmt_mod(outros) if outros else "0", cs, "TdC"),
+        ]
+
+    for i in range(metade):
+        n_esq = col_esq[i]
+        n_dir = col_dir[i] if i < len(col_dir) else None
+        add_row(t_per, _celulas_pericia(n_esq) + _celulas_pericia(n_dir))
+
+    # ── 6. HABILIDADES & PODERES (DINÂMICO) ──────────────────────────
+    habs = ficha.habilidades or []
+    if habs:
+        add_secao(f"HABILIDADES & PODERES ({len(habs)})")
+        t_hab = nova_tabela(["W45", "W141"], "Habilidades")
+        add_row(t_hab, [("Habilidade / Fonte", "CTh", "Th"), ("Descrição", "CTh", "Th")])
+        for idx, h in enumerate(habs):
+            cs = "CTdAlt" if idx % 2 else "CTd"
+            sub = " · ".join(x for x in [h.tipo, h.fonte] if x)
+            cab_hab = f"{h.nome}\n({sub})" if sub else h.nome
+            add_row(t_hab, [(cab_hab, cs, "TdB"), (h.descricao or "—", cs, "Td")])
+
+    # ── 7. EQUIPAMENTOS & DINHEIRO ───────────────────────────────────
+    equips = ficha.inventario.equipamentos or []
+    din = ficha.inventario.dinheiro
+    carga_atual = ficha.inventario.carga_total
+    carga_max = ficha.inventario.carga_maxima
+    add_secao(
+        f"EQUIPAMENTOS  •  Carga: {carga_atual:g} / {carga_max:g} esp.  •  "
+        f"TO {din.to} | T$ {din.tp} | TC {din.tl}"
+    )
+    if equips:
+        t_eq = nova_tabela(["W100", "W15", "W15", "W22", "W34"], "Equipamentos")
+        add_row(
+            t_eq,
+            [
+                ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
+                ("Qtd", "CTh", "ThC"),
+                ("Esp.", "CTh", "ThC"),
+                ("Status", "CTh", "ThC"),
+                ("Observações", "CTh", "Th"),
+            ],
+        )
+        for idx, eq in enumerate(equips):
+            cs = "CTdAlt" if idx % 2 else "CTd"
+            nome_fmt = _formatar_nome_equipamento(eq)
+            status_eq = "Equipado" if eq.equipado else "Guardado"
+            add_row(
+                t_eq,
+                [
+                    (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
+                    (str(eq.qtd), cs, "TdC"),
+                    (f"{eq.espaco:g}", cs, "TdC"),
+                    (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
+                    (eq.descricao or "—", cs, "Td"),
+                ],
+            )
+    else:
+        add_p(text_el, "Nenhum equipamento cadastrado na mochila.", "TdMuted")
+
+    # ── 8. GRIMÓRIO DINÂMICO (SÓ PARA CONJURADORES) ──────────────────
+    magias = ficha.combate.magias or []
+    if eh_conjurador:
+        attr_chave = obter_atributo_chave_magia(ficha) or "—"
+        lim_pm = calcular_limite_pm_magia(ficha)
+        add_secao(
+            f"GRIMÓRIO  •  Círculo Máx: {circ_max}º  •  "
+            f"Atributo-Chave: {attr_chave.upper()}  •  CD {ficha.combate.cd_magias}  •  Limite {lim_pm} PM"
+        )
+        if magias:
+            magias_ord = sorted(magias, key=lambda m: (int(m.circulo or 1), m.nome or ""))
+            t_mag = nova_tabela(["W42", "W44", "W100"], "Grimorio")
+            add_row(t_mag, [("Magia / Círculo", "CTh", "Th"), ("Detalhes", "CTh", "Th"), ("Descrição", "CTh", "Th")])
+            for idx, m in enumerate(magias_ord):
+                cs = "CTdAlt" if idx % 2 else "CTd"
+                custo = getattr(m, "custo_pm", None) or [0, 1, 3, 6, 10, 15][min(max(int(m.circulo or 1), 1), 5)]
+                titulo_m = f"{m.nome}\n({m.circulo}º Círculo · {custo} PM)"
+                det = "\n".join(
+                    x
+                    for x in [
+                        f"Escola: {m.escola}" if m.escola else "",
+                        f"Exec: {m.execucao}" if m.execucao else "",
+                        f"Alc: {m.alcance}" if m.alcance else "",
+                        f"Dur: {m.duracao}" if m.duracao else "",
+                        f"Res: {m.resistencia}" if m.resistencia else "",
+                    ]
+                    if x
+                ) or "—"
+                add_row(t_mag, [(titulo_m, cs, "TdB"), (det, cs, "Td"), (m.descricao or "—", cs, "Td")])
+        else:
+            add_p(text_el, "Nenhuma magia adicionada ao grimório ainda.", "TdMuted")
+
+    # ── 9. HISTÓRIA / PERSONALIDADE (SE PREENCHIDOS) ─────────────────
+    campos_bio = [
+        ("Aparência", (desc.aparencia or "").strip()),
+        ("Personalidade", (desc.personalidade or "").strip()),
+        ("História", (desc.historia or "").strip()),
+    ]
+    campos_bio = [(rot, txt) for rot, txt in campos_bio if txt]
+    if campos_bio:
+        add_secao("HISTÓRIA & PERSONALIDADE")
+        t_bio = nova_tabela(["W45", "W141"], "Biografia")
+        for idx, (rot, txt) in enumerate(campos_bio):
+            cs = "CTdAlt" if idx % 2 else "CTd"
+            add_row(t_bio, [(rot, cs, "TdB"), (txt, cs, "Td")])
+
+    # ── 10. ANOTAÇÕES DE SESSÃO (SEMPRE PRESENTE E EDITÁVEL) ─────────
+    add_secao("ANOTAÇÕES DE SESSÃO")
+    t_notas = nova_tabela(["W186"], "Anotacoes")
+    r_notas = ET.SubElement(t_notas, _q(_NS_TABLE, "table-row"))
+    c_notas = ET.SubElement(r_notas, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CNotaBox"})
+    anot_txt = (desc.anotacoes or "").strip()
+    if anot_txt:
+        for linha in anot_txt.split("\n"):
+            add_p(c_notas, linha if linha.strip() else " ", "NotaLinha")
+    # Linhas pautadas extras para anotações durante a mesa
+    for _ in range(5):
+        add_p(c_notas, " ", "NotaPauta")
+
+    # Rodapé
+    data_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    add_p(text_el, f"Gerado pelo T20 System (Tormenta20 JdA) em {data_str} — documento 100% editável", "Rodape")
+
+    # ── styles.xml (A4, margens 1.2cm) ───────────────────────────────
+    styles_doc = ET.Element(
+        _q(_NS_OFFICE, "document-styles"),
+        {_q(_NS_OFFICE, "version"): "1.2"},
+    )
+    styles_auto = ET.SubElement(styles_doc, _q(_NS_OFFICE, "automatic-styles"))
+    pm_el = ET.SubElement(styles_auto, _q(_NS_STYLE, "page-layout"), {_q(_NS_STYLE, "name"): "pm1"})
+    ET.SubElement(
+        pm_el,
+        _q(_NS_STYLE, "page-layout-properties"),
+        {
+            _q(_NS_FO, "page-width"): "21.0cm",
+            _q(_NS_FO, "page-height"): "29.7cm",
+            _q(_NS_FO, "margin-top"): "1.2cm",
+            _q(_NS_FO, "margin-bottom"): "1.2cm",
+            _q(_NS_FO, "margin-left"): "1.2cm",
+            _q(_NS_FO, "margin-right"): "1.2cm",
+        },
+    )
+    master_styles = ET.SubElement(styles_doc, _q(_NS_OFFICE, "master-styles"))
+    ET.SubElement(
+        master_styles,
+        _q(_NS_STYLE, "master-page"),
+        {_q(_NS_STYLE, "name"): "Standard", _q(_NS_STYLE, "page-layout-name"): "pm1"},
+    )
+
+    # ── meta.xml ─────────────────────────────────────────────────────
+    meta_doc = ET.Element(_q(_NS_OFFICE, "document-meta"), {_q(_NS_OFFICE, "version"): "1.2"})
+    meta_el = ET.SubElement(meta_doc, _q(_NS_OFFICE, "meta"))
+    ET.SubElement(meta_el, _q(_NS_DC, "title")).text = f"Ficha T20 — {cab.nome or 'Personagem'}"
+    ET.SubElement(meta_el, _q(_NS_META, "generator")).text = "T20 System ODT Exporter v2"
+
+    # ── META-INF/manifest.xml ────────────────────────────────────────
+    manifest_doc = ET.Element(_q(_NS_MANIFEST, "manifest"), {_q(_NS_MANIFEST, "version"): "1.2"})
+    entries = [
         ("/", ODT_MIMETYPE),
         ("content.xml", "text/xml"),
         ("styles.xml", "text/xml"),
         ("meta.xml", "text/xml"),
-    ]:
-        ET.SubElement(manifest, _q(_NS_MANIFEST, "file-entry"), {
-            _q(_NS_MANIFEST, "full-path"): full_path,
-            _q(_NS_MANIFEST, "media-type"): media_type,
-        })
-    manifest_xml = ET.tostring(manifest, encoding="utf-8", xml_declaration=True)
-
-    # ── 2. meta.xml ──
-    meta_doc = ET.Element(_q(_NS_OFFICE, "document-meta"), {_q(_NS_OFFICE, "version"): "1.2"})
-    meta_el = ET.SubElement(meta_doc, _q(_NS_OFFICE, "meta"))
-    ET.SubElement(meta_el, _q(_NS_DC, "title")).text = f"Ficha T20 - {ficha.cabecalho.nome or 'Personagem'}"
-    ET.SubElement(meta_el, _q(_NS_META, "generator")).text = "T20 System Exporter"
-    ET.SubElement(meta_el, _q(_NS_META, "creation-date")).text = datetime.now().isoformat(timespec="seconds")
-    meta_xml = ET.tostring(meta_doc, encoding="utf-8", xml_declaration=True)
-
-    # ── 3. styles.xml (A4 com margens 1.2cm -> largura útil 18.6cm) ──
-    styles_doc = ET.Element(_q(_NS_OFFICE, "document-styles"), {_q(_NS_OFFICE, "version"): "1.2"})
-    font_decls_s = ET.SubElement(styles_doc, _q(_NS_OFFICE, "font-face-decls"))
-    ET.SubElement(font_decls_s, _q(_NS_STYLE, "font-face"), {
-        _q(_NS_STYLE, "name"): "Liberation Sans",
-        _q(_NS_SVG, "font-family"): "'Liberation Sans', Arial, sans-serif",
-        _q(_NS_STYLE, "font-family-generic"): "swiss",
-        _q(_NS_STYLE, "font-pitch"): "variable",
-    })
-    auto_styles_s = ET.SubElement(styles_doc, _q(_NS_OFFICE, "automatic-styles"))
-    pm1 = ET.SubElement(auto_styles_s, _q(_NS_STYLE, "page-layout"), {_q(_NS_STYLE, "name"): "PM1"})
-    ET.SubElement(pm1, _q(_NS_STYLE, "page-layout-properties"), {
-        _q(_NS_FO, "page-width"): "21.000cm",
-        _q(_NS_FO, "page-height"): "29.700cm",
-        _q(_NS_STYLE, "print-orientation"): "portrait",
-        _q(_NS_FO, "margin-top"): "1.200cm",
-        _q(_NS_FO, "margin-bottom"): "1.200cm",
-        _q(_NS_FO, "margin-left"): "1.200cm",
-        _q(_NS_FO, "margin-right"): "1.200cm",
-    })
-    master_styles = ET.SubElement(styles_doc, _q(_NS_OFFICE, "master-styles"))
-    ET.SubElement(master_styles, _q(_NS_STYLE, "master-page"), {
-        _q(_NS_STYLE, "name"): "Standard",
-        _q(_NS_STYLE, "page-layout-name"): "PM1",
-    })
-    styles_xml = ET.tostring(styles_doc, encoding="utf-8", xml_declaration=True)
-
-    # ── 4. content.xml ──
-    content_doc = ET.Element(_q(_NS_OFFICE, "document-content"), {_q(_NS_OFFICE, "version"): "1.2"})
-    font_decls_c = ET.SubElement(content_doc, _q(_NS_OFFICE, "font-face-decls"))
-    ET.SubElement(font_decls_c, _q(_NS_STYLE, "font-face"), {
-        _q(_NS_STYLE, "name"): "Liberation Sans",
-        _q(_NS_SVG, "font-family"): "'Liberation Sans', Arial, sans-serif",
-        _q(_NS_STYLE, "font-family-generic"): "swiss",
-        _q(_NS_STYLE, "font-pitch"): "variable",
-    })
-    auto_styles = ET.SubElement(content_doc, _q(_NS_OFFICE, "automatic-styles"))
-
-    def _add_p_style(name: str, p_props: dict, t_props: dict):
-        st = ET.SubElement(auto_styles, _q(_NS_STYLE, "style"), {
-            _q(_NS_STYLE, "name"): name,
-            _q(_NS_STYLE, "family"): "paragraph",
-        })
-        if p_props:
-            ET.SubElement(st, _q(_NS_STYLE, "paragraph-properties"), p_props)
-        base_t = {_q(_NS_STYLE, "font-name"): "Liberation Sans"}
-        base_t.update(t_props)
-        ET.SubElement(st, _q(_NS_STYLE, "text-properties"), base_t)
-
-    def _add_table_style(name: str, width_cm: str = "18.600cm"):
-        st = ET.SubElement(auto_styles, _q(_NS_STYLE, "style"), {
-            _q(_NS_STYLE, "name"): name,
-            _q(_NS_STYLE, "family"): "table",
-        })
-        ET.SubElement(st, _q(_NS_STYLE, "table-properties"), {
-            _q(_NS_STYLE, "width"): width_cm,
-            _q(_NS_TABLE, "align"): "margins",
-            _q(_NS_FO, "margin-bottom"): "0.18cm",
-        })
-
-    def _add_col_style(name: str, width_cm: float):
-        st = ET.SubElement(auto_styles, _q(_NS_STYLE, "style"), {
-            _q(_NS_STYLE, "name"): name,
-            _q(_NS_STYLE, "family"): "table-column",
-        })
-        ET.SubElement(st, _q(_NS_STYLE, "table-column-properties"), {
-            _q(_NS_STYLE, "column-width"): f"{width_cm:.3f}cm",
-        })
-
-    def _add_cell_style(name: str, bg: str | None = None, border: str = "0.5pt solid #c9c2b8", pad: str = "0.08cm"):
-        st = ET.SubElement(auto_styles, _q(_NS_STYLE, "style"), {
-            _q(_NS_STYLE, "name"): name,
-            _q(_NS_STYLE, "family"): "table-cell",
-        })
-        props = {
-            _q(_NS_FO, "padding"): pad,
-            _q(_NS_FO, "border"): border,
-            _q(_NS_STYLE, "vertical-align"): "middle",
-        }
-        if bg:
-            props[_q(_NS_FO, "background-color")] = bg
-        ET.SubElement(st, _q(_NS_STYLE, "table-cell-properties"), props)
-
-    # Estilos de parágrafo
-    _add_p_style("P_Title", {
-        _q(_NS_FO, "margin-bottom"): "0.06cm",
-        _q(_NS_FO, "border-bottom"): "1.5pt solid #8b1e1e",
-        _q(_NS_FO, "padding-bottom"): "0.08cm",
-    }, {
-        _q(_NS_FO, "font-size"): "16pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#8b1e1e",
-    })
-    _add_p_style("P_Subtitle", {
-        _q(_NS_FO, "margin-bottom"): "0.22cm",
-    }, {
-        _q(_NS_FO, "font-size"): "8.5pt",
-        _q(_NS_FO, "color"): "#555555",
-    })
-    _add_p_style("P_Section", {
-        _q(_NS_FO, "margin-top"): "0.24cm",
-        _q(_NS_FO, "margin-bottom"): "0.10cm",
-        _q(_NS_FO, "background-color"): "#8b1e1e",
-        _q(_NS_FO, "padding"): "0.09cm 0.16cm",
-        _q(_NS_FO, "keep-with-next"): "always",
-    }, {
-        _q(_NS_FO, "font-size"): "10pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#ffffff",
-    })
-    _add_p_style("P_Label", {
-        _q(_NS_FO, "margin-bottom"): "0.02cm",
-    }, {
-        _q(_NS_FO, "font-size"): "7.5pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#7a1c1c",
-    })
-    _add_p_style("P_LabelCenter", {
-        _q(_NS_FO, "text-align"): "center",
-        _q(_NS_FO, "margin-bottom"): "0.02cm",
-    }, {
-        _q(_NS_FO, "font-size"): "7.5pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#7a1c1c",
-    })
-    _add_p_style("P_Value", {}, {
-        _q(_NS_FO, "font-size"): "9pt",
-        _q(_NS_FO, "color"): "#111111",
-    })
-    _add_p_style("P_ValueBold", {}, {
-        _q(_NS_FO, "font-size"): "9.5pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#111111",
-    })
-    _add_p_style("P_Center", {
-        _q(_NS_FO, "text-align"): "center",
-    }, {
-        _q(_NS_FO, "font-size"): "8.5pt",
-        _q(_NS_FO, "color"): "#111111",
-    })
-    _add_p_style("P_CenterBold", {
-        _q(_NS_FO, "text-align"): "center",
-    }, {
-        _q(_NS_FO, "font-size"): "9pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#111111",
-    })
-    _add_p_style("P_AttrBig", {
-        _q(_NS_FO, "text-align"): "center",
-    }, {
-        _q(_NS_FO, "font-size"): "13.5pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#8b1e1e",
-    })
-    _add_p_style("P_ThLeft", {}, {
-        _q(_NS_FO, "font-size"): "8pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#7a1c1c",
-    })
-    _add_p_style("P_ThCenter", {
-        _q(_NS_FO, "text-align"): "center",
-    }, {
-        _q(_NS_FO, "font-size"): "8pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#7a1c1c",
-    })
-    _add_p_style("P_Small", {
-        _q(_NS_FO, "margin-bottom"): "0.06cm",
-    }, {
-        _q(_NS_FO, "font-size"): "8.5pt",
-        _q(_NS_FO, "color"): "#222222",
-    })
-    _add_p_style("P_SmallMuted", {
-        _q(_NS_FO, "margin-bottom"): "0.06cm",
-    }, {
-        _q(_NS_FO, "font-size"): "8pt",
-        _q(_NS_FO, "color"): "#555555",
-    })
-    _add_p_style("P_ItemTitle", {
-        _q(_NS_FO, "margin-top"): "0.10cm",
-        _q(_NS_FO, "margin-bottom"): "0.02cm",
-        _q(_NS_FO, "keep-with-next"): "always",
-    }, {
-        _q(_NS_FO, "font-size"): "9pt",
-        _q(_NS_FO, "font-weight"): "bold",
-        _q(_NS_FO, "color"): "#1a1a1a",
-    })
-    _add_p_style("P_Footer", {
-        _q(_NS_FO, "text-align"): "end",
-        _q(_NS_FO, "margin-top"): "0.25cm",
-    }, {
-        _q(_NS_FO, "font-size"): "7.5pt",
-        _q(_NS_FO, "color"): "#777777",
-    })
-
-    # Estilos de tabela e célula
-    _add_table_style("T_Full")
-    _add_cell_style("C_Normal", bg="#ffffff")
-    _add_cell_style("C_Alt", bg="#f8f5f1")
-    _add_cell_style("C_Head", bg="#f2e4e4")
-    _add_cell_style("C_Box", bg="#faf8f5", pad="0.10cm")
-
-    col_style_cache: dict[str, str] = {}
-
-    def _get_col_style(width_cm: float) -> str:
-        key = f"{width_cm:.3f}"
-        if key not in col_style_cache:
-            st_name = f"Col_{len(col_style_cache) + 1}"
-            _add_col_style(st_name, width_cm)
-            col_style_cache[key] = st_name
-        return col_style_cache[key]
-
-    body = ET.SubElement(content_doc, _q(_NS_OFFICE, "body"))
-    text_body = ET.SubElement(body, _q(_NS_OFFICE, "text"))
-
-    def _p(parent, texto: object, style: str = "P_Small"):
-        el = ET.SubElement(parent, _q(_NS_TEXT, "p"), {_q(_NS_TEXT, "style-name"): style})
-        el.text = "" if texto is None else str(texto)
-        return el
-
-    def _section(titulo: str):
-        _p(text_body, titulo.upper(), "P_Section")
-
-    def _new_table(name: str, col_widths: list[float]):
-        tbl = ET.SubElement(text_body, _q(_NS_TABLE, "table"), {
-            _q(_NS_TABLE, "name"): name,
-            _q(_NS_TABLE, "style-name"): "T_Full",
-        })
-        for w in col_widths:
-            ET.SubElement(tbl, _q(_NS_TABLE, "table-column"), {
-                _q(_NS_TABLE, "style-name"): _get_col_style(w),
-            })
-        return tbl
-
-    def _add_row(tbl, cells: list[tuple[str, str, str]]):
-        """cells: lista de (texto, cell_style, p_style)."""
-        row = ET.SubElement(tbl, _q(_NS_TABLE, "table-row"))
-        for texto, c_style, p_style in cells:
-            cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {
-                _q(_NS_TABLE, "style-name"): c_style,
-                _q(_NS_OFFICE, "value-type"): "string",
-            })
-            for linha in (texto or "").split("\n"):
-                _p(cell, linha, p_style)
-        return row
-
-    def _add_kv_row(tbl, pairs: list[tuple[str, str]]):
-        row = ET.SubElement(tbl, _q(_NS_TABLE, "table-row"))
-        for label, valor in pairs:
-            cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {
-                _q(_NS_TABLE, "style-name"): "C_Box",
-                _q(_NS_OFFICE, "value-type"): "string",
-            })
-            _p(cell, label.upper(), "P_Label")
-            _p(cell, valor or "—", "P_ValueBold")
-
-    # ── TÍTULO & CABEÇALHO ──
-    nivel_total = max(1, int(ficha.cabecalho.nivel_total or 1))
-    metade_nivel = math.floor(nivel_total / 2)
-    bonus_treino_nivel = 2 if nivel_total <= 6 else (4 if nivel_total <= 14 else 6)
-
-    nome_char = ficha.cabecalho.nome or "Personagem sem Nome"
-    _p(text_body, nome_char, "P_Title")
-    _p(
-        text_body,
-        f"Tormenta20 (Jogo do Ano) • Jogador: {ficha.cabecalho.jogador or '—'} • Nível Total: {nivel_total} • XP: {ficha.cabecalho.xp.atual}",
-        "P_Subtitle",
-    )
-
-    tam_raw = getattr(ficha.descricao.tamanho, "value", ficha.descricao.tamanho) or "Médio"
-    tbl_cab = _new_table("Cabecalho", [4.65, 4.65, 4.65, 4.65])
-    _add_kv_row(tbl_cab, [
-        ("Raça", ficha.cabecalho.raca or "—"),
-        ("Origem", ficha.cabecalho.origem or "—"),
-        ("Classe / Nível", _formatar_classes(ficha)),
-        ("Divindade", ficha.cabecalho.deus or "—"),
-    ])
-    prof_raw = ficha.status.proficiencias
-    prof_str = ", ".join(prof_raw) if isinstance(prof_raw, list) else (str(prof_raw) if prof_raw else "—")
-    _add_kv_row(tbl_cab, [
-        ("Tamanho", str(tam_raw)),
-        ("Deslocamento", f"{ficha.status.deslocamento}m"),
-        ("Penalidade Armadura", str(int(ficha.status.penalidade_armadura or 0))),
-        ("Proficiências", prof_str or "—"),
-    ])
-
-    # ── ATRIBUTOS ──
-    _section("Atributos")
-    tbl_attr = _new_table("Atributos", [3.1, 3.1, 3.1, 3.1, 3.1, 3.1])
-    row_attr = ET.SubElement(tbl_attr, _q(_NS_TABLE, "table-row"))
-    for label, attr in [
-        ("FORÇA", "forca"),
-        ("DESTREZA", "destreza"),
-        ("CONSTITUIÇÃO", "constituicao"),
-        ("INTELIGÊNCIA", "inteligencia"),
-        ("SABEDORIA", "sabedoria"),
-        ("CARISMA", "carisma"),
-    ]:
-        val = int(getattr(ficha.atributos, attr) or 0)
-        cell = ET.SubElement(row_attr, _q(_NS_TABLE, "table-cell"), {
-            _q(_NS_TABLE, "style-name"): "C_Box",
-            _q(_NS_OFFICE, "value-type"): "string",
-        })
-        _p(cell, label, "P_LabelCenter")
-        _p(cell, _fmt_mod(val), "P_AttrBig")
-
-    # ── COMBATE & STATUS ──
-    _section("Combate & Status")
-    armadura_nome = "—"
-    b_arm = 0
-    escudo_nome = "—"
-    b_esc = 0
-    usa_pesada = False
-    for it in (ficha.inventario.equipamentos or []):
-        if not it.equipado:
-            continue
-        dados_arm = DADOS_ARMADURAS.get(it.nome)
-        if not dados_arm:
-            continue
-        tipo_arm = dados_arm.get("tipo_armadura")
-        if tipo_arm in ("Leve", "Pesada") and armadura_nome == "—":
-            armadura_nome = it.nome
-            b_arm = int(dados_arm.get("bonus_defesa", 0) or 0)
-            usa_pesada = tipo_arm == "Pesada"
-        elif tipo_arm == "Escudo" and escudo_nome == "—":
-            escudo_nome = it.nome
-            b_esc = int(dados_arm.get("bonus_defesa", 0) or 0)
-
-    mod_des = calcular_modificador(ficha.atributos.destreza)
-    defesa_total = int(ficha.status.defesa.total or 10)
-    des_na_ca = 0 if usa_pesada else mod_des
-    outros_ca = defesa_total - 10 - des_na_ca - b_arm - b_esc
-
-    tbl_status = _new_table("Status", [3.7, 3.7, 3.7, 7.5])
-    _add_kv_row(tbl_status, [
-        ("Pontos de Vida (PV)", f"{ficha.status.pv.atual} / {ficha.status.pv.maximo}"),
-        ("Pontos de Mana (PM)", f"{ficha.status.pm.atual} / {ficha.status.pm.maximo}"),
-        ("Defesa (CA)", str(defesa_total)),
-        (
-            "Composição da Defesa",
-            f"10 + DES ({_fmt_mod(des_na_ca)}) + Armadura ({b_arm}: {armadura_nome}) + Escudo ({b_esc}: {escudo_nome}) + Outros ({_fmt_mod(outros_ca)})",
-        ),
-    ])
-
-    # ── ATAQUES ──
-    if ficha.combate.ataques:
-        _section("Ataques")
-        tbl_atq = _new_table("Ataques", [5.2, 2.2, 3.2, 2.4, 2.8, 2.8])
-        _add_row(tbl_atq, [
-            ("Ataque", "C_Head", "P_ThLeft"),
-            ("Teste", "C_Head", "P_ThCenter"),
-            ("Dano", "C_Head", "P_ThCenter"),
-            ("Crítico", "C_Head", "P_ThCenter"),
-            ("Tipo", "C_Head", "P_ThCenter"),
-            ("Alcance", "C_Head", "P_ThCenter"),
-        ])
-        for idx, atq in enumerate(ficha.combate.ataques):
-            cs = "C_Alt" if idx % 2 else "C_Normal"
-            _add_row(tbl_atq, [
-                (atq.nome or "—", cs, "P_ValueBold"),
-                (atq.bonus_ataque or "—", cs, "P_Center"),
-                (atq.dano or "—", cs, "P_Center"),
-                (atq.critico or "—", cs, "P_Center"),
-                (atq.tipo or "—", cs, "P_Center"),
-                (atq.alcance or "—", cs, "P_Center"),
-            ])
-
-    # ── PERÍCIAS (TABELA COMPACTA EM 2 BLOCOS LADO A LADO) ──
-    _section(f"Perícias (1/2 Nível: +{metade_nivel} • Bônus de Treino: +{bonus_treino_nivel})")
-    nomes_pericias = sorted(
-        set(DADOS_PERICIAS.keys()) | set((ficha.pericias or {}).keys()),
-        key=lambda x: x.lower(),
-    )
-    # Remove "Ofício" genérico se houver ofícios específicos na ficha
-    if any(k.startswith("Ofício (") for k in nomes_pericias) and "Ofício" in nomes_pericias:
-        nomes_pericias.remove("Ofício")
-
-    linhas_per: list[tuple[str, str, str, str]] = []
-    for nome_p in nomes_pericias:
-        per = ficha.pericias.get(nome_p)
-        meta_p = DADOS_PERICIAS.get(nome_p, {})
-        attr_key = (getattr(per, "atributo_usado", None) or meta_p.get("atributo") or "int").lower()
-        attr_lbl = _ATTR_SHORT.get(attr_key, "INT")
-        treinado = bool(per and per.treino and per.treino > 0)
-        if per is not None:
-            total_p = int(per.total or 0)
-        else:
-            attr_map = {"FOR": "forca", "DES": "destreza", "CON": "constituicao", "INT": "inteligencia", "SAB": "sabedoria", "CAR": "carisma"}
-            total_p = metade_nivel + int(getattr(ficha.atributos, attr_map[attr_lbl]) or 0)
-        linhas_per.append(("✓" if treinado else "", nome_p, attr_lbl, _fmt_mod(total_p)))
-
-    meio = math.ceil(len(linhas_per) / 2)
-    esq = linhas_per[:meio]
-    dir_ = linhas_per[meio:]
-
-    tbl_per = _new_table("Pericias", [0.8, 5.2, 1.5, 1.8, 0.8, 5.2, 1.5, 1.8])
-    _add_row(tbl_per, [
-        ("Tr", "C_Head", "P_ThCenter"),
-        ("Perícia", "C_Head", "P_ThLeft"),
-        ("Atrib.", "C_Head", "P_ThCenter"),
-        ("Total", "C_Head", "P_ThCenter"),
-        ("Tr", "C_Head", "P_ThCenter"),
-        ("Perícia", "C_Head", "P_ThLeft"),
-        ("Atrib.", "C_Head", "P_ThCenter"),
-        ("Total", "C_Head", "P_ThCenter"),
-    ])
-    for i in range(meio):
-        cs = "C_Alt" if i % 2 else "C_Normal"
-        l_tr, l_nm, l_at, l_tot = esq[i]
-        if i < len(dir_):
-            r_tr, r_nm, r_at, r_tot = dir_[i]
-        else:
-            r_tr, r_nm, r_at, r_tot = "", "", "", ""
-        _add_row(tbl_per, [
-            (l_tr, cs, "P_CenterBold"),
-            (l_nm, cs, "P_ValueBold" if l_tr else "P_Value"),
-            (l_at, cs, "P_Center"),
-            (l_tot, cs, "P_CenterBold"),
-            (r_tr, cs, "P_CenterBold"),
-            (r_nm, cs, "P_ValueBold" if r_tr else "P_Value"),
-            (r_at, cs, "P_Center"),
-            (r_tot, cs, "P_CenterBold"),
-        ])
-
-    # ── HABILIDADES & PODERES ──
-    habs_raca_origem = [
-        h for h in (ficha.habilidades or [])
-        if h.tipo and any(t in h.tipo.lower() for t in ["racial", "origem"])
     ]
-    habs_outras = [
-        h for h in (ficha.habilidades or [])
-        if not (h.tipo and any(t in h.tipo.lower() for t in ["racial", "origem"]))
-    ]
-
-    if habs_raca_origem:
-        _section("Habilidades de Raça & Origem")
-        for h in habs_raca_origem:
-            _p(text_body, f"• {h.nome} ({h.tipo})", "P_ItemTitle")
-            if h.descricao:
-                _p(text_body, h.descricao, "P_Small")
-
-    if habs_outras:
-        _section("Habilidades de Classe & Poderes")
-        for h in habs_outras:
-            tipo_lbl = f" ({h.tipo})" if h.tipo else ""
-            _p(text_body, f"• {h.nome}{tipo_lbl}", "P_ItemTitle")
-            if h.descricao:
-                _p(text_body, h.descricao, "P_Small")
-
-    # ── MAGIAS ──
-    if ficha.combate.magias:
-        attr_magia = obter_atributo_chave_magia(ficha) or "inteligencia"
-        mod_magia = int(getattr(ficha.atributos, attr_magia) or 0)
-        cd_magia = ficha.combate.cd_magias or (10 + metade_nivel + mod_magia)
-        limite_pm = calcular_limite_pm_magia(ficha)
-        _section(
-            f"Grimório & Magias (Atributo: {_ATTR_SHORT.get(attr_magia, 'INT')} {_fmt_mod(mod_magia)} • CD: {cd_magia} • Limite: {limite_pm} PM)"
+    if retrato_info and retrato_path:
+        entries.append((retrato_path, retrato_info[2]))
+    for path, mtype in entries:
+        ET.SubElement(
+            manifest_doc,
+            _q(_NS_MANIFEST, "file-entry"),
+            {_q(_NS_MANIFEST, "full-path"): path, _q(_NS_MANIFEST, "media-type"): mtype},
         )
-        for m in ficha.combate.magias:
-            _p(text_body, f"• {m.nome} — {m.circulo}º Círculo ({m.custo_pm} PM)", "P_ItemTitle")
-            _p(
-                text_body,
-                f"{m.tipo} • {m.escola} | Execução: {m.execucao} | Alcance: {m.alcance} | Alvo: {m.alvo or '—'} | Duração: {m.duracao} | Resistência: {m.resistencia or '—'}",
-                "P_SmallMuted",
-            )
-            if m.descricao:
-                _p(text_body, m.descricao, "P_Small")
-            for ap in (m.aprimoramentos or []):
-                c = ap.get("custo", "") if isinstance(ap, dict) else getattr(ap, "custo", "")
-                d = ap.get("descricao", "") if isinstance(ap, dict) else getattr(ap, "descricao", "")
-                _p(text_body, f"    {c}: {d}", "P_SmallMuted")
 
-    # ── EQUIPAMENTO & DINHEIRO ──
-    _section("Equipamento, Dinheiro & Carga")
-    carga_max = int(ficha.inventario.carga_maxima or 0)
-    tbl_din = _new_table("Dinheiro", [4.65, 4.65, 4.65, 4.65])
-    _add_kv_row(tbl_din, [
-        ("Tibar (T$)", str(ficha.inventario.dinheiro.tp)),
-        ("Tibar de Ouro (TO)", str(ficha.inventario.dinheiro.to)),
-        ("Carga Atual / Máx.", f"{ficha.inventario.carga_total} / {carga_max} espaços"),
-        ("Levantar (Máx. ×2)", f"{carga_max * 2} espaços"),
-    ])
+    def _to_xml(root: ET.Element) -> bytes:
+        return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="utf-8")
 
-    if ficha.inventario.equipamentos:
-        tbl_eq = _new_table("Equipamentos", [11.6, 2.0, 2.5, 2.5])
-        _add_row(tbl_eq, [
-            ("Item", "C_Head", "P_ThLeft"),
-            ("Qtd", "C_Head", "P_ThCenter"),
-            ("Espaço", "C_Head", "P_ThCenter"),
-            ("Equipado", "C_Head", "P_ThCenter"),
-        ])
-        for idx, it in enumerate(ficha.inventario.equipamentos):
-            cs = "C_Alt" if idx % 2 else "C_Normal"
-            peso = (it.espaco or 0) * (it.qtd or 1)
-            peso_str = str(int(peso) if float(peso).is_integer() else peso)
-            _add_row(tbl_eq, [
-                (it.nome or "—", cs, "P_Value"),
-                (str(it.qtd or 1), cs, "P_Center"),
-                (peso_str, cs, "P_Center"),
-                ("Sim" if it.equipado else "Não", cs, "P_Center"),
-            ])
-
-    # ── DESCRIÇÃO & ANOTAÇÕES ──
-    desc = ficha.descricao
-    blocos_desc = []
-    if desc.idade or desc.alinhamento:
-        partes_meta = []
-        if desc.idade:
-            faixa = f" ({desc.faixa_etaria})" if desc.faixa_etaria else ""
-            partes_meta.append(f"Idade: {desc.idade}{faixa}")
-        if desc.alinhamento:
-            partes_meta.append(f"Alinhamento: {desc.alinhamento}")
-        blocos_desc.append(("Dados Pessoais", " | ".join(partes_meta)))
-    if desc.aparencia:
-        blocos_desc.append(("Aparência", desc.aparencia))
-    if desc.personalidade:
-        blocos_desc.append(("Personalidade", desc.personalidade))
-    if desc.historia:
-        blocos_desc.append(("História", desc.historia))
-    if desc.anotacoes:
-        blocos_desc.append(("Anotações", desc.anotacoes))
-
-    if blocos_desc:
-        _section("Descrição & Anotações")
-        for titulo_b, texto_b in blocos_desc:
-            _p(text_body, titulo_b, "P_ItemTitle")
-            for linha in texto_b.split("\n"):
-                _p(text_body, linha, "P_Small")
-
-    _p(text_body, f"Gerado pelo T20 System em {datetime.now().strftime('%d/%m/%Y')}", "P_Footer")
-
-    content_xml = ET.tostring(content_doc, encoding="utf-8", xml_declaration=True)
-
-    # ── 5. Empacotamento ZIP ODF 1.2 ──
-    output = BytesIO()
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("mimetype", ODT_MIMETYPE.encode("ascii"), compress_type=zipfile.ZIP_STORED)
-        zf.writestr("META-INF/manifest.xml", manifest_xml)
-        zf.writestr("meta.xml", meta_xml)
-        zf.writestr("styles.xml", styles_xml)
-        zf.writestr("content.xml", content_xml)
-
-    return output.getvalue()
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(zipfile.ZipInfo("mimetype"), ODT_MIMETYPE.encode("ascii"), compress_type=zipfile.ZIP_STORED)
+        zf.writestr("META-INF/manifest.xml", _to_xml(manifest_doc))
+        zf.writestr("meta.xml", _to_xml(meta_doc))
+        zf.writestr("styles.xml", _to_xml(styles_doc))
+        zf.writestr("content.xml", _to_xml(doc))
+        if retrato_info and retrato_path:
+            zf.writestr(retrato_path, retrato_info[0])
+    return buf.getvalue()

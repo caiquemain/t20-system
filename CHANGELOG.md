@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.9.0] — 2026-12-04
+### Novidades
+- **Retrato do Personagem com Enquadramento Interativo (Zoom & Posição):** clique no retrato no cabeçalho da Ficha para enviar uma imagem do computador ou colar uma URL externa, arrastar para posicionar, ajustar zoom (`1.0×` a `3.0×`), lados/altura e salvar o recorte `420×420` — exibido na **Ficha**, nos cards da **Home** e embutido automaticamente no **`.odt`**.
+- **Card de Anotações de Sessão na Ficha:** bloco expansível/retrátil direto na aba principal da Ficha (sincronizado com `descricao.anotacoes`, salvo automaticamente ao sair do campo e exportado no ODT/PDF).
+- **Redesign Dinâmico do ODT (Tema Tormenta20):** novo layout carmesim, dourado e creme suave em `odt_export.py` com banner hero + retrato embutido, 4 cards de combate em destaque (PV, PM, Defesa, Magia/Iniciativa), barra de atributos em 6 colunas, **Perícias em 2 colunas compactas**, Material Especial/Melhorias/Encantos nos equipamentos, ocultação dinâmica de seções vazias (ex.: sem Grimório para não-conjuradores) e quadro pautado de **Anotações de Sessão** no final.
+
+---
+
 ## [2.8.1] — 2026-12-04
 ### Novidades
 - **Controle de Livros Permitidos na Ficha (`Livros (X/5)`):** novo botão e modal no cabeçalho da Ficha (além do Passo 1 do Wizard) com atalhos rápidos **Só JdA** e **Todos** para restringir ou liberar suplementos a qualquer momento (#25).

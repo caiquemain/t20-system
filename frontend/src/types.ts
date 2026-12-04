@@ -15,6 +15,7 @@ export interface Cabecalho {
     fundamentalista?: boolean;
     nivel_total: number;
     xp: XP;
+    imagem_url?: string;
 }
 
 export interface ClasseInfo {
