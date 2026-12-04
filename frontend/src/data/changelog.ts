@@ -15,6 +15,43 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.10.0',
+        data: '04/12/2026',
+        destaque: 'ODT em 2 Páginas, Revisão de Proficiências, Troca de Atributo por Arma & Alma de Mudança',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Exportação ODT Compacta em 2 Páginas (ODT | 2 Pág.)',
+                detalhe: 'Nova opção no cabeçalho da Ficha que organiza a ficha em 2 páginas equilibradas (Equipamentos na Pág. 1; Habilidades em 2–3 colunas, Grimório em 2 colunas e Anotações na Pág. 2) sem marcações de cálculo.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Troca de Atributo de Ataque por Arma (Adaga, Acuidade, Arma Mágica, Armeiro/Balística)',
+                detalhe: 'Seletor compacto FOR/DES/INT/SAB na coluna Teste de Ataques para trocar o atributo apenas daquela arma sem alterar Luta/Pontaria nas demais.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Painel Interativo em Alma de Mudança (Valkaria)',
+                detalhe: 'Troque até Sabedoria poderes por aventura direto no card da habilidade, com modal filtrado por pré-requisitos/livros, Desfazer e Nova aventura.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Tooltips de Auditoria Completa em Atributos e Ataques + Ataques sem Rolagem',
+                detalhe: 'Atributos agora usam PortalTooltip com todas as fontes (Base, Racial, Poderes, Itens), Ataques detalham Atributo/Nível/Treinamento/Melhorias e a tabela de Ataques não tem mais rolagem horizontal.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Revisão Completa de Proficiências (30 classes e 63 raças)',
+                detalhe: 'Armas Simples e Armaduras Leves agora são proficientes por padrão (T20 JdA p.142/152), multiclasse não herda proficiências da classe secundária, Hobgoblin aplica +2 dano com marciais repetidas e o poder geral Proficiência aplica sua escolha.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'PM de Aumento de Atributo (Arcanista), Botão Racial e ODT',
+                detalhe: 'Aumento de Atributo de Arcanista agora entra nos PM máximos, botão Atributos Raciais oculta ao completar as escolhas e corrigido texto de Defesa/Limite de PM no ODT.',
+            },
+        ],
+    },
+    {
         versao: 'v2.9.0',
         data: '04/12/2026',
         destaque: 'Retrato do Personagem (com Zoom/Enquadramento), Anotações na Ficha & Redesign Dinâmico do ODT',
