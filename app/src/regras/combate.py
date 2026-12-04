@@ -6,31 +6,71 @@ from ..dados_classes import DADOS_CLASSES
 logger = logging.getLogger("RegrasT20")
 
 
+_CANON_PROF: Dict[str, str] = {
+    "armas simples": "Armas Simples",
+    "armas marciais": "Armas Marciais",
+    "armas exóticas": "Armas Exóticas",
+    "armas exoticas": "Armas Exóticas",
+    "armas de fogo": "Armas de Fogo",
+    "armaduras leves": "Armaduras Leves",
+    "armaduras pesadas": "Armaduras Pesadas",
+    "escudos": "Escudos",
+}
+
+
+def normalizar_proficiencia(nome: str) -> str:
+    txt = str(nome or "").strip()
+    if not txt:
+        return ""
+    return _CANON_PROF.get(txt.lower(), txt)
+
+
 def calcular_proficiencias_e_sentidos(ficha: Personagem):
     logger.info("--- [5.1] Proficiências ---")
-    lista = set()
-    for c in ficha.classes:
-        for p in DADOS_CLASSES.get(c.nome, {}).get("proficiencias", []):
-            lista.add(p)
+    mapa: Dict[str, str] = {}
+
+    def _add(val: str):
+        norm = normalizar_proficiencia(val)
+        if norm:
+            mapa.setdefault(norm.lower(), norm)
+
+    # T20 JdA p.32: apenas a classe primária (1º nível) concede proficiências; multiclasse NÃO concede.
+    if ficha.classes:
+        classe_primaria = next((c for c in ficha.classes if getattr(c, "primaria", False)), ficha.classes[0])
+        for p in DADOS_CLASSES.get(classe_primaria.nome or "", {}).get("proficiencias", []):
+            _add(p)
 
     for hab in ficha.habilidades:
-        efeitos = hab.efeitos or {}
+        efeitos = dict(hab.efeitos or {})
         if hab.escolhas_aplicadas:
             efeitos.update(hab.escolhas_aplicadas)
         if efeitos.get("visao_escuro"):
-            lista.add("Visão no Escuro")
+            _add("Visão no Escuro")
         if efeitos.get("visao_penumbra"):
-            lista.add("Visão na Penumbra")
+            _add("Visão na Penumbra")
         if efeitos.get("sentido") == "Faro":
-            lista.add("Faro")
-        for k in ["proficiencia_armas", "proficiencia_simples"]:
-            for p in efeitos.get(k, []):
-                lista.add(p.capitalize())
+            _add("Faro")
+        for k in ("proficiencia_armas", "proficiencia_simples", "proficiencia_adicional", "proficiencia_add"):
+            val = efeitos.get(k)
+            if isinstance(val, list):
+                for p in val:
+                    _add(str(p).capitalize() if k in ("proficiencia_armas", "proficiencia_simples") else str(p))
+            elif isinstance(val, str):
+                _add(val)
+        if efeitos.get("proficiencia_marciais") is True or efeitos.get("proficiencia_marcial") is True:
+            _add("Armas Marciais")
+        if efeitos.get("proficiencia_escudos") is True or efeitos.get("proficiencia_escudo") is True:
+            _add("Escudos")
+        if efeitos.get("proficiencia_fogo") is True:
+            _add("Armas de Fogo")
+        prof_esc = efeitos.get("proficiencia_escolha") or efeitos.get("proficiencia")
+        if isinstance(prof_esc, str) and prof_esc.strip():
+            _add(prof_esc)
         if "imunidade_penalidade_mov" in efeitos:
             if "armadura" in efeitos["imunidade_penalidade_mov"]:
-                lista.add("Movimento s/ Pen. Armadura")
+                _add("Movimento s/ Pen. Armadura")
 
-    ficha.proficiencias = sorted(list(lista))
+    ficha.proficiencias = sorted(mapa.values())
 
 
 def sincronizar_ataques(ficha: Personagem):

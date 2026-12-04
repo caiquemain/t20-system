@@ -78,7 +78,7 @@ def calcular_pv_pm(ficha: Personagem):
         if n > 0:
             d = DADOS_CLASSES.get(c.nome or "", {})
             pv_calc.adicionar_bonus(
-                fonte=f"Classe: {c.nome} ({n} nível{'is' if n > 1 else ''})",
+                fonte=f"Classe: {c.nome} ({n} {'níveis' if n > 1 else 'nível'})",
                 categoria="Classe",
                 valor=n * (d.get("pv_nivel", 5) + mod_pv)
             )
@@ -126,7 +126,7 @@ def calcular_pv_pm(ficha: Personagem):
         if n > 0:
             d = DADOS_CLASSES.get(c.nome or "", {})
             pm_calc.adicionar_bonus(
-                fonte=f"Classe: {c.nome} ({n} nível{'is' if n > 1 else ''})",
+                fonte=f"Classe: {c.nome} ({n} {'níveis' if n > 1 else 'nível'})",
                 categoria="Classe",
                 valor=n * d.get("pm_nivel", 5)
             )
@@ -1867,6 +1867,7 @@ def calcular_reducoes_dano(ficha: Personagem):
 
 def calcular_proficiencias_e_extras(ficha: Personagem):
     logger.info("--- [6] Proficiências e Extras ---")
+    from .combate import normalizar_proficiencia
 
     proficiencias = set()
     imunidades = set()
@@ -1877,10 +1878,12 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
         dc = DADOS_CLASSES.get(classe_primaria.nome or "", {})
         lista_prof = dc.get("proficiencias", []) or dc.get("proficiencias_iniciais", [])
         for p in lista_prof:
-            proficiencias.add(p)
+            np = normalizar_proficiencia(p)
+            if np:
+                proficiencias.add(np)
 
     for hab in ficha.habilidades:
-        efeitos = hab.efeitos or {}
+        efeitos = dict(hab.efeitos or {})
         if hab.escolhas_aplicadas:
             efeitos.update(hab.escolhas_aplicadas)
 
@@ -1888,16 +1891,21 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
             "proficiencia_add", "proficiencia_simples", "proficiencia_marcial",
             "proficiencia_marciais", "proficiencia_exotica", "proficiencia_armadura",
             "proficiencia_escudo", "proficiencia_escudos", "proficiencia_fogo",
-            "proficiencia_adicional"
+            "proficiencia_adicional", "proficiencia", "proficiencia_escolha"
         ]
 
         for k in keys_prof:
             if k in efeitos:
                 val = efeitos[k]
                 if isinstance(val, list):
-                    proficiencias.update([str(v) for v in val])
+                    for v in val:
+                        nv = normalizar_proficiencia(str(v))
+                        if nv:
+                            proficiencias.add(nv)
                 elif isinstance(val, str):
-                    proficiencias.add(val)
+                    nv = normalizar_proficiencia(val)
+                    if nv:
+                        proficiencias.add(nv)
                 elif val is True:
                     nome_legivel = k.replace("proficiencia_", "").capitalize()
                     if nome_legivel == "Simples":
@@ -1908,7 +1916,7 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
                         nome_legivel = "Escudos"
                     elif nome_legivel == "Fogo":
                         nome_legivel = "Armas de Fogo"
-                    proficiencias.add(nome_legivel)
+                    proficiencias.add(normalizar_proficiencia(nome_legivel))
 
         # Abençoar Arma (Clérigo): proficiência com a arma preferida da divindade
         if efeitos.get("proficiencia_arma_divindade"):
@@ -1969,8 +1977,13 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
             valor = vuln.get("valor", 1)
             vulnerabilidades.append(f"{tipo.capitalize()} +{valor}/dado")
 
-    # Append (nao overwrite): preserva valores de outras fontes (ex.: familiares)
-    ficha.status.proficiencias = sorted(set(ficha.status.proficiencias + list(proficiencias)))
+    # Append (nao overwrite) com deduplicacao case-insensitive: preserva valores de outras fontes
+    mapa_profs = {}
+    for p in list(ficha.status.proficiencias or []) + list(proficiencias):
+        np = normalizar_proficiencia(p)
+        if np:
+            mapa_profs.setdefault(np.lower(), np)
+    ficha.status.proficiencias = sorted(mapa_profs.values())
     ficha.status.imunidades = sorted(set(ficha.status.imunidades + list(imunidades)))
     ficha.status.sentidos = sorted(set(ficha.status.sentidos + list(sentidos)))
     ficha.status.vulnerabilidades = sorted(list(set(vulnerabilidades)))

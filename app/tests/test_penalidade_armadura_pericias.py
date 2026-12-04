@@ -23,18 +23,26 @@ def test_proficiente_sofre_so_pericias_de_agilidade():
 
 
 def test_nao_proficiente_penaliza_for_e_des():
-    p = _ficha([])
-    # Arcanista não tem proficiência de armadura (Guerreiro tem, e o
-    # sync de proficiencias recalcula da classe por cima do [])
-    if p.classes:
-        p.classes[0].nome = 'Arcanista'
+    p = _ficha([], classe='Arcanista')
+    # Arcanista não tem proficiência em Armaduras Pesadas (Cota de malha = Pesada, pen -2)
+    p.inventario.equipamentos.append(Item(nome='Cota de malha', tipo='Armadura', equipado=True))
+    atualizar_ficha(p)
+    assert p.status.penalidade_armadura == 2
+    assert p.pericias['Furtividade'].total == -2
+    assert p.pericias['Luta'].total == -2       # FOR (p.152)
+    assert p.pericias['Reflexos'].total == -2   # DES (p.152)
+    assert p.pericias['Diplomacia'].total == 0  # CAR intacta
+
+
+def test_armadura_leve_sempre_proficiente():
+    """T20 JdA p.152: todos os personagens são proficientes em armaduras leves."""
+    p = _ficha([], classe='Arcanista')
     p.inventario.equipamentos.append(Item(nome='Couro batido', tipo='Armadura', equipado=True))
     atualizar_ficha(p)
     assert p.status.penalidade_armadura == 1
-    assert p.pericias['Furtividade'].total == -1
-    assert p.pericias['Luta'].total == -1       # FOR (p.152)
-    assert p.pericias['Reflexos'].total == -1   # DES (p.152)
-    assert p.pericias['Diplomacia'].total == 0  # CAR intacta
+    assert p.pericias['Furtividade'].total == -1  # agilidade sofre penalidade normal
+    assert p.pericias['Luta'].total == 0          # proficiente: FOR não sofre
+    assert p.pericias['Reflexos'].total == 0      # proficiente: DES não sofre
 
 
 def test_sem_armadura_sem_penalidade():

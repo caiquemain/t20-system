@@ -114,11 +114,14 @@ def sincronizar_carga(ficha: Personagem) -> None:
 def _proficiente_categoria(categoria: str, profs: str) -> bool:
     """Checa proficiência por categoria tolerando o plural do livro.
 
+    T20 JdA p.142: Todos os personagens sabem usar armas simples.
     'Armas Marciais' NÃO contém a substring 'marcial' (marcial -> marciais),
     então testamos singular, plural -s (exótica -> exóticas) e plural
     -ais (marcial -> marciais).
     """
     c = categoria.lower()
+    if c == "simples":
+        return True
     return (
         c in profs
         or c + "s" in profs
@@ -161,6 +164,34 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         list(getattr(ficha.status, "proficiencias", None) or [])
     ).lower()
     mods_arma = efeitos_de_armas_especificas(ficha)
+
+    # Hobgoblin (Arte da Guerra): se receber proficiência em armas marciais novamente, +2 dano com armas marciais
+    tem_arte_guerra = any(
+        (h.nome or "") == "Arte da Guerra" or (h.efeitos or {}).get("proficiencia_marciais") is True
+        for h in ficha.habilidades
+    )
+    marcial_outra_fonte = False
+    if tem_arte_guerra:
+        from ..dados_classes import DADOS_CLASSES as _DC_INV
+        if ficha.classes:
+            cl_p = next((c for c in ficha.classes if getattr(c, "primaria", False)), ficha.classes[0])
+            profs_cl = [str(x).lower() for x in (_DC_INV.get(cl_p.nome or "", {}).get("proficiencias") or [])]
+            if any("marcia" in x for x in profs_cl):
+                marcial_outra_fonte = True
+        if not marcial_outra_fonte:
+            for h in ficha.habilidades:
+                if (h.nome or "") == "Arte da Guerra":
+                    continue
+                ef_h = dict(h.efeitos or {})
+                if h.escolhas_aplicadas:
+                    ef_h.update(h.escolhas_aplicadas)
+                vals_h = " ".join(
+                    str(ef_h.get(k, "")) for k in ("proficiencia_add", "proficiencia_adicional", "proficiencia", "proficiencia_escolha")
+                ).lower()
+                if ef_h.get("proficiencia_marcial") is True or "marcia" in vals_h:
+                    marcial_outra_fonte = True
+                    break
+
     for item in ficha.inventario.equipamentos:
         cat = catalogo_do_item(item.nome)
         if not cat or cat.get("_categoria") != "Arma" or not item.equipado:
@@ -174,13 +205,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             or (_proficiente_categoria("Marcial", profs) and cat.get("marcial_duas_maos"))
             or item.nome.lower() in profs  # proficiência concedida por nome (efeitos, ex.: tridente)
         )
-        # Ex.: Mestre do Tridente: "para você, o tridente é uma arma simples".
-        # Só MELHORA: guerreiro proficiente em marciais continua proficiente
-        # no tridente; a racial socorre quem só tem armas simples.
+        # Ex.: Mestre do Tridente / Tradição de Heredrimm: "para você, a arma é simples".
+        # Só MELHORA: guerreiro proficiente em marciais continua proficiente sem nota extra;
+        # a racial socorre quem só tem armas simples (todos os personagens).
         simples_pela_habilidade = False
         if mod_arma.get("simples") and not proficiente:
-            simples_pela_habilidade = "simples" in profs
-            proficiente = simples_pela_habilidade
+            simples_pela_habilidade = True
+            proficiente = True
         teste = "Luta" if cat.get("proposito") == "Corpo a Corpo" else "Pontaria"
         especial = []
 
@@ -213,6 +244,9 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         bonus_dano_arma = mod_arma.get("bonus_dano", 0)
         if bonus_dano_arma:
             especial.append(f"{mod_arma.get('fonte_dano', 'Habilidade')} (+{bonus_dano_arma} dano)")
+        if tem_arte_guerra and marcial_outra_fonte and categoria_arma == "Marcial":
+            bonus_dano_arma += 2
+            especial.append("Arte da Guerra (+2 dano)")
 
         # Esgrimista (Bucaneiro, T20 p.48): soma Inteligência no dano com armas corpo a corpo
         # leves ou ágeis (limitado pelo nível).
@@ -235,6 +269,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         # Feroz (Orc +2) / Sangue Orc (Meio-Orc +1): bônus de dano em armas corpo a corpo e de arremesso
         eh_cac_ou_arr = (
             cat.get("proposito") == "Corpo a Corpo"
+            or cat.get("mecanica") == "Arremesso"
             or "arremesso" in [str(h).lower() for h in (cat.get("habilidades") or [])]
         )
         if eh_cac_ou_arr:
@@ -339,8 +374,110 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         pericia_obj = (ficha.pericias or {}).get(teste)
         bonus_pericia_atq = int(pericia_obj.total) if pericia_obj else 0
-        bonus_atq_item = bonus_pericia_atq
-        atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
+
+        # Atributo alternativo por arma (mantém Luta/Pontaria, troca só o atributo dessa arma):
+        # - Adaga (T20 JdA p.146): pode usar DES em vez de FOR nos testes de ataque
+        # - Acuidade com Arma (p.124): armas corpo a corpo leves ou ágeis podem usar DES
+        # - Armeiro / Balística (Inventor p.68-69): pode usar INT
+        # - Tradição de Ayrelynn (Heróis): armas de fogo podem usar SAB
+        # - Arma Mágica (T20 JdA p.176): pode usar atributo-chave de magias nos testes de ataque
+        attr_base_teste = "for" if teste == "Luta" else ("car" if teste == "Atuação" else "des")
+        opcoes_attr: List[str] = [attr_base_teste]
+        tem_acuidade = any((h.nome or "") == "Acuidade com Arma" for h in ficha.habilidades)
+        tem_armeiro = any((h.efeitos or {}).get("armeiro_int_corpo_a_corpo") for h in ficha.habilidades)
+        tem_balistica = any((h.efeitos or {}).get("balistica_int_distancia") for h in ficha.habilidades)
+        tem_ayrelynn = any((h.nome or "") == "Tradição de Ayrelynn" for h in ficha.habilidades)
+
+        magia_arma_magica = next(
+            (m for m in (getattr(ficha.combate, "magias", None) or []) if (getattr(m, "nome", "") or "").strip().lower() == "arma mágica"),
+            None,
+        )
+        buff_arma_magica = any(
+            "arma mágica" in (getattr(b, "origem", "") or getattr(b, "nome", "") or "").strip().lower()
+            for b in (getattr(ficha.status, "buffs", None) or [])
+        )
+        attr_arma_magica: Optional[str] = None
+        if magia_arma_magica or buff_arma_magica:
+            raw_am = (getattr(magia_arma_magica, "atributo_chave", None) or "").strip().lower()
+            if not raw_am:
+                from .custo_magia import obter_atributo_chave_magia
+                raw_am = (obter_atributo_chave_magia(ficha) or "").strip().lower()
+            if raw_am:
+                attr_arma_magica = raw_am[:3]
+
+        if teste == "Luta":
+            if cat.get("destreza_no_ataque") or (tem_acuidade and eh_leve_ou_agil):
+                if "des" not in opcoes_attr:
+                    opcoes_attr.append("des")
+            if tem_armeiro and "int" not in opcoes_attr:
+                opcoes_attr.append("int")
+        elif teste == "Pontaria":
+            if tem_balistica and "int" not in opcoes_attr:
+                opcoes_attr.append("int")
+            if tem_ayrelynn and categoria_arma == "Fogo" and "sab" not in opcoes_attr:
+                opcoes_attr.append("sab")
+
+        if attr_arma_magica and attr_arma_magica in ("int", "sab", "car") and attr_arma_magica not in opcoes_attr:
+            opcoes_attr.append(attr_arma_magica)
+
+        attr_esc_item = (getattr(item, "atributo_ataque", None) or "").strip().lower()[:3]
+        attr_usado = attr_esc_item if attr_esc_item in opcoes_attr else attr_base_teste
+        delta_attr_arma = 0
+        if attr_usado != attr_base_teste:
+            attr_pericia_atual = (
+                (getattr(pericia_obj, "atributo_selecionado", None) or attr_base_teste).strip().lower()[:3]
+                if pericia_obj else attr_base_teste
+            )
+            delta_attr_arma = mod_atributo(ficha, attr_usado) - mod_atributo(ficha, attr_pericia_atual)
+
+        bonus_atq_item = bonus_pericia_atq + delta_attr_arma
+        origem_troca_attr = ""
+        if attr_usado != attr_base_teste:
+            if teste == "Luta" and attr_usado == "des":
+                origem_troca_attr = "Acuidade com Arma" if (tem_acuidade and eh_leve_ou_agil) else item.nome
+                especial.append("Acuidade com Arma (DES ataque/dano)" if tem_acuidade and eh_leve_ou_agil else f"{item.nome} (DES no ataque)")
+            elif attr_arma_magica and attr_usado == attr_arma_magica and not (
+                (attr_usado == "int" and ((teste == "Luta" and tem_armeiro) or (teste == "Pontaria" and tem_balistica)))
+                or (attr_usado == "sab" and teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
+            ):
+                origem_troca_attr = "Arma Mágica"
+                especial.append(f"Arma Mágica ({attr_usado.upper()} no ataque)")
+            elif attr_usado == "int":
+                origem_troca_attr = "Armeiro" if teste == "Luta" else "Balística"
+                especial.append("Armeiro (INT no ataque)" if teste == "Luta" else "Balística (INT no ataque)")
+            elif attr_usado == "sab":
+                origem_troca_attr = "Tradição de Ayrelynn"
+                especial.append("Tradição de Ayrelynn (SAB no ataque)")
+
+        # Detalhamento completo no tooltip de ataque (mesma transparência das perícias)
+        atq_fontes: List[str] = []
+        calc_pericia = getattr(pericia_obj, "calculo", None) if pericia_obj else None
+        fontes_pericia = getattr(calc_pericia, "fontes", None) or []
+        if fontes_pericia:
+            atq_fontes.append(f"Perícia {teste}: {bonus_atq_item:+d}")
+            substituiu_attr = False
+            for fp in fontes_pericia:
+                cat_fp = (getattr(fp, "categoria", "") or "").strip().lower()
+                nome_fp = getattr(fp, "fonte", "") or ""
+                val_fp = int(getattr(fp, "valor", 0) or 0)
+                if attr_usado != attr_base_teste and not substituiu_attr and (
+                    cat_fp == "atributo" or nome_fp.lower().startswith("atributo:")
+                ):
+                    mod_u = mod_atributo(ficha, attr_usado)
+                    rotulo_attr = f"  ↳ Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"  ↳ Atributo: {attr_usado.upper()}"
+                    atq_fontes.append(f"{rotulo_attr}: {mod_u:+d}")
+                    substituiu_attr = True
+                elif val_fp != 0 or cat_fp == "atributo":
+                    atq_fontes.append(f"  ↳ {nome_fp}: {val_fp:+d}")
+            if attr_usado != attr_base_teste and not substituiu_attr:
+                mod_u = mod_atributo(ficha, attr_usado)
+                rotulo_attr = f"  ↳ Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"  ↳ Atributo: {attr_usado.upper()}"
+                atq_fontes.insert(1, f"{rotulo_attr}: {mod_u:+d}")
+        else:
+            if attr_usado != attr_base_teste:
+                atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
+            else:
+                atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
 
         # Bônus específico da arma (ex.: Tradição de Heredrimm, Foco em Arma)
         ba_mapa = getattr(ficha.combate, "bonus_ataque_arma", None) or {}
@@ -569,6 +706,8 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             cd_fontes=atq_fontes,
             dano_fontes=dano_fontes_arma,
             critico_fontes=critico_fontes_arma,
+            atributos_ataque_opcoes=opcoes_attr if len(opcoes_attr) > 1 else [],
+            atributo_ataque_usado=attr_usado if len(opcoes_attr) > 1 else None,
         ))
     return ataques
 

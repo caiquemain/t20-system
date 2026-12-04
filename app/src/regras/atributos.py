@@ -129,7 +129,7 @@ def calcular_atributos_finais(ficha: Personagem):
             efeitos.update(hab.escolhas_aplicadas)
 
         tipo = hab.tipo or ""
-        if "Arcanista" in tipo:
+        if "Arcanista" in tipo and hab.nome != "Aumento de Atributo":
             continue
 
         attr_escolhido = efeitos.get("atributo")

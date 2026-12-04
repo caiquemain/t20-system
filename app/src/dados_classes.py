@@ -134,6 +134,7 @@ DADOS_CLASSES = {
         "proficiencias": []
     },
     "Treinador": {
+        "fonte": "Heróis de Arton",
         "pv_inicial": 12, "pv_nivel": 3,
         "pm_inicial": 4, "pm_nivel": 4,
         "pericias_iniciais": ["Adestramento", "Vontade"],
@@ -155,21 +156,21 @@ DADOS_CLASSES.update(DADOS_CLASSES_VARIANTES)
 _PATCH_LIVRO_BASE = {
     "Arcanista": {"pv_inicial": 8, "pv_nivel": 2, "pm_inicial": 6, "pm_nivel": 6},
     "Bárbaro": {"pv_inicial": 24, "pv_nivel": 6, "pm_inicial": 3, "pm_nivel": 3,
-                "proficiencias": ["Armas marciais", "Escudos"]},
+                "proficiencias": ["Armas Marciais", "Escudos"]},
     "Bardo": {"pv_inicial": 12, "pv_nivel": 3, "pm_inicial": 4, "pm_nivel": 4,
-              "pm_atributo": "car", "proficiencias": ["Armas marciais"]},
+              "pm_atributo": "car", "proficiencias": ["Armas Marciais"]},
     "Bucaneiro": {"pv_inicial": 16, "pv_nivel": 4, "pm_inicial": 3, "pm_nivel": 3,
-                  "proficiencias": ["Armas marciais"]},
+                  "proficiencias": ["Armas Marciais"]},
     "Caçador": {"pv_inicial": 16, "pv_nivel": 4, "pm_inicial": 4, "pm_nivel": 4,
-                "proficiencias": ["Armas marciais", "Escudos"]},
+                "proficiencias": ["Armas Marciais", "Escudos"]},
     "Cavaleiro": {"pv_inicial": 20, "pv_nivel": 5, "pm_inicial": 3, "pm_nivel": 3,
-                  "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"]},
+                  "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"]},
     "Clérigo": {"pv_inicial": 16, "pv_nivel": 4, "pm_inicial": 5, "pm_nivel": 5,
-                "pm_atributo": "sab", "proficiencias": ["Armaduras pesadas", "Escudos"]},
+                "pm_atributo": "sab", "proficiencias": ["Armaduras Pesadas", "Escudos"]},
     "Druida": {"pv_inicial": 16, "pv_nivel": 4, "pm_inicial": 4, "pm_nivel": 4,
                "pm_atributo": "sab", "proficiencias": ["Escudos"]},
     "Guerreiro": {"pv_inicial": 20, "pv_nivel": 5, "pm_inicial": 3, "pm_nivel": 3,
-                  "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"]},
+                  "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"]},
     "Inventor": {"pv_inicial": 12, "pv_nivel": 3, "pm_inicial": 4, "pm_nivel": 4,
                  "proficiencias": []},
     "Ladino": {"pv_inicial": 12, "pv_nivel": 3, "pm_inicial": 4, "pm_nivel": 4,
@@ -177,9 +178,9 @@ _PATCH_LIVRO_BASE = {
     "Lutador": {"pv_inicial": 20, "pv_nivel": 5, "pm_inicial": 3, "pm_nivel": 3,
                 "proficiencias": []},
     "Nobre": {"pv_inicial": 16, "pv_nivel": 4, "pm_inicial": 4, "pm_nivel": 4,
-              "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"]},
+              "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"]},
     "Paladino": {"pv_inicial": 20, "pv_nivel": 5, "pm_inicial": 3, "pm_nivel": 3,
-                 "pm_atributo": "car", "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"]},
+                 "pm_atributo": "car", "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"]},
 }
 _CONJURADORES_COM_CHAVE = {"Bardo", "Clérigo", "Druida", "Paladino", "Arcanista"}
 for _nome, _vals in _PATCH_LIVRO_BASE.items():

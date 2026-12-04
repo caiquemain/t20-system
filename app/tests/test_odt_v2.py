@@ -76,3 +76,25 @@ def test_odt_conjurador_exibe_grimorio_sem_retrato():
     assert not any(n.startswith("Pictures/") for n in nomes)
     assert "GRIMÓRIO" in texto
     assert "ANOTAÇÕES DE SESSÃO" in texto
+    assert "Temp: ___" not in texto
+
+
+def test_odt_modo_2_paginas_e_sem_marcacoes_calculo():
+    f = Personagem(
+        cabecalho=Cabecalho(nome="Elara", raca="Elfo", origem="Estudioso", nivel_total=8),
+        classes=[ClasseInfo(nome="Arcanista", nivel=8, subclasse="Mago", primaria=True)],
+        atributos_base=Atributos(inteligencia=4),
+        descricao=Descricao(anotacoes="Linha 1\nLinha 2"),
+    )
+    odt_bytes = gerar_odt_bytes(f, compacto=True)
+    with zipfile.ZipFile(BytesIO(odt_bytes), "r") as zf:
+        content_raw = zf.read("content.xml").decode("utf-8")
+        styles_raw = zf.read("styles.xml").decode("utf-8")
+
+    assert 'break-before="page"' in content_raw
+    assert 'margin-top="0.8cm"' in styles_raw
+    assert "Temp: ___" not in content_raw
+    assert "total=" not in content_raw
+    assert "detalhes=" not in content_raw
+    assert "{'limite'" not in content_raw
+    assert "2 Páginas" in content_raw

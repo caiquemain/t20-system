@@ -16,6 +16,8 @@ interface AtaqueView {
     cd_fontes?: string[];
     dano_fontes?: string[];
     critico_fontes?: string[];
+    atributos_ataque_opcoes?: string[];
+    atributo_ataque_usado?: string | null;
 }
 
 interface AttackListProps {
@@ -28,6 +30,7 @@ interface AttackListProps {
     onSaveAttackGif?: (nomeAtaque: string, url: string) => void;
     onOpenSpell?: (nomeMagia: string) => void;
     onAplicarCura?: (valor: number, tipo: 'cura' | 'pv_temp', nomeMagia: string) => void;
+    onTrocarAtributoAtaque?: (nomeArma: string, novoAtributo: string) => void;
 }
 
 interface RollAtaqueState {
@@ -46,7 +49,7 @@ interface RollAtaqueState {
 const ehPenalidade = (t: string) => /-\d/.test(t) || /não proficiente|penalidade|desbalanceada/i.test(t);
 const ehBuff = (t: string) => /\+\d/.test(t) || /conta como/i.test(t);
 
-export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, attackGifs, onSaveAttackGif, onOpenSpell, onAplicarCura }) => {
+export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, attackGifs, onSaveAttackGif, onOpenSpell, onAplicarCura, onTrocarAtributoAtaque }) => {
     const [ultimoRoll, setUltimoRoll] = useState<RollAtaqueState | null>(null);
     const [gifModalAtaque, setGifModalAtaque] = useState<string | null>(null);
     const [gifUrlTemp, setGifUrlTemp] = useState<string>('');
@@ -336,12 +339,12 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
             {(!ataques || ataques.length === 0) ? (
                 <p style={{ color: '#666', textAlign: 'center', fontSize: '0.85rem' }}>Nenhum ataque ou poder ofensivo.</p>
             ) : (
-                <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem', tableLayout: 'auto' }}>
                     <thead>
-                        <tr style={{ color: '#888', textTransform: 'uppercase', fontSize: '0.7rem' }}>
-                            {['Arma / Magia', 'Bônus / CD', 'Dano / Cura', 'Crít.', 'Tipo', 'Alcance', 'Teste', ''].map(h => (
-                                <th key={h} style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid #333', whiteSpace: 'nowrap' }}>{h}</th>
+                        <tr style={{ color: '#888', textTransform: 'uppercase', fontSize: '0.68rem' }}>
+                            {['Arma / Magia', 'Atq / CD', 'Dano', 'Crít.', 'Tipo', 'Teste', ''].map(h => (
+                                <th key={h} style={{ textAlign: 'left', padding: '5px 5px', borderBottom: '1px solid #333', whiteSpace: 'nowrap' }}>{h}</th>
                             ))}
                         </tr>
                     </thead>
@@ -362,9 +365,9 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
 
                             return (
                                 <tr key={i} style={{ borderBottom: '1px solid #252525' }}>
-                                    <td style={{ padding: '7px 6px', minWidth: 190 }}>
+                                    <td style={{ padding: '6px 5px', minWidth: 0 }}>
                                         <PortalTooltip titulo={a.nome} linhas={linhasEspecial}>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px' }}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 5px' }}>
                                                 <strong
                                                     onClick={() => ehMagia && onOpenSpell && onOpenSpell(a.nome)}
                                                     title={ehMagia && onOpenSpell ? 'Clique para abrir aprimoramentos da magia' : undefined}
@@ -377,9 +380,9 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                                     {a.nome}
                                                 </strong>
                                                 {(cfg || a.especial) && (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                         {cfg && (
-                                                            <span style={{ fontSize: '0.7rem', color: '#ce93d8', background: 'rgba(156,39,176,0.18)', border: '1px solid rgba(206,147,216,0.45)', borderRadius: 4, padding: '1px 6px', whiteSpace: 'nowrap', lineHeight: 1.25 }}>
+                                                            <span style={{ fontSize: '0.68rem', color: '#ce93d8', background: 'rgba(156,39,176,0.18)', border: '1px solid rgba(206,147,216,0.45)', borderRadius: 4, padding: '1px 5px', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                                                                 {cfg.custoTotalPm} PM
                                                             </span>
                                                         )}
@@ -397,17 +400,17 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             </div>
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehMagia ? '#ce93d8' : '#ccc', fontWeight: ehMagia ? 'bold' : 'normal' }}>
+                                    <td style={{ padding: '6px 5px', whiteSpace: 'nowrap', color: ehMagia ? '#ce93d8' : '#ccc', fontWeight: ehMagia ? 'bold' : 'normal' }}>
                                         <PortalTooltip
                                             titulo={ehCura ? `Magia de Cura — ${a.nome}` : ehPvTemp ? `PV Temporários — ${a.nome}` : ehMagia ? `Auditoria da CD — ${a.nome}` : `Auditoria de Ataque — ${a.nome}`}
                                             linhas={montarLinhasCdOuAtaque(a, ehMagia)}
                                         >
                                             {ehCura ? (
-                                                <span style={{ fontSize: '0.72rem', background: 'rgba(76,175,80,0.18)', border: '1px solid rgba(129,199,132,0.5)', color: '#81c784', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                <span style={{ fontSize: '0.7rem', background: 'rgba(76,175,80,0.18)', border: '1px solid rgba(129,199,132,0.5)', color: '#81c784', borderRadius: 4, padding: '2px 6px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                                                     <T20Icon name="hp" size={11} color="#81c784" /> CURA
                                                 </span>
                                             ) : ehPvTemp ? (
-                                                <span style={{ fontSize: '0.72rem', background: 'rgba(33,150,243,0.18)', border: '1px solid rgba(100,181,246,0.5)', color: '#64b5f6', borderRadius: 4, padding: '2px 7px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                <span style={{ fontSize: '0.7rem', background: 'rgba(33,150,243,0.18)', border: '1px solid rgba(100,181,246,0.5)', color: '#64b5f6', borderRadius: 4, padding: '2px 6px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                                                     <T20Icon name="escudo" size={11} color="#64b5f6" /> PV TEMP
                                                 </span>
                                             ) : (
@@ -417,7 +420,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             )}
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ffcc80', fontWeight: 'bold' }}>
+                                    <td style={{ padding: '6px 5px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ffcc80', fontWeight: 'bold' }}>
                                         <PortalTooltip
                                             titulo={`${ehCura ? 'Auditoria de Cura' : ehPvTemp ? 'Auditoria de PV Temp' : 'Auditoria de Dano'} — ${a.nome}`}
                                             linhas={montarLinhasDano(a, ehMagia, cfg)}
@@ -427,7 +430,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             </span>
                                         </PortalTooltip>
                                     </td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCriticoModificado(a) ? '#ffd54f' : '#ccc', fontWeight: ehCriticoModificado(a) ? 'bold' : 'normal' }}>
+                                    <td style={{ padding: '6px 5px', whiteSpace: 'nowrap', color: ehCriticoModificado(a) ? '#ffd54f' : '#ccc', fontWeight: ehCriticoModificado(a) ? 'bold' : 'normal' }}>
                                         {a.critico && a.critico !== '-' ? (
                                             <PortalTooltip
                                                 titulo={`Auditoria de Crítico — ${a.nome}`}
@@ -436,17 +439,17 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                                 <span style={{
                                                     display: 'inline-flex',
                                                     alignItems: 'center',
-                                                    gap: 4,
+                                                    gap: 3,
                                                     borderBottom: ehCriticoModificado(a)
                                                         ? '1px dotted rgba(255, 213, 79, 0.75)'
                                                         : '1px dotted rgba(204, 204, 204, 0.35)',
                                                     background: ehCriticoModificado(a) ? 'rgba(255, 213, 79, 0.12)' : 'transparent',
                                                     borderRadius: ehCriticoModificado(a) ? 4 : 0,
-                                                    padding: ehCriticoModificado(a) ? '1px 5px' : 0,
+                                                    padding: ehCriticoModificado(a) ? '1px 4px' : 0,
                                                 }}>
                                                     {a.critico}
                                                     {ehCriticoModificado(a) && (
-                                                        <span style={{ fontSize: '0.68rem', color: '#81c784' }} aria-label="Crítico modificado">▲</span>
+                                                        <span style={{ fontSize: '0.65rem', color: '#81c784' }} aria-label="Crítico modificado">▲</span>
                                                     )}
                                                 </span>
                                             </PortalTooltip>
@@ -454,9 +457,52 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                             a.critico
                                         )}
                                     </td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc' }}>{a.tipo}</td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>
+                                    <td style={{ padding: '6px 5px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc', lineHeight: 1.2 }}>
+                                        <div>{a.tipo}</div>
+                                        {a.alcance && a.alcance !== '-' && (
+                                            <div style={{ fontSize: '0.7rem', color: '#888' }}>{a.alcance}</div>
+                                        )}
+                                    </td>
+                                    <td style={{ padding: '6px 5px', whiteSpace: 'nowrap', color: '#ccc', lineHeight: 1.2 }}>
+                                        <div>{a.teste}</div>
+                                        {!ehMagia && a.atributos_ataque_opcoes && a.atributos_ataque_opcoes.length > 1 && onTrocarAtributoAtaque && (
+                                            <span
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    marginTop: 2,
+                                                    border: '1px solid #444',
+                                                    borderRadius: 4,
+                                                    overflow: 'hidden',
+                                                    background: '#18181c',
+                                                }}
+                                                title="Trocar atributo usado no teste de ataque apenas para esta arma"
+                                            >
+                                                {a.atributos_ataque_opcoes.map((attr) => {
+                                                    const ativo = (a.atributo_ataque_usado || a.atributos_ataque_opcoes![0]) === attr;
+                                                    return (
+                                                        <button
+                                                            key={attr}
+                                                            type="button"
+                                                            onClick={() => onTrocarAtributoAtaque(a.nome, attr)}
+                                                            style={{
+                                                                border: 'none',
+                                                                padding: '1px 4px',
+                                                                fontSize: '0.64rem',
+                                                                fontWeight: ativo ? 700 : 500,
+                                                                cursor: 'pointer',
+                                                                background: ativo ? 'rgba(0, 188, 212, 0.25)' : 'transparent',
+                                                                color: ativo ? '#80deea' : '#777',
+                                                                textTransform: 'uppercase',
+                                                                lineHeight: 1.25,
+                                                            }}
+                                                        >
+                                                            {attr}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </span>
+                                        )}
+                                    </td>
                                     <td style={{ padding: '7px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                             {!ehMagia && onSaveAttackGif && (

@@ -410,6 +410,81 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         : [];
     const poderesMistos = [...listaPoderes, ...poderesDaClasse, ...poderesDistincoesAdmitidas];
 
+    const handleTrocarPoderAlmaMudanca = (poderAntigo: string) => {
+        if (!ficha) return;
+        const deusNome = ficha.cabecalho?.deus || '';
+        const poderesDeus: string[] = deusNome && dadosDeuses?.[deusNome]?.poderes
+            ? (dadosDeuses[deusNome].poderes as any[]).map((p: any) => typeof p === 'string' ? p : p.nome).filter(Boolean)
+            : [];
+        const poderesTodasClasses = (ficha.classes || []).flatMap(c => extrairPoderesDaClasse(dadosHabilidadesClasse, c.nome));
+        const nomesElegiveis = Array.from(new Set([
+            ...listaPoderes.filter((p: any) => {
+                if (p.is_general !== undefined) return p.is_general === true;
+                const t = (p.tipo || p.categoria || '').toString();
+                return !t.includes('Racial') && !t.includes('Raça') && !t.includes('Origem') && !t.includes('Concedido') && !t.includes('Classe') && !t.includes('Poder de');
+            }).map((p: any) => p.nome),
+            ...poderesTodasClasses.map((p: any) => p.nome),
+            ...poderesDeus,
+            ...poderesDistincoesAdmitidas.map((p: any) => p.nome),
+        ])).filter(Boolean);
+
+        const bloqueados = Array.from(new Set([
+            'Alma de Mudança',
+            poderAntigo,
+            ...(ficha.habilidades || []).map(h => h.nome),
+        ]));
+
+        abrirSeletor(
+            'poder',
+            `Alma de Mudança — Trocar "${poderAntigo}" por:`,
+            nomesElegiveis,
+            undefined,
+            (novoNome: string) => {
+                const habs = [...(ficha.habilidades || [])];
+                const idxAntigo = habs.findIndex(h => h.nome === poderAntigo);
+                if (idxAntigo < 0) return;
+                const habAntiga = habs[idxAntigo];
+
+                const dadosNovo: any =
+                    poderesMistos.find((p: any) => p.nome === novoNome) ||
+                    poderesTodasClasses.find((p: any) => p.nome === novoNome) ||
+                    dadosHabilidades?.[novoNome] ||
+                    Object.values(dadosHabilidades || {}).find((h: any) => h.nome === novoNome) ||
+                    Object.values(dadosHabilidadesClasse || {}).find((h: any) => h.nome === novoNome);
+
+                const novaHab: any = {
+                    nome: novoNome,
+                    tipo: dadosNovo?.tipo || (dadosNovo?.categoria ? `Poder de ${dadosNovo.categoria}` : 'Poder Geral'),
+                    descricao: dadosNovo?.descricao || '',
+                    efeitos: dadosNovo?.efeitos || {},
+                    escolhas_aplicadas: {},
+                    nivel_obtido: habAntiga.nivel_obtido,
+                };
+
+                habs[idxAntigo] = novaHab;
+
+                const idxAlma = habs.findIndex(h => h.nome === 'Alma de Mudança');
+                if (idxAlma >= 0) {
+                    const alma = habs[idxAlma];
+                    const escAtual: any = { ...(alma.escolhas_aplicadas || {}) };
+                    const trocasAtuais: any[] = Array.isArray(escAtual.trocas_alma_mudanca)
+                        ? [...escAtual.trocas_alma_mudanca]
+                        : [];
+                    trocasAtuais.push({
+                        antigo: poderAntigo,
+                        novo: novoNome,
+                        backup: habAntiga,
+                    });
+                    escAtual.trocas_alma_mudanca = trocasAtuais;
+                    habs[idxAlma] = { ...alma, escolhas_aplicadas: escAtual };
+                }
+
+                updateFicha({ habilidades: habs }, true);
+            },
+            bloqueados
+        );
+    };
+
     const deusesLivres = (ficha?.regras_opcionais_ativas || []).includes(REGRA_DEUSES_LIVRES);
     const alternarDeusesLivres = (ativo: boolean) => {
         if (!ficha) return;
@@ -776,34 +851,63 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         >
                             <T20Icon name="pdf" size={15} /> {exportandoPdf ? "Gerando PDF..." : "Baixar PDF"}
                         </button>
-                        <button
-                            disabled={exportandoOdt}
-                            title="Exportar ficha editável para LibreOffice Writer (.odt)"
-                            onClick={async () => {
-                                if (exportandoOdt) return;
-                                setExportandoOdt(true);
-                                try {
-                                    await gerarODT(ficha, id);
-                                } finally {
-                                    setExportandoOdt(false);
-                                }
-                            }}
-                            style={{
-                                padding: "8px 14px",
-                                backgroundColor: exportandoOdt ? "#555" : "#1565c0",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "4px",
-                                cursor: exportandoOdt ? "wait" : "pointer",
-                                fontWeight: "bold",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                opacity: exportandoOdt ? 0.8 : 1,
-                            }}
-                        >
-                            <T20Icon name="pdf" size={15} /> {exportandoOdt ? "Gerando ODT..." : "Baixar ODT"}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'stretch' }}>
+                            <button
+                                disabled={exportandoOdt}
+                                title="Exportar ficha completa editável para LibreOffice Writer (.odt)"
+                                onClick={async () => {
+                                    if (exportandoOdt) return;
+                                    setExportandoOdt(true);
+                                    try {
+                                        await gerarODT(ficha, id, false);
+                                    } finally {
+                                        setExportandoOdt(false);
+                                    }
+                                }}
+                                style={{
+                                    padding: "8px 12px",
+                                    backgroundColor: exportandoOdt ? "#555" : "#1565c0",
+                                    color: "white",
+                                    border: "none",
+                                    borderRadius: "4px 0 0 4px",
+                                    cursor: exportandoOdt ? "wait" : "pointer",
+                                    fontWeight: "bold",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    opacity: exportandoOdt ? 0.8 : 1,
+                                }}
+                            >
+                                <T20Icon name="pdf" size={15} /> {exportandoOdt ? "Gerando..." : "ODT"}
+                            </button>
+                            <button
+                                disabled={exportandoOdt}
+                                title="Exportar ficha compacta em 2 páginas (frente e verso) para LibreOffice Writer (.odt)"
+                                onClick={async () => {
+                                    if (exportandoOdt) return;
+                                    setExportandoOdt(true);
+                                    try {
+                                        await gerarODT(ficha, id, true);
+                                    } finally {
+                                        setExportandoOdt(false);
+                                    }
+                                }}
+                                style={{
+                                    padding: "8px 9px",
+                                    backgroundColor: exportandoOdt ? "#444" : "#0d47a1",
+                                    color: "#dbeafe",
+                                    border: "none",
+                                    borderLeft: "1px solid rgba(255,255,255,0.22)",
+                                    borderRadius: "0 4px 4px 0",
+                                    cursor: exportandoOdt ? "wait" : "pointer",
+                                    fontWeight: "bold",
+                                    fontSize: "0.78rem",
+                                    opacity: exportandoOdt ? 0.8 : 1,
+                                }}
+                            >
+                                2 Pág.
+                            </button>
+                        </div>
                         <button
                             disabled={exportandoXlsx}
                             title="Exportar planilha Excel auditada com fórmulas automáticas (.xlsx)"
@@ -965,8 +1069,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                 <span className="points-label">Pontos</span>
                                 <span className={`points-value ${pontosRestantes < 0 ? 'error' : ''}`}>{pontosRestantes} / {PONTOS_INICIAIS}</span>
                             </div>
-                            {qtdEscolhasRacial > 0 && (
-                                <button className={`btn-config-racial ${escolhasRaciais.length < qtdEscolhasRacial ? 'pendente' : ''}`} onClick={() => setShowRacialModal(true)}>
+                            {qtdEscolhasRacial > 0 && escolhasRaciais.length < qtdEscolhasRacial && (
+                                <button className="btn-config-racial pendente" onClick={() => setShowRacialModal(true)}>
                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><T20Icon name="raca" size={15} /> Atributos Raciais ({racaNome})</span>
                                     <span>{escolhasRaciais.length}/{qtdEscolhasRacial}</span>
                                 </button>
@@ -984,7 +1088,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     const outrosMods = (valTotalBackend - valBase - racialTotal);
                                     const valorTotalExibicao = valBase + racialTotal + outrosMods;
 
-                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={(infoRacaAtual as any).bonus_por_escolha || 1} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
+                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} attrCalc={(ficha as any).atributos_calc?.[key]} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={(infoRacaAtual as any).bonus_por_escolha || 1} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
                                 })}
                             </div>
                         </div>
@@ -1026,6 +1130,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     updateFicha({ status: { ...ficha.status, pv: { ...ficha.status.pv, temporario: novoTemp } } }, true);
                                 }
                             }}
+                            onTrocarAtributoAtaque={(nomeArma, novoAtributo) => {
+                                const equipamentos = (ficha.inventario?.equipamentos || []).map((it: any) =>
+                                    it.equipado && it.nome === nomeArma
+                                        ? { ...it, atributo_ataque: novoAtributo }
+                                        : it
+                                );
+                                updateFicha({ inventario: { ...ficha.inventario, equipamentos } }, true);
+                            }}
                         />
                         <div className="section-card" style={{ marginTop: '20px' }}>
                             <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1045,6 +1157,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                         updateFicha={updateFicha}
                                         magiasConhecidas={(ficha.combate?.magias || []).map((m: any) => m.nome)}
                                         condicoesAtivas={ficha.condicoes_ativas || []}
+                                        onTrocarPoder={handleTrocarPoderAlmaMudanca}
                                     />
                                 ))}
                             </div>

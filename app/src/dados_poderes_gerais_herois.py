@@ -212,7 +212,7 @@ _RACA: Dict[str, Dict[str, Any]] = {
     "HA_Raca_Sangue_Magico": _pr("Sangue Mágico (Poder de Raça)", ["Eiradaan", "Qareen", "Sílfide"], "1×/dia ganha PM até Con (pode exceder limite no turno), perdendo 1d4 PV/PM no fim do turno."),
     "HA_Raca_Saraivada_Florestal": _pr("Saraivada Florestal", ["Dahllan"], "Sob Armadura de Allihanna, movimento e 2 PM: cone 9m causa 2d8+2 corte (+1d8+1/patamar por +1 PM; Ref CD Sab metade).", [], custo_pm=2),
     "HA_Raca_Soco_Foguete": _pr("Soco Foguete", ["Golem"], "1 PM em ataque corpo a corpo para atingir alvo em alcance curto.", [], custo_pm=1),
-    "HA_Raca_Tradicao_Ayrelynn": _pr("Tradição de Ayrelynn", ["Anão"], "Proficiência com armas de fogo e usa Sabedoria em ataques (e dano com Estilo de Disparo).", [], {"proficiencia_add": ["Armas de fogo"]}),
+    "HA_Raca_Tradicao_Ayrelynn": _pr("Tradição de Ayrelynn", ["Anão"], "Proficiência com armas de fogo e usa Sabedoria em ataques (e dano com Estilo de Disparo).", [], {"proficiencia_add": ["Armas de Fogo"]}),
     "HA_Raca_Tradicao_Perdida": _pr("Tradição Perdida", ["Várias"], "Escolhe atributo e classe conjuradora: soma o atributo escolhido nos PM da classe (máx. 6 + 2/patamar).", ["Não humano", "Habilidade Magias"]),
     "HA_Raca_Tradicao_Perdida_Aprimorada": _pr("Tradição Perdida Aprimorada", ["Várias"], "Atributo escolhido em Tradição Perdida passa a ser seu atributo-chave de magias da classe.", ["Tradição Perdida"]),
     "HA_Raca_Valentia_Nata": _pr("Valentia Nata", ["Hynne"], "Imunidade a medo e +5 em Iniciativa.", [], {"imunidade": ["Medo"], "bonus_pericia": {"Iniciativa": 5}}),

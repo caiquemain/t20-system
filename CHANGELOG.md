@@ -2,6 +2,27 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.10.0] — 2026-12-04
+### Novidades
+- **ODT Compacto em 2 Páginas (`ODT | 2 Pág.`):** nova opção no botão de exportação da Ficha que balanceia **Página 1** (Atributos, Status, Ataques, Perícias e Equipamentos) e **Página 2** (Habilidades em 2–3 colunas, Grimório em 2 colunas e Anotações) sem marcações de cálculo redundantes.
+- **Troca de Atributo de Ataque por Arma (`FOR | DES | INT | SAB`):** seletor compacto na coluna **Teste** da tabela de Ataques para alternar o atributo usado no teste de ataque apenas daquela arma (mantendo *Luta*/*Pontaria* intactas nas demais) — suporta **Adaga** (`DES` no ataque sem Acuidade), **Acuidade com Arma** (armas leves/ágeis), **Arma Mágica** (atributo-chave de magias), **Armeiro/Balística** (`INT`) e **Tradição de Ayrelynn** (`SAB`).
+- **Troca Interativa em *Alma de Mudança* (Valkaria):** painel direto no card da habilidade com contador `X / Sabedoria` por aventura, seletor de poderes da ficha, modal com validação de pré-requisitos/livros, botão **Desfazer** e **Nova aventura (resetar contador)**.
+- **Tooltips de Auditoria Completa nos Atributos e Ataques:** `AttributeCard` agora usa `PortalTooltip` exibindo todas as fontes de `atributos_calc` (Base, Racial, Poderes, Itens, Envelhecimento), e o tooltip de bônus de ataque em `AttackList` detalha linha a linha Atributo, ½ Nível, Treinamento, Melhorias e Encantos.
+
+### Correções & Melhorias
+- **Revisão Completa de Proficiências (30 classes e 63 raças):**
+  - Todos os personagens agora são proficientes por padrão em **Armas Simples** (T20 JdA p. 142, corrigindo `-5` indevido) e **Armaduras Leves** (p. 152, corrigindo penalidade indevida em FOR/DES).
+  - **Multiclasse** não herda mais proficiências da classe secundária em `combate.py` (T20 JdA p. 32).
+  - Padronização de capitalização e deduplicação *case-insensitive* entre classes básicas, variantes de *Heróis de Arton*, *Kliren* e poderes.
+  - Aplicado bônus **`+2` de dano** de **Hobgoblin (*Arte da Guerra*)** com armas marciais quando já recebe a proficiência por outra fonte.
+  - Poder geral **Proficiência** (`proficiencia_escolha`) agora possui seletor de escolha e aplica a proficiência na ficha.
+  - Adicionada suíte de testes randomizados e exaustivos (`test_proficiencias_revisao.py`).
+- **Ordem de Cálculo em *Aumento de Atributo* de Arcanista:** aplicado antes do cálculo de status para refletir o atributo-chave nos **PM máximos** (e corrigido plural `"níveis"` em PV/PM).
+- **Layout da Ficha:** removida a rolagem horizontal da tabela de **Ataques** (`AttackList`) mantendo os cards de **Atributos** perfeitamente alinhados, e ocultado o botão redundante *Atributos Raciais (Humano)* quando todas as escolhas já foram marcadas.
+- **Exportação ODT:** corrigido vazamento de representação Python em Defesa (`defesa.total`) e Limite de PM (`limite`).
+
+---
+
 ## [2.9.0] — 2026-12-04
 ### Novidades
 - **Retrato do Personagem com Enquadramento Interativo (Zoom & Posição):** clique no retrato no cabeçalho da Ficha para enviar uma imagem do computador ou colar uma URL externa, arrastar para posicionar, ajustar zoom (`1.0×` a `3.0×`), lados/altura e salvar o recorte `420×420` — exibido na **Ficha**, nos cards da **Home** e embutido automaticamente no **`.odt`**.

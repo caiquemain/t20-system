@@ -110,7 +110,7 @@ def test_ermitao_sitio_sagrado_e_vassalo_lorde():
         nivel=13,
         habilidades=[Habilidade(nome="Lorde", tipo="Classe", escolhas_aplicadas={"caminho_lorde": "Caminho do Soldado"})],
     )
-    assert "Armaduras pesadas" in f_vas.status.proficiencias
+    assert "Armaduras Pesadas" in f_vas.status.proficiencias
     assert any("geral 5" in r for r in f_vas.status.rd)
     assert f_vas.status.defesa.total == 14  # 10 + Des 2 + Marquês 2
     # PV base Vassalo nv13 Con 2: 20+2 + 12*(5+2) = 22 + 84 = 106; +13 Visconde = 119
