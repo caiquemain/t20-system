@@ -113,8 +113,8 @@
 /* --- GRID PRINCIPAL --- */
 .ficha-grid {
     display: grid;
-    grid-template-columns: 340px minmax(0, 1fr) 390px;
-    gap: 20px;
+    grid-template-columns: 315px minmax(0, 1fr) 365px;
+    gap: 16px;
     align-items: start;
 }
 
