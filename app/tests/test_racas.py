@@ -97,7 +97,7 @@ def test_kliren_vanguardista_proficiencia_armas_de_fogo(personagem_base):
     f = _ficha("Kliren")
     garantir_habilidades_iniciais(f)
     calcular_proficiencias_e_extras(f)
-    assert "armas de fogo" in f.status.proficiencias
+    assert "Armas de Fogo" in f.status.proficiencias
 
 
 def test_anao_bonus_pericia_condicional_fora_do_total(personagem_base):

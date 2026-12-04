@@ -98,8 +98,11 @@ def inicializar_pericias(ficha: Personagem):
         if _vestidas:
             _nao_prof_armadura = any(
                 not (
-                    "escudos" in _profs if _c["_categoria"] == "Escudo"
-                    else f"armaduras {_c['_categoria'].lower()}" in _profs
+                    True if _c["_categoria"] == "Leve"
+                    else (
+                        "escudos" in _profs if _c["_categoria"] == "Escudo"
+                        else f"armaduras {_c['_categoria'].lower()}" in _profs
+                    )
                 )
                 for _c in _vestidas
             )

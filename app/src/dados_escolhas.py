@@ -103,11 +103,20 @@ CAMINHOS_ARCANISTA_INFO = {
     "Mago": "Atributo-chave: Inteligência. Memoriza metade das magias após 1h de estudo (1×/dia); +1 magia inicial e +1 a cada círculo novo.",
 }
 
+PROFICIENCIAS_ESCOLHA = [
+    "Armas Marciais",
+    "Armas de Fogo",
+    "Armas Exóticas",
+    "Armaduras Pesadas",
+    "Escudos",
+]
+
 # Poderes e habilidades com escolha secundária -> chave salva em escolhas_aplicadas
 # Suporta `catalogo` (lista estática deste arquivo) OU `tipo_dinamico` (resolvido pelo frontend/motor)
 PODERES_COM_ESCOLHA = {
     # Livro Básico (T20 JdA)
     "Aumento de Atributo": [{"chave": "atributo", "rotulo": "Atributo", "catalogo": "ATRIBUTOS"}],
+    "Proficiência": [{"chave": "proficiencia", "rotulo": "Proficiência", "catalogo": "PROFICIENCIAS_ESCOLHA"}],
     "Especialista em Escola": [{"chave": "escola", "rotulo": "Escola de Magia", "catalogo": "ESCOLAS_MAGIA"}],
     "Mestre em Escola": [{"chave": "escola", "rotulo": "Escola de Magia", "catalogo": "ESCOLAS_MAGIA"}],
     "Familiar": [{"chave": "familiar", "rotulo": "Familiar Arcano", "catalogo": "FAMILIARES_ARCANOS"}],

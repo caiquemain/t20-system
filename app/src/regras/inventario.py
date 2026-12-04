@@ -114,11 +114,14 @@ def sincronizar_carga(ficha: Personagem) -> None:
 def _proficiente_categoria(categoria: str, profs: str) -> bool:
     """Checa proficiência por categoria tolerando o plural do livro.
 
+    T20 JdA p.142: Todos os personagens sabem usar armas simples.
     'Armas Marciais' NÃO contém a substring 'marcial' (marcial -> marciais),
     então testamos singular, plural -s (exótica -> exóticas) e plural
     -ais (marcial -> marciais).
     """
     c = categoria.lower()
+    if c == "simples":
+        return True
     return (
         c in profs
         or c + "s" in profs
@@ -161,6 +164,34 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         list(getattr(ficha.status, "proficiencias", None) or [])
     ).lower()
     mods_arma = efeitos_de_armas_especificas(ficha)
+
+    # Hobgoblin (Arte da Guerra): se receber proficiência em armas marciais novamente, +2 dano com armas marciais
+    tem_arte_guerra = any(
+        (h.nome or "") == "Arte da Guerra" or (h.efeitos or {}).get("proficiencia_marciais") is True
+        for h in ficha.habilidades
+    )
+    marcial_outra_fonte = False
+    if tem_arte_guerra:
+        from ..dados_classes import DADOS_CLASSES as _DC_INV
+        if ficha.classes:
+            cl_p = next((c for c in ficha.classes if getattr(c, "primaria", False)), ficha.classes[0])
+            profs_cl = [str(x).lower() for x in (_DC_INV.get(cl_p.nome or "", {}).get("proficiencias") or [])]
+            if any("marcia" in x for x in profs_cl):
+                marcial_outra_fonte = True
+        if not marcial_outra_fonte:
+            for h in ficha.habilidades:
+                if (h.nome or "") == "Arte da Guerra":
+                    continue
+                ef_h = dict(h.efeitos or {})
+                if h.escolhas_aplicadas:
+                    ef_h.update(h.escolhas_aplicadas)
+                vals_h = " ".join(
+                    str(ef_h.get(k, "")) for k in ("proficiencia_add", "proficiencia_adicional", "proficiencia", "proficiencia_escolha")
+                ).lower()
+                if ef_h.get("proficiencia_marcial") is True or "marcia" in vals_h:
+                    marcial_outra_fonte = True
+                    break
+
     for item in ficha.inventario.equipamentos:
         cat = catalogo_do_item(item.nome)
         if not cat or cat.get("_categoria") != "Arma" or not item.equipado:
@@ -174,13 +205,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             or (_proficiente_categoria("Marcial", profs) and cat.get("marcial_duas_maos"))
             or item.nome.lower() in profs  # proficiência concedida por nome (efeitos, ex.: tridente)
         )
-        # Ex.: Mestre do Tridente: "para você, o tridente é uma arma simples".
-        # Só MELHORA: guerreiro proficiente em marciais continua proficiente
-        # no tridente; a racial socorre quem só tem armas simples.
+        # Ex.: Mestre do Tridente / Tradição de Heredrimm: "para você, a arma é simples".
+        # Só MELHORA: guerreiro proficiente em marciais continua proficiente sem nota extra;
+        # a racial socorre quem só tem armas simples (todos os personagens).
         simples_pela_habilidade = False
         if mod_arma.get("simples") and not proficiente:
-            simples_pela_habilidade = "simples" in profs
-            proficiente = simples_pela_habilidade
+            simples_pela_habilidade = True
+            proficiente = True
         teste = "Luta" if cat.get("proposito") == "Corpo a Corpo" else "Pontaria"
         especial = []
 
@@ -213,6 +244,9 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         bonus_dano_arma = mod_arma.get("bonus_dano", 0)
         if bonus_dano_arma:
             especial.append(f"{mod_arma.get('fonte_dano', 'Habilidade')} (+{bonus_dano_arma} dano)")
+        if tem_arte_guerra and marcial_outra_fonte and categoria_arma == "Marcial":
+            bonus_dano_arma += 2
+            especial.append("Arte da Guerra (+2 dano)")
 
         # Esgrimista (Bucaneiro, T20 p.48): soma Inteligência no dano com armas corpo a corpo
         # leves ou ágeis (limitado pelo nível).
@@ -235,6 +269,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         # Feroz (Orc +2) / Sangue Orc (Meio-Orc +1): bônus de dano em armas corpo a corpo e de arremesso
         eh_cac_ou_arr = (
             cat.get("proposito") == "Corpo a Corpo"
+            or cat.get("mecanica") == "Arremesso"
             or "arremesso" in [str(h).lower() for h in (cat.get("habilidades") or [])]
         )
         if eh_cac_ou_arr:

@@ -100,7 +100,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Acrobacia", "Atletismo", "Atuação", "Diplomacia", "Fortitude",
             "Iniciativa", "Intimidação", "Luta", "Ofício", "Percepção", "Pilotagem", "Pontaria",
         ],
-        "proficiencias": ["Armas marciais"],
+        "proficiencias": ["Armas Marciais"],
     },
     "Ermitão": {
         "classe_base": "Druida",
@@ -127,7 +127,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Adestramento", "Atletismo", "Conhecimento", "Fortitude", "Guerra",
             "Iniciativa", "Intimidação", "Investigação", "Luta", "Ofício", "Pontaria", "Reflexos",
         ],
-        "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"],
+        "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"],
     },
     "Machado de Pedra": {
         "classe_base": "Bárbaro",
@@ -154,7 +154,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Acrobacia", "Atletismo", "Cavalgar", "Conhecimento", "Diplomacia",
             "Enganação", "Fortitude", "Guerra", "Iniciativa", "Jogatina", "Misticismo", "Reflexos",
         ],
-        "proficiencias": ["Armas marciais"],
+        "proficiencias": ["Armas Marciais"],
     },
     "Necromante": {
         "classe_base": "Arcanista",
@@ -182,7 +182,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Adestramento", "Atletismo", "Conhecimento", "Cura", "Diplomacia",
             "Fortitude", "Guerra", "Iniciativa", "Intuição", "Luta", "Ofício", "Percepção",
         ],
-        "proficiencias": ["Armas marciais", "Armaduras pesadas", "Escudos"],
+        "proficiencias": ["Armas Marciais", "Armaduras Pesadas", "Escudos"],
     },
     "Seteiro": {
         "classe_base": "Caçador",
@@ -195,7 +195,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Adestramento", "Atletismo", "Cavalgar", "Cura", "Fortitude",
             "Furtividade", "Iniciativa", "Investigação", "Luta", "Ofício", "Percepção", "Reflexos",
         ],
-        "proficiencias": ["Armas marciais"],
+        "proficiencias": ["Armas Marciais"],
     },
     "Usurpador": {
         "classe_base": "Clérigo",
@@ -223,7 +223,7 @@ DADOS_CLASSES_VARIANTES: Dict[str, Dict[str, Any]] = {
             "Adestramento", "Atletismo", "Cavalgar", "Diplomacia", "Guerra",
             "Iniciativa", "Intimidação", "Nobreza", "Percepção", "Vontade",
         ],
-        "proficiencias": ["Armas marciais", "Escudos"],
+        "proficiencias": ["Armas Marciais", "Escudos"],
     },
     "Ventanista": {
         "classe_base": "Ladino",
@@ -401,7 +401,7 @@ DADOS_HABILIDADES_VARIANTES: Dict[str, Dict[str, Any]] = {
     "VAS_JOVEM_PAJEM": _h("Vassalo", "Jovem Pajem", 1, "Torna-se treinado em Adestramento ou Ofício (armeiro) (+2 se já for treinado)."),
     "VAS_SUSERANO": _h("Vassalo", "Suserano", 1, "Serve a um nobre: +5 Diplomacia e Intimidação com vassalos inferiores e alojamento/alimentação nas terras dele."),
     "VAS_VALETE": _h("Vassalo", "Valete", 2, "Torna-se treinado em Diplomacia ou Nobreza e recebe 1 poder de cavaleiro."),
-    "VAS_ESCUDEIRO_APRENDIZ": _h("Vassalo", "Escudeiro Aprendiz", 3, "Torna-se treinado em Cavalgar e recebe proficiência com armaduras pesadas (+2 Defesa com pesada se já tinha).", {"pericia_treino": ["Cavalgar"], "proficiencia_add": ["Armaduras pesadas"]}),
+    "VAS_ESCUDEIRO_APRENDIZ": _h("Vassalo", "Escudeiro Aprendiz", 3, "Torna-se treinado em Cavalgar e recebe proficiência com armaduras pesadas (+2 Defesa com pesada se já tinha).", {"pericia_treino": ["Cavalgar"], "proficiencia_add": ["Armaduras Pesadas"]}),
     "VAS_GUARDA_CASTELO": _h("Vassalo", "Guarda do Castelo", 4, "Torna-se treinado em Intuição e recebe 1 poder de cavaleiro.", {"pericia_treino": ["Intuição"]}),
     "VAS_VIGILANTE_ESTRADAS": _h("Vassalo", "Vigilante de Estradas", 5, "Recebe Montaria e torna-se treinado em Percepção.", {"pericia_treino": ["Percepção"]}),
     "VAS_CAVALEIRO_REINO": _h("Vassalo", "Cavaleiro do Reino", 6, "Título de sir/dame, item superior com 2 melhorias e 1 poder de cavaleiro."),
