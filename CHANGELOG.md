@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.8.1] — 2026-12-04
+### Novidades
+- **Controle de Livros Permitidos na Ficha (`Livros (X/5)`):** novo botão e modal no cabeçalho da Ficha (além do Passo 1 do Wizard) com atalhos rápidos **Só JdA** e **Todos** para restringir ou liberar suplementos a qualquer momento (#25).
+
+### Correções
+- **Filtro de Livros em Poderes e Magias (#25):** ao marcar apenas *T20 JdA* (ou um subconjunto de livros), poderes gerais, poderes de classe, poderes concedidos e magias de suplementos desmarcados agora ficam ocultos em todos os seletores (`PowerSelectorModal`, `StepPoderes`, `AbilityConfigModal` e `GrimorioModal`).
+- **Magias Bônus de Habilidades/Raças não consomem cota de classe (#23):** magias concedidas por habilidades (como *Tatuagem Mística* do Qareen) deixaram de contar como magias de classe no `LevelUpModal` e no Passo 6 do Wizard, exibindo `+N bônus` separadamente e alertando corretamente novas magias ao subir de nível.
+- **Poderes de Classe no Wizard:** corrigido o seletor *Poder de Nível* em `StepPoderes` para exibir a categoria **Classe** e todos os poderes da classe/variante.
+- **Validação Mozilla AMO (Firefox):** adicionados `data_collection_permissions` (`required: ["none"]`) e `gecko_android` (`142.0`) em `manifest.firefox.json` (0 erros e 0 alertas na loja da Mozilla).
+
+---
+
 ## [2.8.0] — 2026-12-03
 ### Novidades
 - **Roll20 Bridge v1.1.0 Nativo + Instalador Guiado (Chrome / Edge / Brave & Mozilla Firefox):** botão nativo **Roll20** integrado na Ficha, no Bestiário (`AmeacaDetail` e `MonsterCard`) e na Home, com detecção automática de navegador/versão, ícones dedicados, suporte à produção (`*.vercel.app`) e modal passo a passo com download direto de `t20-roll20-bridge.zip` (Chromium) e `t20-roll20-bridge-firefox.zip` (Firefox 128+) e atalhos copiáveis (`chrome://extensions`, `edge://extensions` e `about:debugging#/runtime/this-firefox`).

@@ -15,6 +15,33 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.8.1',
+        data: '04/12/2026',
+        destaque: 'Controle de Livros na Ficha, Filtro de Suplementos em Poderes/Magias & Correções do Wizard',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Controle de Livros Permitidos direto na Ficha (Livros X/5)',
+                detalhe: 'Novo botão no cabeçalho da Ficha com atalhos rápidos Só JdA e Todos para restringir ou liberar suplementos a qualquer momento, além do Passo 1 do Wizard.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Filtro de Livros agora restringe Poderes e Magias (#25)',
+                detalhe: 'Poderes gerais, poderes de classe, poderes concedidos e magias de livros desmarcados ficam ocultos em todos os seletores do Wizard e da Ficha.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Magias Bônus (ex.: Tatuagem Mística) fora da cota de classe (#23)',
+                detalhe: 'Magias concedidas por raça/habilidades agora aparecem como +N bônus e não bloqueiam o aviso de novas magias ao subir de nível no LevelUpModal e no Wizard.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Poderes de Classe no Wizard & Pacote Firefox pronto para Mozilla AMO',
+                detalhe: 'Corrigida a listagem da categoria Classe no seletor Poder de Nível do Wizard e ajustado manifest.firefox.json com 0 erros e 0 alertas na validação da Mozilla.',
+            },
+        ],
+    },
+    {
         versao: 'v2.8.0',
         data: '03/12/2026',
         destaque: 'Roll20 Bridge v1.1.0: Botão Nativo, Instalador, Menu Único (T20-Menu) & Auto-Desconto de PM',
