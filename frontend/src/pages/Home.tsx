@@ -289,13 +289,39 @@ const Home = () => {
                                 onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.01)'}
                                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                             >
-                                <div>
-                                    <h3 style={{ margin: '0 0 5px 0', color: '#e0e0e0' }}>
-                                        {p.cabecalho?.nome || "Sem Nome"}
-                                    </h3>
-                                    <span style={{ color: '#888', fontSize: '0.9rem' }}>
-                                        {p.cabecalho?.raca} • {classeDisplay}
-                                    </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                    <div
+                                        style={{
+                                            width: 48,
+                                            height: 48,
+                                            borderRadius: 8,
+                                            border: `1px solid ${p.cabecalho?.imagem_url ? '#d4af37' : '#3a3a42'}`,
+                                            background: '#18181c',
+                                            overflow: 'hidden',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0,
+                                        }}
+                                    >
+                                        {p.cabecalho?.imagem_url ? (
+                                            <img
+                                                src={p.cabecalho.imagem_url}
+                                                alt={p.cabecalho?.nome || 'Personagem'}
+                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                            />
+                                        ) : (
+                                            <T20Icon name="usuario" size={22} color="#64748b" />
+                                        )}
+                                    </div>
+                                    <div>
+                                        <h3 style={{ margin: '0 0 5px 0', color: '#e0e0e0' }}>
+                                            {p.cabecalho?.nome || "Sem Nome"}
+                                        </h3>
+                                        <span style={{ color: '#888', fontSize: '0.9rem' }}>
+                                            {p.cabecalho?.raca} • {classeDisplay}
+                                        </span>
+                                    </div>
                                 </div>
                                 <div style={{ display: 'flex', gap: '10px' }}>
                                     <button

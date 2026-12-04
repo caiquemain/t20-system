@@ -81,6 +81,7 @@ class Cabecalho(BaseModel):
     fundamentalista: bool = False
     nivel_total: int = 1
     xp: XP = Field(default_factory=XP)
+    imagem_url: str = ""
 
     @model_validator(mode='before')
     @classmethod
@@ -91,7 +92,7 @@ class Cabecalho(BaseModel):
                 if not data.get('deus'):
                     data['deus'] = val if val else ""
 
-            for campo in ['nome', 'jogador', 'raca', 'origem', 'deus']:
+            for campo in ['nome', 'jogador', 'raca', 'origem', 'deus', 'imagem_url']:
                 if data.get(campo) is None:
                     data[campo] = ""
         return data
