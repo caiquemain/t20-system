@@ -776,34 +776,63 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         >
                             <T20Icon name="pdf" size={15} /> {exportandoPdf ? "Gerando PDF..." : "Baixar PDF"}
                         </button>
-                        <button
-                            disabled={exportandoOdt}
-                            title="Exportar ficha editável para LibreOffice Writer (.odt)"
-                            onClick={async () => {
-                                if (exportandoOdt) return;
-                                setExportandoOdt(true);
-                                try {
-                                    await gerarODT(ficha, id);
-                                } finally {
-                                    setExportandoOdt(false);
-                                }
-                            }}
-                            style={{
-                                padding: "8px 14px",
-                                backgroundColor: exportandoOdt ? "#555" : "#1565c0",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "4px",
-                                cursor: exportandoOdt ? "wait" : "pointer",
-                                fontWeight: "bold",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                opacity: exportandoOdt ? 0.8 : 1,
-                            }}
-                        >
-                            <T20Icon name="pdf" size={15} /> {exportandoOdt ? "Gerando ODT..." : "Baixar ODT"}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'stretch' }}>
+                            <button
+                                disabled={exportandoOdt}
+                                title="Exportar ficha completa editável para LibreOffice Writer (.odt)"
+                                onClick={async () => {
+                                    if (exportandoOdt) return;
+                                    setExportandoOdt(true);
+                                    try {
+                                        await gerarODT(ficha, id, false);
+                                    } finally {
+                                        setExportandoOdt(false);
+                                    }
+                                }}
+                                style={{
+                                    padding: "8px 12px",
+                                    backgroundColor: exportandoOdt ? "#555" : "#1565c0",
+                                    color: "white",
+                                    border: "none",
+                                    borderRadius: "4px 0 0 4px",
+                                    cursor: exportandoOdt ? "wait" : "pointer",
+                                    fontWeight: "bold",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    opacity: exportandoOdt ? 0.8 : 1,
+                                }}
+                            >
+                                <T20Icon name="pdf" size={15} /> {exportandoOdt ? "Gerando..." : "ODT"}
+                            </button>
+                            <button
+                                disabled={exportandoOdt}
+                                title="Exportar ficha compacta em 2 páginas (frente e verso) para LibreOffice Writer (.odt)"
+                                onClick={async () => {
+                                    if (exportandoOdt) return;
+                                    setExportandoOdt(true);
+                                    try {
+                                        await gerarODT(ficha, id, true);
+                                    } finally {
+                                        setExportandoOdt(false);
+                                    }
+                                }}
+                                style={{
+                                    padding: "8px 9px",
+                                    backgroundColor: exportandoOdt ? "#444" : "#0d47a1",
+                                    color: "#dbeafe",
+                                    border: "none",
+                                    borderLeft: "1px solid rgba(255,255,255,0.22)",
+                                    borderRadius: "0 4px 4px 0",
+                                    cursor: exportandoOdt ? "wait" : "pointer",
+                                    fontWeight: "bold",
+                                    fontSize: "0.78rem",
+                                    opacity: exportandoOdt ? 0.8 : 1,
+                                }}
+                            >
+                                2 Pág.
+                            </button>
+                        </div>
                         <button
                             disabled={exportandoXlsx}
                             title="Exportar planilha Excel auditada com fórmulas automáticas (.xlsx)"

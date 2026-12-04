@@ -1,10 +1,11 @@
 """Gerador nativo de ficha editável em formato LibreOffice Writer (.odt — ODF 1.2).
 
 Layout dinâmico com tema Tormenta20 (carmesim, dourado e creme suave):
+- Modo Completo (padrão) ou Modo 2 Páginas (compacto=True, otimizado para impressão frente e verso)
 - Banner hero com retrato embutido (base64 ou URL externa)
-- Cards de PV, PM, Defesa e Combate/Magia em destaque
+- Cards limpos de PV, PM, Defesa e Combate/Magia (sem marcações de cálculo)
 - Barra de Atributos em 6 colunas
-- Perícias compactas em 2 colunas lado a lado
+- Perícias em 2 colunas (Perícia | Attr | Total)
 - Ataques, Equipamentos (com Material Especial, Melhorias, Encantos e sub-escolhas)
 - Habilidades & Poderes
 - Grimório dinâmico (omitido automaticamente quando o personagem não conjura)
@@ -66,6 +67,13 @@ def _q(ns: str, tag: str) -> str:
 def _fmt_mod(val: int | float | None) -> str:
     v = int(val or 0)
     return f"+{v}" if v > 0 else str(v)
+
+
+def _truncar(texto: str, limite: int) -> str:
+    txt = " ".join(str(texto or "").split())
+    if len(txt) <= limite:
+        return txt
+    return txt[: max(1, limite - 1)].rstrip() + "…"
 
 
 def _formatar_classes(ficha: Personagem) -> str:
@@ -139,8 +147,14 @@ def _formatar_nome_equipamento(eq) -> str:
     return f"{nome} [{', '.join(partes)}]" if partes else nome
 
 
-def gerar_odt_bytes(personagem: Personagem) -> bytes:
-    """Gera um documento LibreOffice Writer (.odt) ODF 1.2 com tema Tormenta20, dinâmico e editável."""
+def gerar_odt_bytes(personagem: Personagem, compacto: bool = False) -> bytes:
+    """Gera um documento LibreOffice Writer (.odt) ODF 1.2 com tema Tormenta20, dinâmico e editável.
+
+    Args:
+        personagem: ficha do personagem.
+        compacto: quando True, organiza o layout em 2 páginas (Pág. 1 Combate/Perícias,
+            Pág. 2 Habilidades/Equipamentos/Grimório/Anotações) para fichas grandes.
+    """
     ficha = personagem.model_copy(deep=True)
     pv_atual_orig = ficha.status.pv.atual
     pm_atual_orig = ficha.status.pm.atual
@@ -171,6 +185,15 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     retrato_info = _carregar_retrato(getattr(ficha.cabecalho, "imagem_url", "") or "")
     retrato_path = f"Pictures/retrato.{retrato_info[1]}" if retrato_info else None
 
+    # Dimensões dinâmicas conforme modo (Normal vs 2 Páginas)
+    margem_pag = "0.8cm" if compacto else "1.2cm"
+    largura_util = 19.4 if compacto else 18.6  # A4 = 21.0cm
+    pad_cell = "0.05cm" if compacto else "0.09cm"
+    pad_card = "0.08cm" if compacto else "0.14cm"
+    pad_th = "0.06cm" if compacto else "0.1cm"
+    mb_tbl = "0.14cm" if compacto else "0.22cm"
+    retrato_dim = "2.1cm" if compacto else "2.8cm"
+
     # ── content.xml ──────────────────────────────────────────────────
     doc = ET.Element(
         _q(_NS_OFFICE, "document-content"),
@@ -178,7 +201,6 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     )
     auto_styles = ET.SubElement(doc, _q(_NS_OFFICE, "automatic-styles"))
 
-    # Helpers de estilos ODF
     def add_p_style(
         name: str,
         size: str = "9pt",
@@ -186,11 +208,12 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         italic: bool = False,
         color: str = "#22252A",
         align: str = "start",
-        margin_top: str = "0.04cm",
-        margin_bottom: str = "0.04cm",
+        margin_top: str = "0.02cm",
+        margin_bottom: str = "0.02cm",
         bg: str | None = None,
         border_bottom: str | None = None,
         padding: str | None = None,
+        break_before: str | None = None,
     ):
         st = ET.SubElement(
             auto_styles,
@@ -208,6 +231,8 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
             p_props[_q(_NS_FO, "border-bottom")] = border_bottom
         if padding:
             p_props[_q(_NS_FO, "padding")] = padding
+        if break_before:
+            p_props[_q(_NS_FO, "break-before")] = break_before
         ET.SubElement(st, _q(_NS_STYLE, "paragraph-properties"), p_props)
         t_props: dict[str, str] = {
             _q(_NS_FO, "font-family"): "Liberation Sans",
@@ -224,7 +249,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         name: str,
         bg: str = "#FFFFFF",
         border: str = "0.5pt solid #D6C7B2",
-        padding: str = "0.11cm",
+        padding: str = "0.09cm",
         valign: str = "middle",
     ):
         st = ET.SubElement(
@@ -243,29 +268,39 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
             },
         )
 
-    def add_col_style(name: str, width: str):
-        st = ET.SubElement(
-            auto_styles,
-            _q(_NS_STYLE, "style"),
-            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "table-column"},
-        )
-        ET.SubElement(st, _q(_NS_STYLE, "table-column-properties"), {_q(_NS_STYLE, "column-width"): width})
+    col_styles_criados: set[str] = set()
 
-    def add_table_style(name: str, width: str = "18.6cm", margin_bottom: str = "0.24cm"):
-        st = ET.SubElement(
-            auto_styles,
-            _q(_NS_STYLE, "style"),
-            {_q(_NS_STYLE, "name"): name, _q(_NS_STYLE, "family"): "table"},
-        )
-        ET.SubElement(
-            st,
-            _q(_NS_STYLE, "table-properties"),
-            {
-                _q(_NS_STYLE, "width"): width,
-                _q(_NS_TABLE, "align"): "margins",
-                _q(_NS_FO, "margin-bottom"): margin_bottom,
-            },
-        )
+    def col_style_for(width_cm: float) -> str:
+        cname = f"W_{int(round(width_cm * 100))}"
+        if cname not in col_styles_criados:
+            col_styles_criados.add(cname)
+            st = ET.SubElement(
+                auto_styles,
+                _q(_NS_STYLE, "style"),
+                {_q(_NS_STYLE, "name"): cname, _q(_NS_STYLE, "family"): "table-column"},
+            )
+            ET.SubElement(
+                st,
+                _q(_NS_STYLE, "table-column-properties"),
+                {_q(_NS_STYLE, "column-width"): f"{width_cm:.2f}cm"},
+            )
+        return cname
+
+    # Estilo da tabela
+    st_tbl = ET.SubElement(
+        auto_styles,
+        _q(_NS_STYLE, "style"),
+        {_q(_NS_STYLE, "name"): "TblFull", _q(_NS_STYLE, "family"): "table"},
+    )
+    ET.SubElement(
+        st_tbl,
+        _q(_NS_STYLE, "table-properties"),
+        {
+            _q(_NS_STYLE, "width"): f"{largura_util:.2f}cm",
+            _q(_NS_TABLE, "align"): "margins",
+            _q(_NS_FO, "margin-bottom"): mb_tbl,
+        },
+    )
 
     # Estilo de frame do retrato
     st_fr = ET.SubElement(
@@ -292,83 +327,64 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     SLATE = "#1F242D"
     MUTED = "#5C6370"
 
-    # Parágrafos
-    add_p_style("HeroNome", size="18pt", bold=True, color="#FFFFFF", margin_top="0.02cm", margin_bottom="0.06cm")
-    add_p_style("HeroSub", size="10pt", bold=True, color="#F3D68A", margin_top="0.02cm", margin_bottom="0.08cm")
-    add_p_style("HeroMeta", size="8.5pt", color="#F5EFE6", margin_top="0.02cm", margin_bottom="0.02cm")
+    # Parágrafos (escala ajustada no modo 2 páginas)
+    add_p_style("HeroNome", size="15pt" if compacto else "18pt", bold=True, color="#FFFFFF", margin_bottom="0.04cm")
+    add_p_style("HeroSub", size="9pt" if compacto else "10pt", bold=True, color="#F3D68A", margin_bottom="0.05cm")
+    add_p_style("HeroMeta", size="7.6pt" if compacto else "8.5pt", color="#F5EFE6")
     add_p_style(
         "Secao",
-        size="10.5pt",
+        size="9pt" if compacto else "10.5pt",
         bold=True,
         color="#FFFFFF",
         bg=CRIMSON,
-        border_bottom=f"2pt solid {GOLD}",
-        padding="0.1cm",
-        margin_top="0.28cm",
-        margin_bottom="0.12cm",
+        border_bottom=f"1.5pt solid {GOLD}",
+        padding="0.06cm" if compacto else "0.1cm",
+        margin_top="0.14cm" if compacto else "0.26cm",
+        margin_bottom="0.07cm" if compacto else "0.12cm",
     )
-    add_p_style("CardLbl", size="7.5pt", bold=True, color=CRIMSON, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
-    add_p_style("CardVal", size="13.5pt", bold=True, color=SLATE, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
-    add_p_style("CardSub", size="7.5pt", color=MUTED, align="center", margin_top="0.02cm", margin_bottom="0.02cm")
-    add_p_style("Th", size="8pt", bold=True, color="#FFFFFF", align="start")
-    add_p_style("ThC", size="8pt", bold=True, color="#FFFFFF", align="center")
-    add_p_style("Td", size="8.2pt", color=SLATE)
-    add_p_style("TdB", size="8.2pt", bold=True, color=SLATE)
-    add_p_style("TdC", size="8.2pt", color=SLATE, align="center")
-    add_p_style("TdCB", size="8.2pt", bold=True, color=CRIMSON, align="center")
-    add_p_style("TdMuted", size="7.8pt", italic=True, color=MUTED)
-    add_p_style("NotaLinha", size="8.5pt", color=SLATE, margin_top="0.05cm", margin_bottom="0.05cm")
+    add_p_style(
+        "SecaoPag2",
+        size="9pt" if compacto else "10.5pt",
+        bold=True,
+        color="#FFFFFF",
+        bg=CRIMSON,
+        border_bottom=f"1.5pt solid {GOLD}",
+        padding="0.06cm" if compacto else "0.1cm",
+        margin_top="0.04cm",
+        margin_bottom="0.07cm" if compacto else "0.12cm",
+        break_before="page",
+    )
+    add_p_style("CardLbl", size="7pt" if compacto else "7.5pt", bold=True, color=CRIMSON, align="center")
+    add_p_style("CardVal", size="11.5pt" if compacto else "13.5pt", bold=True, color=SLATE, align="center")
+    add_p_style("CardSub", size="7pt" if compacto else "7.5pt", color=MUTED, align="center")
+    add_p_style("Th", size="7.3pt" if compacto else "8pt", bold=True, color="#FFFFFF", align="start")
+    add_p_style("ThC", size="7.3pt" if compacto else "8pt", bold=True, color="#FFFFFF", align="center")
+    add_p_style("Td", size="7.2pt" if compacto else "8.2pt", color=SLATE)
+    add_p_style("TdB", size="7.2pt" if compacto else "8.2pt", bold=True, color=SLATE)
+    add_p_style("TdC", size="7.2pt" if compacto else "8.2pt", color=SLATE, align="center")
+    add_p_style("TdCB", size="7.2pt" if compacto else "8.2pt", bold=True, color=CRIMSON, align="center")
+    add_p_style("TdMuted", size="7.2pt" if compacto else "7.8pt", italic=True, color=MUTED)
+    add_p_style("NotaLinha", size="7.5pt" if compacto else "8.5pt", color=SLATE, margin_top="0.03cm", margin_bottom="0.03cm")
     add_p_style(
         "NotaPauta",
-        size="8.5pt",
+        size="7.5pt" if compacto else "8.5pt",
         color="#BDB3A3",
         border_bottom="0.5pt dotted #C7B9A5",
-        margin_top="0.12cm",
-        margin_bottom="0.12cm",
+        margin_top="0.08cm" if compacto else "0.12cm",
+        margin_bottom="0.08cm" if compacto else "0.12cm",
     )
-    add_p_style("Rodape", size="7.5pt", italic=True, color=MUTED, align="center", margin_top="0.28cm")
+    add_p_style("Rodape", size="6.8pt" if compacto else "7.5pt", italic=True, color=MUTED, align="center", margin_top="0.14cm")
 
     # Células
-    add_cell_style("CHeroImg", bg=CRIMSON_DARK, border=f"1.5pt solid {GOLD}", padding="0.12cm", valign="middle")
-    add_cell_style("CHeroTxt", bg=CRIMSON, border=f"1.5pt solid {GOLD}", padding="0.2cm", valign="middle")
-    add_cell_style("CCard", bg=CREAM, border=f"1pt solid {GOLD}", padding="0.14cm", valign="middle")
-    add_cell_style("CAttr", bg=CREAM, border=f"1pt solid {CRIMSON}", padding="0.12cm", valign="middle")
-    add_cell_style("CTh", bg=CRIMSON_DARK, border=f"0.6pt solid {GOLD}", padding="0.1cm", valign="middle")
-    add_cell_style("CTd", bg="#FFFFFF", border="0.5pt solid #DFD3C3", padding="0.09cm", valign="middle")
-    add_cell_style("CTdAlt", bg=CREAM, border="0.5pt solid #DFD3C3", padding="0.09cm", valign="middle")
-    add_cell_style("CTdTreino", bg=CREAM_ALT, border="0.5pt solid #D4B98C", padding="0.08cm", valign="middle")
-    add_cell_style("CNotaBox", bg=CREAM, border=f"1pt solid {GOLD}", padding="0.2cm", valign="top")
-
-    # Tabelas e colunas (largura útil A4 com margem 1.2cm = 18.6cm)
-    add_table_style("TblFull", width="18.6cm", margin_bottom="0.22cm")
-    for cname, w in [
-        ("W186", "18.6cm"),
-        ("W33", "3.3cm"),
-        ("W153", "15.3cm"),
-        ("W465", "4.65cm"),
-        ("W31", "3.1cm"),
-        ("W48", "4.8cm"),
-        ("W17", "1.7cm"),
-        ("W28", "2.8cm"),
-        ("W19", "1.9cm"),
-        ("W34", "3.4cm"),
-        ("W40", "4.0cm"),
-        ("W52", "5.2cm"),
-        ("W13", "1.3cm"),
-        ("W15", "1.5cm"),
-        ("W12", "1.2cm"),
-        ("W68", "6.8cm"),
-        ("W22", "2.2cm"),
-        ("W26", "2.6cm"),
-        ("W70", "7.0cm"),
-        ("W45", "4.5cm"),
-        ("W141", "14.1cm"),
-        ("W93", "9.3cm"),
-        ("W42", "4.2cm"),
-        ("W100", "10.0cm"),
-        ("W44", "4.4cm"),
-    ]:
-        add_col_style(cname, w)
+    add_cell_style("CHeroImg", bg=CRIMSON_DARK, border=f"1.5pt solid {GOLD}", padding="0.08cm" if compacto else "0.12cm")
+    add_cell_style("CHeroTxt", bg=CRIMSON, border=f"1.5pt solid {GOLD}", padding="0.12cm" if compacto else "0.2cm")
+    add_cell_style("CCard", bg=CREAM, border=f"1pt solid {GOLD}", padding=pad_card)
+    add_cell_style("CAttr", bg=CREAM, border=f"1pt solid {CRIMSON}", padding="0.07cm" if compacto else "0.12cm")
+    add_cell_style("CTh", bg=CRIMSON_DARK, border=f"0.6pt solid {GOLD}", padding=pad_th)
+    add_cell_style("CTd", bg="#FFFFFF", border="0.5pt solid #DFD3C3", padding=pad_cell)
+    add_cell_style("CTdAlt", bg=CREAM, border="0.5pt solid #DFD3C3", padding=pad_cell)
+    add_cell_style("CTdTreino", bg=CREAM_ALT, border="0.5pt solid #D4B98C", padding=pad_cell)
+    add_cell_style("CNotaBox", bg=CREAM, border=f"1pt solid {GOLD}", padding="0.12cm" if compacto else "0.2cm", valign="top")
 
     body = ET.SubElement(doc, _q(_NS_OFFICE, "body"))
     text_el = ET.SubElement(body, _q(_NS_OFFICE, "text"))
@@ -378,21 +394,29 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         p.text = str(texto)
         return p
 
-    def add_secao(titulo: str):
-        add_p(text_el, titulo, "Secao")
+    quebra_pag2_usada = False
 
-    def nova_tabela(col_styles: list[str], name: str):
+    def add_secao(titulo: str, iniciar_pag2: bool = False):
+        nonlocal quebra_pag2_usada
+        if iniciar_pag2 and compacto and not quebra_pag2_usada:
+            quebra_pag2_usada = True
+            add_p(text_el, titulo, "SecaoPag2")
+        else:
+            add_p(text_el, titulo, "Secao")
+
+    def nova_tabela(proporcoes: list[float], name: str):
+        soma = sum(proporcoes) or 1.0
         tbl = ET.SubElement(
             text_el,
             _q(_NS_TABLE, "table"),
             {_q(_NS_TABLE, "name"): name, _q(_NS_TABLE, "style-name"): "TblFull"},
         )
-        for cs in col_styles:
-            ET.SubElement(tbl, _q(_NS_TABLE, "table-column"), {_q(_NS_TABLE, "style-name"): cs})
+        for prop in proporcoes:
+            w = largura_util * (prop / soma)
+            ET.SubElement(tbl, _q(_NS_TABLE, "table-column"), {_q(_NS_TABLE, "style-name"): col_style_for(w)})
         return tbl
 
     def add_row(tbl, celulas: list[tuple[str, str, str]]):
-        """celulas: lista de (texto, cell_style, p_style)."""
         row = ET.SubElement(tbl, _q(_NS_TABLE, "table-row"))
         for texto, c_style, p_style in celulas:
             cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): c_style})
@@ -404,7 +428,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     cab = ficha.cabecalho
     desc = ficha.descricao
     if retrato_path:
-        t_hero = nova_tabela(["W33", "W153"], "Hero")
+        t_hero = nova_tabela([2.6 if compacto else 3.3, 16.8 if compacto else 15.3], "Hero")
         r_hero = ET.SubElement(t_hero, _q(_NS_TABLE, "table-row"))
         c_img = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroImg"})
         p_img = ET.SubElement(c_img, _q(_NS_TEXT, "p"), {_q(_NS_TEXT, "style-name"): "CardVal"})
@@ -415,8 +439,8 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
                 _q(_NS_DRAW, "style-name"): "FrRetrato",
                 _q(_NS_DRAW, "name"): "RetratoPersonagem",
                 _q(_NS_TEXT, "anchor-type"): "as-char",
-                _q(_NS_SVG, "width"): "2.8cm",
-                _q(_NS_SVG, "height"): "2.8cm",
+                _q(_NS_SVG, "width"): retrato_dim,
+                _q(_NS_SVG, "height"): retrato_dim,
             },
         )
         ET.SubElement(
@@ -431,7 +455,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         )
         c_txt = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroTxt"})
     else:
-        t_hero = nova_tabela(["W186"], "Hero")
+        t_hero = nova_tabela([1], "Hero")
         r_hero = ET.SubElement(t_hero, _q(_NS_TABLE, "table-row"))
         c_txt = ET.SubElement(r_hero, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CHeroTxt"})
 
@@ -448,7 +472,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     add_p(c_txt, meta_1, "HeroMeta")
     add_p(c_txt, meta_2, "HeroMeta")
 
-    # ── 2. CARDS DE COMBATE EM DESTAQUE ──────────────────────────────
+    # ── 2. CARDS DE COMBATE LIMPOS (SEM MARCAÇÕES DE CÁLCULO) ────────
     pv = ficha.status.pv
     pm = ficha.status.pm
     defesa_total = ficha.status.defesa
@@ -458,17 +482,18 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     circ_max = int(ficha.combate.circulo_maximo or 0)
     eh_conjurador = circ_max > 0 or bool(ficha.combate.magias)
 
-    t_cards = nova_tabela(["W465", "W465", "W465", "W465"], "CardsCombate")
+    t_cards = nova_tabela([1, 1, 1, 1], "CardsCombate")
     r_cards = ET.SubElement(t_cards, _q(_NS_TABLE, "table-row"))
 
-    def add_metric_card(titulo: str, valor: str, sub: str):
+    def add_metric_card(titulo: str, valor: str, sub: str = ""):
         c = ET.SubElement(r_cards, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CCard"})
         add_p(c, titulo, "CardLbl")
         add_p(c, valor, "CardVal")
-        add_p(c, sub, "CardSub")
+        if sub:
+            add_p(c, sub, "CardSub")
 
-    add_metric_card("PONTOS DE VIDA", f"{pv.atual} / {pv.maximo}", "Temp: ___   Atual: ___")
-    add_metric_card("PONTOS DE MANA", f"{pm.atual} / {pm.maximo}", "Temp: ___   Atual: ___")
+    add_metric_card("PONTOS DE VIDA", f"{pv.atual} / {pv.maximo}")
+    add_metric_card("PONTOS DE MANA", f"{pm.atual} / {pm.maximo}")
     rd_str = ", ".join(f"{k} {v}" for k, v in (ficha.status.rd or {}).items()) if getattr(ficha.status, "rd", None) else ""
     add_metric_card("DEFESA", str(defesa_total), f"RD: {rd_str}" if rd_str else f"Deslocamento: {desl}m")
     if eh_conjurador:
@@ -479,11 +504,11 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
             f"Limite {lim_pm} PM  •  Inic {ini_val}",
         )
     else:
-        add_metric_card("INICIATIVA & DESLOC.", ini_val, f"Deslocamento: {desl}m ({int(desl // 1.5)}q)")
+        add_metric_card("INICIATIVA & DESLOC.", ini_val, f"{desl}m ({int(desl // 1.5)}q)")
 
     # ── 3. ATRIBUTOS ─────────────────────────────────────────────────
     add_secao("ATRIBUTOS")
-    t_attr = nova_tabela(["W31"] * 6, "Atributos")
+    t_attr = nova_tabela([1, 1, 1, 1, 1, 1], "Atributos")
     r_attr = ET.SubElement(t_attr, _q(_NS_TABLE, "table-row"))
     for campo, sigla in [
         ("forca", "FOR"),
@@ -502,7 +527,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     ataques = ficha.combate.ataques or []
     if ataques:
         add_secao("ATAQUES")
-        t_atq = nova_tabela(["W48", "W17", "W28", "W19", "W34", "W40"], "Ataques")
+        t_atq = nova_tabela([4.8, 1.7, 2.8, 1.9, 3.4, 4.0], "Ataques")
         add_row(
             t_atq,
             [
@@ -517,6 +542,7 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         for idx, at in enumerate(ataques):
             cs = "CTdAlt" if idx % 2 else "CTd"
             tipo_alc = " / ".join(x for x in [at.tipo, at.alcance] if x and x != "-") or "—"
+            esp_txt = _truncar(at.especial or "—", 60) if compacto else str(at.especial or "—")
             add_row(
                 t_atq,
                 [
@@ -525,11 +551,11 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
                     (str(at.dano or "—"), cs, "TdC"),
                     (str(at.critico or "20/x2"), cs, "TdC"),
                     (tipo_alc, cs, "TdC"),
-                    (str(at.especial or "—"), cs, "Td"),
+                    (esp_txt, cs, "Td"),
                 ],
             )
 
-    # ── 5. PERÍCIAS EM 2 COLUNAS COMPACTAS ───────────────────────────
+    # ── 5. PERÍCIAS EM 2 COLUNAS LIMPAS (SEM COLUNA DE CÁLCULO "OUT") ─
     add_secao("PERÍCIAS  (● = Treinada)")
     pericias_dict = ficha.pericias or {}
     nomes_pericias = sorted(set(list(DADOS_PERICIAS.keys()) + list(pericias_dict.keys())))
@@ -537,24 +563,22 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     col_esq = nomes_pericias[:metade]
     col_dir = nomes_pericias[metade:]
 
-    t_per = nova_tabela(["W52", "W13", "W15", "W13", "W52", "W13", "W15", "W13"], "Pericias")
+    t_per = nova_tabela([6.2, 1.4, 1.7, 6.2, 1.4, 1.7], "Pericias")
     add_row(
         t_per,
         [
             ("Perícia", "CTh", "Th"),
             ("Attr", "CTh", "ThC"),
             ("Total", "CTh", "ThC"),
-            ("Out", "CTh", "ThC"),
             ("Perícia", "CTh", "Th"),
             ("Attr", "CTh", "ThC"),
             ("Total", "CTh", "ThC"),
-            ("Out", "CTh", "ThC"),
         ],
     )
 
     def _celulas_pericia(nome: str | None) -> list[tuple[str, str, str]]:
         if not nome:
-            return [("", "CTd", "Td"), ("", "CTd", "TdC"), ("", "CTd", "TdC"), ("", "CTd", "TdC")]
+            return [("", "CTd", "Td"), ("", "CTd", "TdC"), ("", "CTd", "TdC")]
         p = pericias_dict.get(nome)
         meta = DADOS_PERICIAS.get(nome, {})
         attr_key = (
@@ -565,14 +589,12 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         sigla = _ATTR_SHORT.get(attr_key, attr_key[:3].upper())
         treinada = bool(p and (p.treino or 0) > 0)
         total = int(p.total) if p else 0
-        outros = int(p.outros) if p else 0
         cs = "CTdTreino" if treinada else "CTd"
         marc = "● " if treinada else "○ "
         return [
             (f"{marc}{nome}", cs, "TdB" if treinada else "Td"),
             (sigla, cs, "TdC"),
             (_fmt_mod(total), cs, "TdCB" if treinada else "TdC"),
-            (_fmt_mod(outros) if outros else "0", cs, "TdC"),
         ]
 
     for i in range(metade):
@@ -580,17 +602,34 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         n_dir = col_dir[i] if i < len(col_dir) else None
         add_row(t_per, _celulas_pericia(n_esq) + _celulas_pericia(n_dir))
 
-    # ── 6. HABILIDADES & PODERES (DINÂMICO) ──────────────────────────
+    # ── 6. HABILIDADES & PODERES (INICIA PÁGINA 2 NO MODO COMPACTO) ───
     habs = ficha.habilidades or []
     if habs:
-        add_secao(f"HABILIDADES & PODERES ({len(habs)})")
-        t_hab = nova_tabela(["W45", "W141"], "Habilidades")
-        add_row(t_hab, [("Habilidade / Fonte", "CTh", "Th"), ("Descrição", "CTh", "Th")])
-        for idx, h in enumerate(habs):
-            cs = "CTdAlt" if idx % 2 else "CTd"
-            sub = " · ".join(x for x in [h.tipo, h.fonte] if x)
-            cab_hab = f"{h.nome}\n({sub})" if sub else h.nome
-            add_row(t_hab, [(cab_hab, cs, "TdB"), (h.descricao or "—", cs, "Td")])
+        add_secao(f"HABILIDADES & PODERES ({len(habs)})", iniciar_pag2=True)
+        if compacto:
+            # 2 colunas compactas para caber todas as habilidades na Página 2
+            metade_h = math.ceil(len(habs) / 2)
+            t_hab = nova_tabela([1, 1], "Habilidades")
+            for i in range(metade_h):
+                h1 = habs[i]
+                h2 = habs[i + metade_h] if i + metade_h < len(habs) else None
+                cs = "CTdAlt" if i % 2 else "CTd"
+                row = ET.SubElement(t_hab, _q(_NS_TABLE, "table-row"))
+                for hx in (h1, h2):
+                    cell = ET.SubElement(row, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): cs})
+                    if hx:
+                        add_p(cell, hx.nome, "TdB")
+                        add_p(cell, _truncar(hx.descricao or "—", 105), "Td")
+                    else:
+                        add_p(cell, "", "Td")
+        else:
+            t_hab = nova_tabela([4.5, 14.1], "Habilidades")
+            add_row(t_hab, [("Habilidade / Fonte", "CTh", "Th"), ("Descrição", "CTh", "Th")])
+            for idx, h in enumerate(habs):
+                cs = "CTdAlt" if idx % 2 else "CTd"
+                sub = " · ".join(x for x in [h.tipo, h.fonte] if x)
+                cab_hab = f"{h.nome}\n({sub})" if sub else h.nome
+                add_row(t_hab, [(cab_hab, cs, "TdB"), (h.descricao or "—", cs, "Td")])
 
     # ── 7. EQUIPAMENTOS & DINHEIRO ───────────────────────────────────
     equips = ficha.inventario.equipamentos or []
@@ -599,34 +638,60 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
     carga_max = ficha.inventario.carga_maxima
     add_secao(
         f"EQUIPAMENTOS  •  Carga: {carga_atual:g} / {carga_max:g} esp.  •  "
-        f"TO {din.to} | T$ {din.tp} | TC {din.tl}"
+        f"TO {din.to} | T$ {din.tp} | TC {din.tl}",
+        iniciar_pag2=True,
     )
     if equips:
-        t_eq = nova_tabela(["W100", "W15", "W15", "W22", "W34"], "Equipamentos")
-        add_row(
-            t_eq,
-            [
-                ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
-                ("Qtd", "CTh", "ThC"),
-                ("Esp.", "CTh", "ThC"),
-                ("Status", "CTh", "ThC"),
-                ("Observações", "CTh", "Th"),
-            ],
-        )
-        for idx, eq in enumerate(equips):
-            cs = "CTdAlt" if idx % 2 else "CTd"
-            nome_fmt = _formatar_nome_equipamento(eq)
-            status_eq = "Equipado" if eq.equipado else "Guardado"
+        if compacto:
+            t_eq = nova_tabela([13.2, 1.6, 1.8, 2.8], "Equipamentos")
             add_row(
                 t_eq,
                 [
-                    (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
-                    (str(eq.qtd), cs, "TdC"),
-                    (f"{eq.espaco:g}", cs, "TdC"),
-                    (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
-                    (eq.descricao or "—", cs, "Td"),
+                    ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
+                    ("Qtd", "CTh", "ThC"),
+                    ("Esp.", "CTh", "ThC"),
+                    ("Status", "CTh", "ThC"),
                 ],
             )
+            for idx, eq in enumerate(equips):
+                cs = "CTdAlt" if idx % 2 else "CTd"
+                nome_fmt = _formatar_nome_equipamento(eq)
+                status_eq = "Equipado" if eq.equipado else "Guardado"
+                add_row(
+                    t_eq,
+                    [
+                        (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
+                        (str(eq.qtd), cs, "TdC"),
+                        (f"{eq.espaco:g}", cs, "TdC"),
+                        (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
+                    ],
+                )
+        else:
+            t_eq = nova_tabela([10.0, 1.5, 1.5, 2.2, 3.4], "Equipamentos")
+            add_row(
+                t_eq,
+                [
+                    ("Item (Material / Melhorias / Encantos)", "CTh", "Th"),
+                    ("Qtd", "CTh", "ThC"),
+                    ("Esp.", "CTh", "ThC"),
+                    ("Status", "CTh", "ThC"),
+                    ("Observações", "CTh", "Th"),
+                ],
+            )
+            for idx, eq in enumerate(equips):
+                cs = "CTdAlt" if idx % 2 else "CTd"
+                nome_fmt = _formatar_nome_equipamento(eq)
+                status_eq = "Equipado" if eq.equipado else "Guardado"
+                add_row(
+                    t_eq,
+                    [
+                        (nome_fmt, cs, "TdB" if eq.equipado else "Td"),
+                        (str(eq.qtd), cs, "TdC"),
+                        (f"{eq.espaco:g}", cs, "TdC"),
+                        (status_eq, cs, "TdCB" if eq.equipado else "TdC"),
+                        (eq.descricao or "—", cs, "Td"),
+                    ],
+                )
     else:
         add_p(text_el, "Nenhum equipamento cadastrado na mochila.", "TdMuted")
 
@@ -637,63 +702,75 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         lim_pm = calcular_limite_pm_magia(ficha)
         add_secao(
             f"GRIMÓRIO  •  Círculo Máx: {circ_max}º  •  "
-            f"Atributo-Chave: {attr_chave.upper()}  •  CD {ficha.combate.cd_magias}  •  Limite {lim_pm} PM"
+            f"Atributo-Chave: {attr_chave.upper()}  •  CD {ficha.combate.cd_magias}  •  Limite {lim_pm} PM",
+            iniciar_pag2=True,
         )
         if magias:
             magias_ord = sorted(magias, key=lambda m: (int(m.circulo or 1), m.nome or ""))
-            t_mag = nova_tabela(["W42", "W44", "W100"], "Grimorio")
+            t_mag = nova_tabela([4.4, 4.4, 10.6] if compacto else [4.2, 4.4, 10.0], "Grimorio")
             add_row(t_mag, [("Magia / Círculo", "CTh", "Th"), ("Detalhes", "CTh", "Th"), ("Descrição", "CTh", "Th")])
             for idx, m in enumerate(magias_ord):
                 cs = "CTdAlt" if idx % 2 else "CTd"
                 custo = getattr(m, "custo_pm", None) or [0, 1, 3, 6, 10, 15][min(max(int(m.circulo or 1), 1), 5)]
-                titulo_m = f"{m.nome}\n({m.circulo}º Círculo · {custo} PM)"
-                det = "\n".join(
-                    x
-                    for x in [
-                        f"Escola: {m.escola}" if m.escola else "",
-                        f"Exec: {m.execucao}" if m.execucao else "",
-                        f"Alc: {m.alcance}" if m.alcance else "",
-                        f"Dur: {m.duracao}" if m.duracao else "",
-                        f"Res: {m.resistencia}" if m.resistencia else "",
-                    ]
-                    if x
-                ) or "—"
-                add_row(t_mag, [(titulo_m, cs, "TdB"), (det, cs, "Td"), (m.descricao or "—", cs, "Td")])
+                titulo_m = f"{m.nome} ({m.circulo}º · {custo} PM)" if compacto else f"{m.nome}\n({m.circulo}º Círculo · {custo} PM)"
+                if compacto:
+                    det = " · ".join(
+                        x for x in [m.execucao, m.alcance, m.resistencia] if x
+                    ) or "—"
+                    desc_m = _truncar(m.descricao or "—", 105)
+                else:
+                    det = "\n".join(
+                        x
+                        for x in [
+                            f"Escola: {m.escola}" if m.escola else "",
+                            f"Exec: {m.execucao}" if m.execucao else "",
+                            f"Alc: {m.alcance}" if m.alcance else "",
+                            f"Dur: {m.duracao}" if m.duracao else "",
+                            f"Res: {m.resistencia}" if m.resistencia else "",
+                        ]
+                        if x
+                    ) or "—"
+                    desc_m = m.descricao or "—"
+                add_row(t_mag, [(titulo_m, cs, "TdB"), (det, cs, "Td"), (desc_m, cs, "Td")])
         else:
             add_p(text_el, "Nenhuma magia adicionada ao grimório ainda.", "TdMuted")
 
-    # ── 9. HISTÓRIA / PERSONALIDADE (SE PREENCHIDOS) ─────────────────
-    campos_bio = [
-        ("Aparência", (desc.aparencia or "").strip()),
-        ("Personalidade", (desc.personalidade or "").strip()),
-        ("História", (desc.historia or "").strip()),
-    ]
-    campos_bio = [(rot, txt) for rot, txt in campos_bio if txt]
-    if campos_bio:
-        add_secao("HISTÓRIA & PERSONALIDADE")
-        t_bio = nova_tabela(["W45", "W141"], "Biografia")
-        for idx, (rot, txt) in enumerate(campos_bio):
-            cs = "CTdAlt" if idx % 2 else "CTd"
-            add_row(t_bio, [(rot, cs, "TdB"), (txt, cs, "Td")])
+    # ── 9. HISTÓRIA / PERSONALIDADE (OMITIDA NO MODO 2 PÁGINAS) ──────
+    if not compacto:
+        campos_bio = [
+            ("Aparência", (desc.aparencia or "").strip()),
+            ("Personalidade", (desc.personalidade or "").strip()),
+            ("História", (desc.historia or "").strip()),
+        ]
+        campos_bio = [(rot, txt) for rot, txt in campos_bio if txt]
+        if campos_bio:
+            add_secao("HISTÓRIA & PERSONALIDADE")
+            t_bio = nova_tabela([4.5, 14.1], "Biografia")
+            for idx, (rot, txt) in enumerate(campos_bio):
+                cs = "CTdAlt" if idx % 2 else "CTd"
+                add_row(t_bio, [(rot, cs, "TdB"), (txt, cs, "Td")])
 
     # ── 10. ANOTAÇÕES DE SESSÃO (SEMPRE PRESENTE E EDITÁVEL) ─────────
-    add_secao("ANOTAÇÕES DE SESSÃO")
-    t_notas = nova_tabela(["W186"], "Anotacoes")
+    add_secao("ANOTAÇÕES DE SESSÃO", iniciar_pag2=True)
+    t_notas = nova_tabela([1], "Anotacoes")
     r_notas = ET.SubElement(t_notas, _q(_NS_TABLE, "table-row"))
     c_notas = ET.SubElement(r_notas, _q(_NS_TABLE, "table-cell"), {_q(_NS_TABLE, "style-name"): "CNotaBox"})
     anot_txt = (desc.anotacoes or "").strip()
     if anot_txt:
-        for linha in anot_txt.split("\n"):
+        linhas_anot = anot_txt.split("\n")
+        if compacto:
+            linhas_anot = linhas_anot[:4]
+        for linha in linhas_anot:
             add_p(c_notas, linha if linha.strip() else " ", "NotaLinha")
-    # Linhas pautadas extras para anotações durante a mesa
-    for _ in range(5):
+    for _ in range(2 if compacto else 5):
         add_p(c_notas, " ", "NotaPauta")
 
     # Rodapé
     data_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    add_p(text_el, f"Gerado pelo T20 System (Tormenta20 JdA) em {data_str} — documento 100% editável", "Rodape")
+    modo_lbl = "2 Páginas" if compacto else "Completo"
+    add_p(text_el, f"Gerado pelo T20 System ({modo_lbl}) em {data_str} — documento 100% editável", "Rodape")
 
-    # ── styles.xml (A4, margens 1.2cm) ───────────────────────────────
+    # ── styles.xml (A4) ──────────────────────────────────────────────
     styles_doc = ET.Element(
         _q(_NS_OFFICE, "document-styles"),
         {_q(_NS_OFFICE, "version"): "1.2"},
@@ -706,10 +783,10 @@ def gerar_odt_bytes(personagem: Personagem) -> bytes:
         {
             _q(_NS_FO, "page-width"): "21.0cm",
             _q(_NS_FO, "page-height"): "29.7cm",
-            _q(_NS_FO, "margin-top"): "1.2cm",
-            _q(_NS_FO, "margin-bottom"): "1.2cm",
-            _q(_NS_FO, "margin-left"): "1.2cm",
-            _q(_NS_FO, "margin-right"): "1.2cm",
+            _q(_NS_FO, "margin-top"): margem_pag,
+            _q(_NS_FO, "margin-bottom"): margem_pag,
+            _q(_NS_FO, "margin-left"): margem_pag,
+            _q(_NS_FO, "margin-right"): margem_pag,
         },
     )
     master_styles = ET.SubElement(styles_doc, _q(_NS_OFFICE, "master-styles"))

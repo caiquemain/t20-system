@@ -829,7 +829,7 @@ async def gerar_odg(personagem_id: str, db=Depends(get_db)):
 
 
 @router.get("/{personagem_id}/odt")
-async def gerar_odt(personagem_id: str, db=Depends(get_db)):
+async def gerar_odt(personagem_id: str, compacto: bool = False, db=Depends(get_db)):
     """Gera ficha editável no formato LibreOffice Writer (.odt)."""
     from ..odt_export import ODT_MIMETYPE, gerar_odt_bytes
 
@@ -844,13 +844,14 @@ async def gerar_odt(personagem_id: str, db=Depends(get_db)):
             raise HTTPException(status_code=404, detail="Personagem não encontrado")
 
         personagem = Personagem(**personagem_doc)
-        odt_bytes = gerar_odt_bytes(personagem)
+        odt_bytes = gerar_odt_bytes(personagem, compacto=compacto)
         nome_slug = _sanitizar_nome_arquivo(personagem.cabecalho.nome)
+        sufixo = "-2pag" if compacto else ""
 
         return Response(
             content=odt_bytes,
             media_type=ODT_MIMETYPE,
-            headers={"Content-Disposition": f"attachment; filename=ficha-{nome_slug}.odt"},
+            headers={"Content-Disposition": f"attachment; filename=ficha-{nome_slug}{sufixo}.odt"},
         )
 
     except HTTPException:
@@ -893,16 +894,17 @@ async def exportar_odg_stateless(personagem: Personagem):
 
 
 @router.post("/exportar/odt")
-async def exportar_odt_stateless(personagem: Personagem):
+async def exportar_odt_stateless(personagem: Personagem, compacto: bool = False):
     """Gera ODT diretamente a partir do JSON da ficha (modo localStorage / stateless)."""
     from ..odt_export import ODT_MIMETYPE, gerar_odt_bytes
     try:
-        odt_bytes = gerar_odt_bytes(atualizar_ficha(personagem))
+        odt_bytes = gerar_odt_bytes(atualizar_ficha(personagem), compacto=compacto)
         nome_slug = _sanitizar_nome_arquivo(personagem.cabecalho.nome)
+        sufixo = "-2pag" if compacto else ""
         return Response(
             content=odt_bytes,
             media_type=ODT_MIMETYPE,
-            headers={"Content-Disposition": f"attachment; filename=ficha-{nome_slug}.odt"},
+            headers={"Content-Disposition": f"attachment; filename=ficha-{nome_slug}{sufixo}.odt"},
         )
     except Exception as e:
         logger.error(f"Erro ao gerar ODT stateless: {str(e)}", exc_info=True)
