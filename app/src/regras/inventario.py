@@ -454,6 +454,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         calc_pericia = getattr(pericia_obj, "calculo", None) if pericia_obj else None
         fontes_pericia = getattr(calc_pericia, "fontes", None) or []
         if fontes_pericia:
+            atq_fontes.append(f"Perícia {teste}: {bonus_atq_item:+d}")
             substituiu_attr = False
             for fp in fontes_pericia:
                 cat_fp = (getattr(fp, "categoria", "") or "").strip().lower()
@@ -463,15 +464,15 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                     cat_fp == "atributo" or nome_fp.lower().startswith("atributo:")
                 ):
                     mod_u = mod_atributo(ficha, attr_usado)
-                    rotulo_attr = f"Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"Atributo: {attr_usado.upper()}"
+                    rotulo_attr = f"  ↳ Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"  ↳ Atributo: {attr_usado.upper()}"
                     atq_fontes.append(f"{rotulo_attr}: {mod_u:+d}")
                     substituiu_attr = True
                 elif val_fp != 0 or cat_fp == "atributo":
-                    atq_fontes.append(f"{nome_fp}: {val_fp:+d}")
+                    atq_fontes.append(f"  ↳ {nome_fp}: {val_fp:+d}")
             if attr_usado != attr_base_teste and not substituiu_attr:
                 mod_u = mod_atributo(ficha, attr_usado)
-                rotulo_attr = f"Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"Atributo: {attr_usado.upper()}"
-                atq_fontes.insert(0, f"{rotulo_attr}: {mod_u:+d}")
+                rotulo_attr = f"  ↳ Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"  ↳ Atributo: {attr_usado.upper()}"
+                atq_fontes.insert(1, f"{rotulo_attr}: {mod_u:+d}")
         else:
             if attr_usado != attr_base_teste:
                 atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
