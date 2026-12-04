@@ -220,6 +220,8 @@ class Ataque(BaseModel):
     cura_bonus_fixo: int = 0
     cura_bonus_por_dado: int = 0
     critico_fontes: List[str] = Field(default_factory=list)
+    atributos_ataque_opcoes: List[str] = Field(default_factory=list)
+    atributo_ataque_usado: Optional[str] = None
 
 class Magia(BaseModel):
     nome: str
@@ -360,6 +362,7 @@ class Item(BaseModel):
     material_especial: Optional[str] = None  # Tabela 3-9 (Aço-Rubi, Adamante, Mitral, etc.)
     encantos: List[str] = Field(default_factory=list)  # Tabela 8-8/8-10 + Heróis (máx. 3 pts, 4 c/ Obra-Prima)
     opcoes_melhorias: Dict[str, str] = Field(default_factory=dict)  # Sub-escolhas (Injeção alquímica, Anticriatura, etc.)
+    atributo_ataque: Optional[str] = None  # Override de atributo por arma (ex.: "des" p/ Adaga/Acuidade, "int" p/ Armeiro/Balística)
 
 class Inventario(BaseModel):
     dinheiro: Dinheiro = Field(default_factory=Dinheiro)

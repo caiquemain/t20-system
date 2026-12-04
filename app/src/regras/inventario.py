@@ -374,8 +374,52 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         pericia_obj = (ficha.pericias or {}).get(teste)
         bonus_pericia_atq = int(pericia_obj.total) if pericia_obj else 0
-        bonus_atq_item = bonus_pericia_atq
-        atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
+
+        # Atributo alternativo por arma (mantém Luta/Pontaria, troca só o atributo dessa arma):
+        # - Adaga (T20 JdA p.146): pode usar DES em vez de FOR nos testes de ataque
+        # - Acuidade com Arma (p.124): armas corpo a corpo leves ou ágeis podem usar DES
+        # - Armeiro / Balística (Inventor p.68-69): pode usar INT
+        # - Tradição de Ayrelynn (Heróis): armas de fogo podem usar SAB
+        attr_base_teste = "for" if teste == "Luta" else ("car" if teste == "Atuação" else "des")
+        opcoes_attr: List[str] = [attr_base_teste]
+        tem_acuidade = any((h.nome or "") == "Acuidade com Arma" for h in ficha.habilidades)
+        tem_armeiro = any((h.efeitos or {}).get("armeiro_int_corpo_a_corpo") for h in ficha.habilidades)
+        tem_balistica = any((h.efeitos or {}).get("balistica_int_distancia") for h in ficha.habilidades)
+        tem_ayrelynn = any((h.nome or "") == "Tradição de Ayrelynn" for h in ficha.habilidades)
+
+        if teste == "Luta":
+            if cat.get("destreza_no_ataque") or (tem_acuidade and eh_leve_ou_agil):
+                if "des" not in opcoes_attr:
+                    opcoes_attr.append("des")
+            if tem_armeiro and "int" not in opcoes_attr:
+                opcoes_attr.append("int")
+        elif teste == "Pontaria":
+            if tem_balistica and "int" not in opcoes_attr:
+                opcoes_attr.append("int")
+            if tem_ayrelynn and categoria_arma == "Fogo" and "sab" not in opcoes_attr:
+                opcoes_attr.append("sab")
+
+        attr_esc_item = (getattr(item, "atributo_ataque", None) or "").strip().lower()[:3]
+        attr_usado = attr_esc_item if attr_esc_item in opcoes_attr else attr_base_teste
+        delta_attr_arma = 0
+        if attr_usado != attr_base_teste:
+            attr_pericia_atual = (
+                (getattr(pericia_obj, "atributo_selecionado", None) or attr_base_teste).strip().lower()[:3]
+                if pericia_obj else attr_base_teste
+            )
+            delta_attr_arma = mod_atributo(ficha, attr_usado) - mod_atributo(ficha, attr_pericia_atual)
+
+        bonus_atq_item = bonus_pericia_atq + delta_attr_arma
+        if attr_usado != attr_base_teste:
+            atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
+            if teste == "Luta" and attr_usado == "des":
+                especial.append("Acuidade com Arma (DES ataque/dano)" if tem_acuidade and eh_leve_ou_agil else f"{item.nome} (DES no ataque)")
+            elif attr_usado == "int":
+                especial.append("Armeiro (INT no ataque)" if teste == "Luta" else "Balística (INT no ataque)")
+            elif attr_usado == "sab":
+                especial.append("Tradição de Ayrelynn (SAB no ataque)")
+        else:
+            atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
 
         # Bônus específico da arma (ex.: Tradição de Heredrimm, Foco em Arma)
         ba_mapa = getattr(ficha.combate, "bonus_ataque_arma", None) or {}
@@ -604,6 +648,8 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             cd_fontes=atq_fontes,
             dano_fontes=dano_fontes_arma,
             critico_fontes=critico_fontes_arma,
+            atributos_ataque_opcoes=opcoes_attr if len(opcoes_attr) > 1 else [],
+            atributo_ataque_usado=attr_usado if len(opcoes_attr) > 1 else None,
         ))
     return ataques
 

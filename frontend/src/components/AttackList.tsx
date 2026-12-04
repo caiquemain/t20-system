@@ -16,6 +16,8 @@ interface AtaqueView {
     cd_fontes?: string[];
     dano_fontes?: string[];
     critico_fontes?: string[];
+    atributos_ataque_opcoes?: string[];
+    atributo_ataque_usado?: string | null;
 }
 
 interface AttackListProps {
@@ -28,6 +30,7 @@ interface AttackListProps {
     onSaveAttackGif?: (nomeAtaque: string, url: string) => void;
     onOpenSpell?: (nomeMagia: string) => void;
     onAplicarCura?: (valor: number, tipo: 'cura' | 'pv_temp', nomeMagia: string) => void;
+    onTrocarAtributoAtaque?: (nomeArma: string, novoAtributo: string) => void;
 }
 
 interface RollAtaqueState {
@@ -46,7 +49,7 @@ interface RollAtaqueState {
 const ehPenalidade = (t: string) => /-\d/.test(t) || /não proficiente|penalidade|desbalanceada/i.test(t);
 const ehBuff = (t: string) => /\+\d/.test(t) || /conta como/i.test(t);
 
-export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, attackGifs, onSaveAttackGif, onOpenSpell, onAplicarCura }) => {
+export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, fluxoDeMana, focoVital, spellConfigs, attackGifs, onSaveAttackGif, onOpenSpell, onAplicarCura, onTrocarAtributoAtaque }) => {
     const [ultimoRoll, setUltimoRoll] = useState<RollAtaqueState | null>(null);
     const [gifModalAtaque, setGifModalAtaque] = useState<string | null>(null);
     const [gifUrlTemp, setGifUrlTemp] = useState<string>('');
@@ -456,7 +459,47 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                                     </td>
                                     <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: ehCura ? '#81c784' : ehPvTemp ? '#64b5f6' : '#ccc' }}>{a.tipo}</td>
                                     <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.alcance}</td>
-                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>{a.teste}</td>
+                                    <td style={{ padding: '7px 6px', whiteSpace: 'nowrap', color: '#ccc' }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                            <span>{a.teste}</span>
+                                            {!ehMagia && a.atributos_ataque_opcoes && a.atributos_ataque_opcoes.length > 1 && onTrocarAtributoAtaque && (
+                                                <span
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        border: '1px solid #444',
+                                                        borderRadius: 4,
+                                                        overflow: 'hidden',
+                                                        background: '#18181c',
+                                                    }}
+                                                    title="Trocar atributo usado no teste de ataque apenas para esta arma"
+                                                >
+                                                    {a.atributos_ataque_opcoes.map((attr) => {
+                                                        const ativo = (a.atributo_ataque_usado || a.atributos_ataque_opcoes![0]) === attr;
+                                                        return (
+                                                            <button
+                                                                key={attr}
+                                                                type="button"
+                                                                onClick={() => onTrocarAtributoAtaque(a.nome, attr)}
+                                                                style={{
+                                                                    border: 'none',
+                                                                    padding: '1px 5px',
+                                                                    fontSize: '0.66rem',
+                                                                    fontWeight: ativo ? 700 : 500,
+                                                                    cursor: 'pointer',
+                                                                    background: ativo ? 'rgba(0, 188, 212, 0.25)' : 'transparent',
+                                                                    color: ativo ? '#80deea' : '#777',
+                                                                    textTransform: 'uppercase',
+                                                                    lineHeight: 1.3,
+                                                                }}
+                                                            >
+                                                                {attr}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </td>
                                     <td style={{ padding: '7px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                             {!ehMagia && onSaveAttackGif && (

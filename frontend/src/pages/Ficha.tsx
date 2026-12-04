@@ -1130,6 +1130,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     updateFicha({ status: { ...ficha.status, pv: { ...ficha.status.pv, temporario: novoTemp } } }, true);
                                 }
                             }}
+                            onTrocarAtributoAtaque={(nomeArma, novoAtributo) => {
+                                const equipamentos = (ficha.inventario?.equipamentos || []).map((it: any) =>
+                                    it.equipado && it.nome === nomeArma
+                                        ? { ...it, atributo_ataque: novoAtributo }
+                                        : it
+                                );
+                                updateFicha({ inventario: { ...ficha.inventario, equipamentos } }, true);
+                            }}
                         />
                         <div className="section-card" style={{ marginTop: '20px' }}>
                             <h3 className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

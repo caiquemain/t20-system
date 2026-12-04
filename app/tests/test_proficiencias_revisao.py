@@ -227,3 +227,45 @@ def test_poder_geral_proficiencia_escolha():
     assert "Armaduras Pesadas" in f2.status.proficiencias
     fontes_luta = [x.categoria for x in f2.pericias["Luta"].calculo.fontes]
     assert "Penalidade" not in fontes_luta
+
+
+def test_atributo_ataque_por_arma_adaga_e_acuidade():
+    """Adaga permite trocar FOR <-> DES no teste de ataque (Luta) só para a Adaga, sem alterar Luta ou outras armas."""
+    from src.models import Atributos
+    # Personagem com FOR 0 e DES +4, equipando Adaga (com DES) e Clava (sempre FOR)
+    f = Personagem(
+        cabecalho=Cabecalho(nome="LadinoTeste", raca="Humano", nivel_total=1),
+        classes=[ClasseInfo(nome="Ladino", nivel=1, primaria=True)],
+        atributos_base=Atributos(forca=0, destreza=4),
+    )
+    f.inventario.equipamentos = [
+        Item(nome="Adaga", tipo="Arma", equipado=True, atributo_ataque="des"),
+        Item(nome="Clava", tipo="Arma", equipado=True),
+    ]
+    f = atualizar_ficha(f)
+    adaga = [a for a in f.combate.ataques if a.nome == "Adaga"][0]
+    clava = [a for a in f.combate.ataques if a.nome == "Clava"][0]
+    assert adaga.teste == "Luta"
+    assert adaga.atributos_ataque_opcoes == ["for", "des"]
+    assert adaga.atributo_ataque_usado == "des"
+    assert adaga.bonus_ataque == "+4"
+    # Clava não foi afetada e continua usando FOR (+0)
+    assert clava.teste == "Luta"
+    assert clava.atributos_ataque_opcoes == []
+    assert clava.bonus_ataque == "+0"
+
+    # Acuidade com Arma libera FOR <-> DES para armas ágeis (ex.: Florete) e leves (ex.: Espada curta)
+    f2 = Personagem(
+        cabecalho=Cabecalho(nome="DuelistaTeste", raca="Humano", nivel_total=1),
+        classes=[ClasseInfo(nome="Bucaneiro", nivel=1, primaria=True)],
+        atributos_base=Atributos(forca=0, destreza=3),
+        habilidades=[Habilidade(nome="Acuidade com Arma", tipo="Poder Geral (Combate)")],
+    )
+    f2.inventario.equipamentos = [Item(nome="Florete", tipo="Arma", equipado=True, atributo_ataque="des")]
+    f2 = atualizar_ficha(f2)
+    florete = [a for a in f2.combate.ataques if a.nome == "Florete"][0]
+    assert florete.teste == "Luta"
+    assert florete.atributos_ataque_opcoes == ["for", "des"]
+    assert florete.atributo_ataque_usado == "des"
+    assert florete.bonus_ataque == "+3"
+
