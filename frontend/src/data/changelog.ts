@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.9.0',
+        data: '04/12/2026',
+        destaque: 'Retrato do Personagem (com Zoom/Enquadramento), Anotações na Ficha & Redesign Dinâmico do ODT',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Retrato do Personagem com Zoom e Enquadramento',
+                detalhe: 'Clique no retrato no cabeçalho da Ficha para fazer upload ou colar URL, arrastar a foto, ajustar zoom (1×–3×) e posição — exibido na Ficha, na Home e embutido no .odt.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Card de Anotações de Sessão na Aba Principal da Ficha',
+                detalhe: 'Espaço expansível logo abaixo de Grimório/Equipamentos sincronizado com a aba Descrição, salvo automaticamente e exportado no ODT/PDF.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Ficha .odt Redesenhada e Dinâmica (Tema Tormenta20)',
+                detalhe: 'Banner hero carmesim/dourado com retrato embutido, cards PV/PM/Defesa em destaque, Perícias em 2 colunas compactas, Encantos/Melhorias nos itens, Grimório só para conjuradores e quadro pautado de Anotações.',
+            },
+        ],
+    },
+    {
         versao: 'v2.8.1',
         data: '04/12/2026',
         destaque: 'Controle de Livros na Ficha, Filtro de Suplementos em Poderes/Magias & Correções do Wizard',
