@@ -4,6 +4,7 @@ import type { Habilidade } from '../../../types';
 import { PowerSelectorModal } from '../../PowerSelectorModal';
 import { EscolhasDinamicasPanel } from '../../EscolhasDinamicasPanel';
 import { T20Icon } from '../../T20Icon';
+import { entidadePermitidaPorSuplementos } from '../../../utils/suplementos';
 
 const FONT_BODY = "'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
@@ -71,7 +72,10 @@ export function StepPoderes({
 
     const deusNome = ficha.cabecalho.deus || '';
     const infoDeus = dadosDeuses[deusNome];
-    const poderesDeus: string[] = Array.isArray(infoDeus?.poderes) ? infoDeus.poderes : [];
+    const poderesDeus: string[] = (Array.isArray(infoDeus?.poderes) ? infoDeus.poderes : []).filter(
+        (nome: string) =>
+            entidadePermitidaPorSuplementos(dadosPoderesConcedidos?.[nome]?.fonte, ficha.suplementos_ativos),
+    );
     const ehDeusMenor = Boolean(infoDeus?.menor || infoDeus?.fonte === 'Guia de Deuses Menores');
     const ehDevotoEspecial =
         CLASSES_DOIS_CONCEDIDOS.has(classeNome) || (Boolean(classeBase) && CLASSES_DOIS_CONCEDIDOS.has(classeBase));
@@ -101,7 +105,12 @@ export function StepPoderes({
         const daClasse = Object.values(dadosHabilidadesClasse || {})
             .filter((h: any) => {
                 const mesmaClasse = h.classe === classeNome || (classeBase && h.classe === classeBase);
-                return mesmaClasse && h.tipo && h.tipo.includes('Poder de');
+                return (
+                    mesmaClasse &&
+                    h.tipo &&
+                    h.tipo.includes('Poder de') &&
+                    entidadePermitidaPorSuplementos(h.fonte, ficha.suplementos_ativos)
+                );
             })
             .filter((h: any) => {
                 if (vistos.has(h.nome)) return false;
@@ -112,11 +121,13 @@ export function StepPoderes({
                 nome: h.nome,
                 tipo: h.tipo,
                 categoria: h.classe,
+                fonte: h.fonte,
                 descricao: h.descricao,
                 requisitos: h.requisitos || [],
             }));
         const gerais = (listaPoderes || []).filter((p: any) => {
             if (!p?.nome || vistos.has(p.nome)) return false;
+            if (!entidadePermitidaPorSuplementos(p.fonte, ficha.suplementos_ativos)) return false;
             if (p.is_general !== undefined) return p.is_general === true;
             const t = String(p.tipo || p.categoria || '');
             if (t.includes('Racial') || t.includes('Raça') || t.includes('Concedido') || t.includes('Origem') || t.includes('Classe') || t.includes('Poder de')) {
@@ -126,7 +137,7 @@ export function StepPoderes({
         });
         gerais.forEach((p: any) => vistos.add(p.nome));
         return [...daClasse, ...gerais];
-    }, [dadosHabilidadesClasse, classeNome, classeBase, listaPoderes]);
+    }, [dadosHabilidadesClasse, classeNome, classeBase, listaPoderes, ficha.suplementos_ativos]);
 
     const handleToggleBeneficioOrigem = (beneficio: string) => {
         const jaTem = escolhasOrigem.includes(beneficio);

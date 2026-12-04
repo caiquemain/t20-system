@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { Magia } from '../types';
 import { getSchoolColor, getCircleColor, getTypeColor } from '../utils/magicUtils';
 import { T20Icon } from './T20Icon';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface GrimorioModalProps {
@@ -98,6 +99,7 @@ export const GrimorioModal: React.FC<GrimorioModalProps> = ({
 
     const todasMagias = Object.values(dadosMagias);
     const magiasFiltradas = todasMagias.filter(m => {
+        if (!entidadePermitidaPorSuplementos((m as any).fonte, ficha?.suplementos_ativos)) return false;
         const matchNome = m.nome.toLowerCase().includes(busca.toLowerCase());
         const matchCirculo = filtroCirculo === 'todos' || m.circulo === filtroCirculo;
         const tipoAtual = m.tipo || 'Universal';

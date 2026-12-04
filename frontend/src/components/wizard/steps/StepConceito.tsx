@@ -4,8 +4,8 @@ import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
 import { formatarTooltipOrigem } from '../../../utils/origemTooltip';
+import { SeletorSuplementos } from '../../SeletorSuplementos';
 import {
-    SUPLEMENTOS_OFICIAIS,
     TODOS_SUPLEMENTOS_IDS,
     entidadePermitidaPorSuplementos,
 } from '../../../utils/suplementos';
@@ -19,15 +19,6 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     const suplementosAtivos = (ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0)
         ? ficha.suplementos_ativos
         : TODOS_SUPLEMENTOS_IDS;
-
-    const toggleSuplemento = (id: string) => {
-        if (id === 'T20 JdA') return;
-        const existe = suplementosAtivos.includes(id);
-        const novos = existe
-            ? suplementosAtivos.filter(s => s !== id)
-            : [...suplementosAtivos, id];
-        updateFicha({ suplementos_ativos: novos }, true);
-    };
 
     const deusesLivres = (ficha.regras_opcionais_ativas || []).includes(REGRA_DEUSES_LIVRES);
     const alternarDeusesLivres = (ativo: boolean) => {
@@ -83,49 +74,11 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
             </p>
 
             {/* Toggle de Livros / Suplementos Ativos na Ficha */}
-            <div style={{
-                maxWidth: 700,
-                marginBottom: 20,
-                padding: '12px 14px',
-                background: 'rgba(22, 24, 41, 0.7)',
-                border: '1px solid #32385a',
-                borderRadius: 10,
-                fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-                textTransform: 'none',
-            }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: 8, fontWeight: 600, letterSpacing: '0.03em' }}>
-                    LIVROS PERMITIDOS NA FICHA
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {SUPLEMENTOS_OFICIAIS.map(sup => {
-                        const ativo = suplementosAtivos.includes(sup.id);
-                        return (
-                            <button
-                                key={sup.id}
-                                type="button"
-                                disabled={sup.basico}
-                                onClick={() => toggleSuplemento(sup.id)}
-                                style={{
-                                    fontSize: '0.76rem',
-                                    padding: '4px 10px',
-                                    borderRadius: 999,
-                                    cursor: sup.basico ? 'default' : 'pointer',
-                                    border: `1px solid ${ativo ? sup.cor : '#334155'}`,
-                                    background: ativo ? `${sup.cor}38` : 'transparent',
-                                    color: ativo ? '#f8fafc' : '#64748b',
-                                    fontWeight: ativo ? 700 : 500,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    opacity: sup.basico ? 0.9 : 1,
-                                }}
-                            >
-                                {ativo && <T20Icon name="check" size={11} color="#ffd700" />}
-                                {sup.sigla}
-                            </button>
-                        );
-                    })}
-                </div>
+            <div style={{ maxWidth: 700, marginBottom: 20 }}>
+                <SeletorSuplementos
+                    suplementosAtivos={ficha.suplementos_ativos}
+                    onChange={(novos) => updateFicha({ suplementos_ativos: novos }, true)}
+                />
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: 700 }}>

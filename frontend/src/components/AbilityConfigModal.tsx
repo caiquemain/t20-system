@@ -4,6 +4,7 @@ import { RacialAbilityRow } from './RacialAbilityRow'; // Importação limpa
 import { T20Icon } from './T20Icon';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { EscolhasDinamicasPanel } from './EscolhasDinamicasPanel';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 
 interface AbilityConfigModalProps {
     isOpen: boolean;
@@ -152,6 +153,7 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
     const poderesDoDeus = infoDeus ? infoDeus.poderes : [];
 
     const nomesPoderesDisponiveis = listaPoderesGerais.filter((p: any) => {
+        if (!entidadePermitidaPorSuplementos(p.fonte, ficha.suplementos_ativos)) return false;
         if (p.is_general) return true;
         const t = (p.tipo || p.categoria || "").toString();
         if (p.is_general === undefined) {
@@ -167,7 +169,12 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
 
     // [LOTE 1-UI] Poderes da classe atual entram na lista de seleção
     const nomesPoderesClasse = Object.values(dadosHabilidadesClasse || {})
-        .filter((h: any) => h.classe === classeAtual && (h.tipo || "").includes("Poder de") && (h.nivel ?? 2) <= nivelAtual)
+        .filter((h: any) =>
+            h.classe === classeAtual &&
+            (h.tipo || "").includes("Poder de") &&
+            (h.nivel ?? 2) <= nivelAtual &&
+            entidadePermitidaPorSuplementos(h.fonte, ficha.suplementos_ativos),
+        )
         .map((h: any) => h.nome);
 
     // Poderes de Distinções admitidas entram nos slots de nível a partir do 5º nível (regra oficial)

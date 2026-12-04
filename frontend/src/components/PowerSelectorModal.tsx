@@ -4,6 +4,7 @@ import { PowerListItem } from './PowerListItem';
 import { validarTodosRequisitos } from '../utils/validators';
 import type { Personagem } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 
 interface PowerSelectorModalProps {
     isOpen: boolean;
@@ -166,6 +167,7 @@ export const PowerSelectorModal: React.FC<PowerSelectorModalProps> = ({
                     idReal: nomeInput,
                     type: 'Poder',
                     categoria: catExibicao,
+                    fonte: poder.fonte,
                     // Passa a flag do backend adiante para o componente de lista, se necessário
                     isGeneral: poder.is_general,
                     descricao: poder.descricao || "Sem descrição disponível.",
@@ -188,9 +190,17 @@ export const PowerSelectorModal: React.FC<PowerSelectorModalProps> = ({
 
         // --- CONSTRUÇÃO DA LISTA ---
 
-        // CASO 1: Lista Restrita (Ex: Racial do Duende) - Aceita TUDO
+        // CASO 1: Lista Restrita (Ex: Racial do Duende, Nível no Wizard/Ficha)
         if (listaRestrita && listaRestrita.length > 0) {
-            itens = listaRestrita.map(formatarItem);
+            itens = listaRestrita.map(formatarItem).filter((item: any) => {
+                if (item.type === 'Magia') {
+                    return entidadePermitidaPorSuplementos(item.dadosCompletos?.fonte, ficha.suplementos_ativos);
+                }
+                if (item.type === 'Poder' && item.categoria !== 'Racial' && item.categoria !== 'Origem') {
+                    return entidadePermitidaPorSuplementos(item.fonte, ficha.suplementos_ativos);
+                }
+                return true;
+            });
         }
 
         // CASO 2: Lista Geral (Ex: Versátil, Nível 2)
@@ -204,8 +214,11 @@ export const PowerSelectorModal: React.FC<PowerSelectorModalProps> = ({
             }
 
             if (tipoEscolha === 'poder' || tipoEscolha === 'ambos') {
-                // FILTRO BASEADO NO BACKEND (Limpo e Correto)
+                // FILTRO BASEADO NO BACKEND (Limpo e Correto) + livros permitidos na ficha
                 const poderesPermitidos = listaPoderes.filter(p => {
+                    if (!entidadePermitidaPorSuplementos(p.fonte, ficha.suplementos_ativos)) {
+                        return false;
+                    }
                     // Se o backend diz que é geral, acreditamos. 
                     // Se a propriedade não existir (API antiga), usamos fallback da string.
                     if (p.is_general !== undefined) {
