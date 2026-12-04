@@ -269,3 +269,21 @@ def test_atributo_ataque_por_arma_adaga_e_acuidade():
     assert florete.atributo_ataque_usado == "des"
     assert florete.bonus_ataque == "+3"
 
+    # Arma Mágica (T20 JdA p.176): libera atributo-chave de magias (ex.: CAR p/ Feiticeiro) na arma empunhada
+    from src.models import Magia
+    f3 = Personagem(
+        cabecalho=Cabecalho(nome="FeiticeiroTeste", raca="Humano", nivel_total=1),
+        classes=[ClasseInfo(nome="Arcanista", nivel=1, primaria=True, subclasse="Feiticeiro")],
+        atributos_base=Atributos(forca=0, carisma=5),
+    )
+    f3.combate.magias = [Magia(nome="Arma Mágica", circulo=1, escola="Transmutação", custo_pm=1, atributo_chave="carisma")]
+    f3.inventario.equipamentos = [Item(nome="Bordão", tipo="Arma", equipado=True, atributo_ataque="car")]
+    f3 = atualizar_ficha(f3)
+    bordao = [a for a in f3.combate.ataques if a.nome == "Bordão"][0]
+    assert bordao.teste == "Luta"
+    assert bordao.atributos_ataque_opcoes == ["for", "car"]
+    assert bordao.atributo_ataque_usado == "car"
+    assert bordao.bonus_ataque == "+5"
+    assert "Arma Mágica (CAR no ataque)" in (bordao.especial or "")
+
+

@@ -380,12 +380,30 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         # - Acuidade com Arma (p.124): armas corpo a corpo leves ou ágeis podem usar DES
         # - Armeiro / Balística (Inventor p.68-69): pode usar INT
         # - Tradição de Ayrelynn (Heróis): armas de fogo podem usar SAB
+        # - Arma Mágica (T20 JdA p.176): pode usar atributo-chave de magias nos testes de ataque
         attr_base_teste = "for" if teste == "Luta" else ("car" if teste == "Atuação" else "des")
         opcoes_attr: List[str] = [attr_base_teste]
         tem_acuidade = any((h.nome or "") == "Acuidade com Arma" for h in ficha.habilidades)
         tem_armeiro = any((h.efeitos or {}).get("armeiro_int_corpo_a_corpo") for h in ficha.habilidades)
         tem_balistica = any((h.efeitos or {}).get("balistica_int_distancia") for h in ficha.habilidades)
         tem_ayrelynn = any((h.nome or "") == "Tradição de Ayrelynn" for h in ficha.habilidades)
+
+        magia_arma_magica = next(
+            (m for m in (getattr(ficha.combate, "magias", None) or []) if (getattr(m, "nome", "") or "").strip().lower() == "arma mágica"),
+            None,
+        )
+        buff_arma_magica = any(
+            "arma mágica" in (getattr(b, "origem", "") or getattr(b, "nome", "") or "").strip().lower()
+            for b in (getattr(ficha.status, "buffs", None) or [])
+        )
+        attr_arma_magica: Optional[str] = None
+        if magia_arma_magica or buff_arma_magica:
+            raw_am = (getattr(magia_arma_magica, "atributo_chave", None) or "").strip().lower()
+            if not raw_am:
+                from .custo_magia import obter_atributo_chave_magia
+                raw_am = (obter_atributo_chave_magia(ficha) or "").strip().lower()
+            if raw_am:
+                attr_arma_magica = raw_am[:3]
 
         if teste == "Luta":
             if cat.get("destreza_no_ataque") or (tem_acuidade and eh_leve_ou_agil):
@@ -398,6 +416,9 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 opcoes_attr.append("int")
             if tem_ayrelynn and categoria_arma == "Fogo" and "sab" not in opcoes_attr:
                 opcoes_attr.append("sab")
+
+        if attr_arma_magica and attr_arma_magica in ("int", "sab", "car") and attr_arma_magica not in opcoes_attr:
+            opcoes_attr.append(attr_arma_magica)
 
         attr_esc_item = (getattr(item, "atributo_ataque", None) or "").strip().lower()[:3]
         attr_usado = attr_esc_item if attr_esc_item in opcoes_attr else attr_base_teste
@@ -414,6 +435,11 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
             if teste == "Luta" and attr_usado == "des":
                 especial.append("Acuidade com Arma (DES ataque/dano)" if tem_acuidade and eh_leve_ou_agil else f"{item.nome} (DES no ataque)")
+            elif attr_arma_magica and attr_usado == attr_arma_magica and not (
+                (attr_usado == "int" and ((teste == "Luta" and tem_armeiro) or (teste == "Pontaria" and tem_balistica)))
+                or (attr_usado == "sab" and teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
+            ):
+                especial.append(f"Arma Mágica ({attr_usado.upper()} no ataque)")
             elif attr_usado == "int":
                 especial.append("Armeiro (INT no ataque)" if teste == "Luta" else "Balística (INT no ataque)")
             elif attr_usado == "sab":
