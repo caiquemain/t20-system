@@ -58,18 +58,22 @@ function calcularPendencias(ficha: Personagem): PendenciaItem[] {
         });
     }
 
-    // 2. Magias conhecidas
+    // 2. Magias conhecidas (ignora magias bônus de habilidades/raça como Tatuagem Mística)
     const limiteMagias = ficha.combate?.limite_magias || 0;
-    const magiasAtuais = (ficha.combate?.magias || []).length;
+    const magiasLista = ficha.combate?.magias || [];
+    const magiasManuais = magiasLista.filter(m => !String((m as any).fonte || '').startsWith('Habilidade:'));
+    const magiasBonus = magiasLista.length - magiasManuais.length;
+    const magiasAtuais = magiasManuais.length;
     if (limiteMagias > 0) {
         const faltamMag = Math.max(0, limiteMagias - magiasAtuais);
+        const sufixoBonus = magiasBonus > 0 ? ` + ${magiasBonus} bônus` : '';
         lista.push({
             id: 'magias',
-            titulo: `Magias Conhecidas (${magiasAtuais}/${limiteMagias})`,
+            titulo: `Magias Conhecidas (${magiasAtuais}/${limiteMagias}${sufixoBonus})`,
             detalhe:
                 faltamMag > 0
                     ? `Você pode aprender mais ${faltamMag} magia(s) até o ${ficha.combate?.circulo_maximo || 1}º círculo.`
-                    : `Grimório completo para o nível ${nivelTotal} (${magiasAtuais}/${limiteMagias}).`,
+                    : `Grimório completo para o nível ${nivelTotal} (${magiasAtuais}/${limiteMagias}${sufixoBonus}).`,
             acaoLabel: 'Abrir Grimório',
             acao: 'magias',
             resolvido: faltamMag === 0,

@@ -115,7 +115,17 @@ export function StepPoderes({
                 descricao: h.descricao,
                 requisitos: h.requisitos || [],
             }));
-        return [...daClasse, ...(listaPoderes || [])];
+        const gerais = (listaPoderes || []).filter((p: any) => {
+            if (!p?.nome || vistos.has(p.nome)) return false;
+            if (p.is_general !== undefined) return p.is_general === true;
+            const t = String(p.tipo || p.categoria || '');
+            if (t.includes('Racial') || t.includes('Raça') || t.includes('Concedido') || t.includes('Origem') || t.includes('Classe') || t.includes('Poder de')) {
+                return false;
+            }
+            return true;
+        });
+        gerais.forEach((p: any) => vistos.add(p.nome));
+        return [...daClasse, ...gerais];
     }, [dadosHabilidadesClasse, classeNome, classeBase, listaPoderes]);
 
     const handleToggleBeneficioOrigem = (beneficio: string) => {
@@ -405,6 +415,7 @@ export function StepPoderes({
                 onSelect={handleSelectPoderNivel}
                 ficha={ficha}
                 listaPoderes={poderesDisponiveisModal}
+                listaRestrita={poderesDisponiveisModal.map(p => p.nome)}
                 listaPericias={listaTodasPericias}
                 dadosMagias={dadosMagias}
                 dadosHabilidades={dadosHabilidades}

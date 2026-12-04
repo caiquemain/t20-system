@@ -13,6 +13,8 @@ export function StepMagias({ ficha, updateFicha, dadosMagias }: WizardStepProps)
     const [viewSpell, setViewSpell] = useState<Magia | null>(null);
 
     const magias = ficha.combate?.magias || [];
+    const magiasManuais = magias.filter(m => !String((m as any).fonte || '').startsWith('Habilidade:'));
+    const magiasBonus = magias.length - magiasManuais.length;
     const circuloMaximo = Number((ficha.combate as any)?.circulo_maximo || 0);
     const limiteMagias = (ficha.combate as any)?.limite_magias ?? null;
     const cdMagias = ficha.combate?.cd_magias ?? 10;
@@ -75,7 +77,12 @@ export function StepMagias({ ficha, updateFicha, dadosMagias }: WizardStepProps)
                     <div style={{ background: '#1a1d2e', border: '1px solid #32385a', borderRadius: 8, padding: '10px 14px' }}>
                         <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase' }}>Magias Conhecidas</div>
                         <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffd700' }}>
-                            {magias.length}{limiteMagias ? ` / ${limiteMagias}` : ''}
+                            {magiasManuais.length}{limiteMagias ? ` / ${limiteMagias}` : ''}
+                            {magiasBonus > 0 && (
+                                <span style={{ fontSize: '0.8rem', color: '#ce93d8', fontWeight: 500, marginLeft: 6 }}>
+                                    (+{magiasBonus} bônus)
+                                </span>
+                            )}
                         </div>
                     </div>
                     <div style={{ background: '#1a1d2e', border: '1px solid #32385a', borderRadius: 8, padding: '10px 14px' }}>
