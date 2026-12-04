@@ -431,21 +431,52 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             delta_attr_arma = mod_atributo(ficha, attr_usado) - mod_atributo(ficha, attr_pericia_atual)
 
         bonus_atq_item = bonus_pericia_atq + delta_attr_arma
+        origem_troca_attr = ""
         if attr_usado != attr_base_teste:
-            atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
             if teste == "Luta" and attr_usado == "des":
+                origem_troca_attr = "Acuidade com Arma" if (tem_acuidade and eh_leve_ou_agil) else item.nome
                 especial.append("Acuidade com Arma (DES ataque/dano)" if tem_acuidade and eh_leve_ou_agil else f"{item.nome} (DES no ataque)")
             elif attr_arma_magica and attr_usado == attr_arma_magica and not (
                 (attr_usado == "int" and ((teste == "Luta" and tem_armeiro) or (teste == "Pontaria" and tem_balistica)))
                 or (attr_usado == "sab" and teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
             ):
+                origem_troca_attr = "Arma Mágica"
                 especial.append(f"Arma Mágica ({attr_usado.upper()} no ataque)")
             elif attr_usado == "int":
+                origem_troca_attr = "Armeiro" if teste == "Luta" else "Balística"
                 especial.append("Armeiro (INT no ataque)" if teste == "Luta" else "Balística (INT no ataque)")
             elif attr_usado == "sab":
+                origem_troca_attr = "Tradição de Ayrelynn"
                 especial.append("Tradição de Ayrelynn (SAB no ataque)")
+
+        # Detalhamento completo no tooltip de ataque (mesma transparência das perícias)
+        atq_fontes: List[str] = []
+        calc_pericia = getattr(pericia_obj, "calculo", None) if pericia_obj else None
+        fontes_pericia = getattr(calc_pericia, "fontes", None) or []
+        if fontes_pericia:
+            substituiu_attr = False
+            for fp in fontes_pericia:
+                cat_fp = (getattr(fp, "categoria", "") or "").strip().lower()
+                nome_fp = getattr(fp, "fonte", "") or ""
+                val_fp = int(getattr(fp, "valor", 0) or 0)
+                if attr_usado != attr_base_teste and not substituiu_attr and (
+                    cat_fp == "atributo" or nome_fp.lower().startswith("atributo:")
+                ):
+                    mod_u = mod_atributo(ficha, attr_usado)
+                    rotulo_attr = f"Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"Atributo: {attr_usado.upper()}"
+                    atq_fontes.append(f"{rotulo_attr}: {mod_u:+d}")
+                    substituiu_attr = True
+                elif val_fp != 0 or cat_fp == "atributo":
+                    atq_fontes.append(f"{nome_fp}: {val_fp:+d}")
+            if attr_usado != attr_base_teste and not substituiu_attr:
+                mod_u = mod_atributo(ficha, attr_usado)
+                rotulo_attr = f"Atributo: {attr_usado.upper()} ({origem_troca_attr})" if origem_troca_attr else f"Atributo: {attr_usado.upper()}"
+                atq_fontes.insert(0, f"{rotulo_attr}: {mod_u:+d}")
         else:
-            atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
+            if attr_usado != attr_base_teste:
+                atq_fontes = [f"{teste} ({attr_usado.upper()}): {bonus_atq_item:+d}"]
+            else:
+                atq_fontes = [f"{teste}: {bonus_pericia_atq:+d}"]
 
         # Bônus específico da arma (ex.: Tradição de Heredrimm, Foco em Arma)
         ba_mapa = getattr(ficha.combate, "bonus_ataque_arma", None) or {}
