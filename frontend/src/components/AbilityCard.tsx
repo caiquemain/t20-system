@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { DesejosButton } from './DesejosButton';
 import { T20Icon, type IconName } from './T20Icon';
 import type { Habilidade } from '../types';
@@ -17,9 +17,11 @@ interface AbilityCardProps {
     updateFicha?: (data: any, salvarAgora?: boolean) => void;
     magiasConhecidas?: string[];
     condicoesAtivas?: string[];
+    onTrocarPoder?: (poderAntigo: string) => void;
 }
 
-export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmAtual, onAtivar, updateFicha, magiasConhecidas = [], condicoesAtivas = [] }) => {
+export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmAtual, onAtivar, updateFicha, magiasConhecidas = [], condicoesAtivas = [], onTrocarPoder }) => {
+    const [poderAlmaSelecionado, setPoderAlmaSelecionado] = useState<string>('');
     const ativavel = habilidade.efeitos?.habilidade_ativavel;
     const podePagar = ativavel ? pmAtual >= ativavel.custo : false;
 
@@ -129,7 +131,7 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
         return chave.replace(/_/g, ' ');
     };
     const chavesEscolha = Object.keys(escolhas).filter(chave => {
-        if (chave === 'magias_versiculario' || chave === 'magias_aspecto_primavera') return false;
+        if (chave === 'magias_versiculario' || chave === 'magias_aspecto_primavera' || chave === 'trocas_alma_mudanca') return false;
         if (ehSeletorUnico && (chave === 'magia' || chave === 'magia_escolhida' || chave === 'foco_magia')) return false;
         // Gatilhos de escolha nunca são escolhas reais — EXCETO quando o
         // gatilho é numérico (quantidade) e o valor salvo é string
@@ -317,6 +319,186 @@ export const AbilityCard: React.FC<AbilityCardProps> = ({ habilidade, ficha, pmA
                         }}
                     />
                 )}
+                {habilidade.nome === "Alma de Mudança" && ficha && updateFicha && (() => {
+                    const limiteTrocas = Math.max(0, Number(ficha.atributos?.sabedoria ?? 0));
+                    const trocas: Array<{ antigo: string; novo: string; backup?: any }> = Array.isArray((escolhas as any).trocas_alma_mudanca)
+                        ? (escolhas as any).trocas_alma_mudanca
+                        : [];
+                    const todasHabs: any[] = (habilidade as any)._ficha_habilidades || ficha.habilidades || [];
+                    const poderesTrocaveis: string[] = Array.from(new Set(
+                        todasHabs
+                            .filter((h: any) => {
+                                if (!h?.nome || h.nome === 'Alma de Mudança') return false;
+                                const t = String(h.tipo || '').toLowerCase();
+                                return t.includes('poder');
+                            })
+                            .map((h: any) => String(h.nome))
+                    ));
+                    const poderAlvo = poderAlmaSelecionado && poderesTrocaveis.includes(poderAlmaSelecionado)
+                        ? poderAlmaSelecionado
+                        : (poderesTrocaveis[0] || '');
+                    const podeTrocar = limiteTrocas > 0 && trocas.length < limiteTrocas && Boolean(poderAlvo) && Boolean(onTrocarPoder);
+
+                    const desfazerTroca = (idxTroca: number) => {
+                        const troca = trocas[idxTroca];
+                        if (!troca) return;
+                        const novasHabs = [...todasHabs];
+                        const idxNovo = novasHabs.findIndex((h: any) => h.nome === troca.novo);
+                        if (idxNovo >= 0 && troca.backup) {
+                            novasHabs[idxNovo] = troca.backup;
+                        }
+                        const idxAlma = novasHabs.findIndex((h: any) => h.nome === 'Alma de Mudança');
+                        if (idxAlma >= 0) {
+                            const escAtual = { ...(novasHabs[idxAlma].escolhas_aplicadas || {}) };
+                            escAtual.trocas_alma_mudanca = trocas.filter((_, i) => i !== idxTroca);
+                            novasHabs[idxAlma] = { ...novasHabs[idxAlma], escolhas_aplicadas: escAtual };
+                        }
+                        updateFicha({ habilidades: novasHabs }, true);
+                    };
+
+                    const novaAventura = () => {
+                        const novasHabs = todasHabs.map((h: any) => {
+                            if (h.nome !== 'Alma de Mudança') return h;
+                            const escAtual = { ...(h.escolhas_aplicadas || {}) };
+                            escAtual.trocas_alma_mudanca = [];
+                            return { ...h, escolhas_aplicadas: escAtual };
+                        });
+                        updateFicha({ habilidades: novasHabs }, true);
+                    };
+
+                    return (
+                        <div style={{ marginTop: 12, padding: 10, background: 'rgba(255, 193, 7, 0.08)', border: '1px solid rgba(255, 193, 7, 0.35)', borderRadius: 6 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: '0.78rem' }}>
+                                <span style={{ color: '#ffd54f', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                    <T20Icon name="refresh" size={13} color="#ffd54f" />
+                                    Trocas nesta aventura (Sabedoria)
+                                </span>
+                                <span style={{ color: trocas.length >= limiteTrocas ? '#81c784' : '#ffd54f', fontWeight: 700 }}>
+                                    {trocas.length} / {limiteTrocas}
+                                </span>
+                            </div>
+
+                            {limiteTrocas === 0 ? (
+                                <span style={{ fontSize: '0.78rem', color: '#888' }}>
+                                    Requer Sabedoria 1 ou maior para trocar poderes nesta aventura.
+                                </span>
+                            ) : poderesTrocaveis.length === 0 ? (
+                                <span style={{ fontSize: '0.78rem', color: '#888' }}>
+                                    Nenhum outro poder disponível na ficha para trocar.
+                                </span>
+                            ) : (
+                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <select
+                                        value={poderAlvo}
+                                        onChange={(e) => setPoderAlmaSelecionado(e.target.value)}
+                                        disabled={trocas.length >= limiteTrocas}
+                                        style={{
+                                            flex: '1 1 180px',
+                                            background: '#242428',
+                                            color: '#e0e0e0',
+                                            border: '1px solid #444',
+                                            borderRadius: 5,
+                                            padding: '5px 8px',
+                                            fontSize: '0.8rem',
+                                        }}
+                                    >
+                                        {poderesTrocaveis.map(nomeP => (
+                                            <option key={nomeP} value={nomeP}>{nomeP}</option>
+                                        ))}
+                                    </select>
+                                    <button
+                                        type="button"
+                                        disabled={!podeTrocar}
+                                        onClick={() => poderAlvo && onTrocarPoder && onTrocarPoder(poderAlvo)}
+                                        style={{
+                                            padding: '5px 10px',
+                                            borderRadius: 5,
+                                            fontSize: '0.78rem',
+                                            fontWeight: 700,
+                                            border: podeTrocar ? '1px solid #ffd54f' : '1px solid #444',
+                                            background: podeTrocar ? 'rgba(255, 193, 7, 0.2)' : '#242428',
+                                            color: podeTrocar ? '#ffe082' : '#666',
+                                            cursor: podeTrocar ? 'pointer' : 'not-allowed',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 5,
+                                        }}
+                                    >
+                                        <T20Icon name="refresh" size={12} color={podeTrocar ? '#ffe082' : '#666'} />
+                                        Trocar Poder
+                                    </button>
+                                </div>
+                            )}
+
+                            {trocas.length > 0 && (
+                                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                    {trocas.map((t, idx) => (
+                                        <div
+                                            key={`${t.antigo}-${t.novo}-${idx}`}
+                                            style={{
+                                                display: 'flex',
+                                                justifyContent: 'space-between',
+                                                alignItems: 'center',
+                                                gap: 8,
+                                                padding: '4px 8px',
+                                                background: 'rgba(0, 0, 0, 0.25)',
+                                                borderRadius: 4,
+                                                fontSize: '0.76rem',
+                                            }}
+                                        >
+                                            <span style={{ color: '#ddd', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                                <span style={{ color: '#999', textDecoration: 'line-through' }}>{t.antigo}</span>
+                                                <T20Icon name="avancar" size={11} color="#ffd54f" />
+                                                <strong style={{ color: '#ffe082' }}>{t.novo}</strong>
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => desfazerTroca(idx)}
+                                                title="Restaurar o poder original"
+                                                style={{
+                                                    padding: '2px 7px',
+                                                    borderRadius: 4,
+                                                    fontSize: '0.72rem',
+                                                    border: '1px solid #555',
+                                                    background: 'transparent',
+                                                    color: '#ccc',
+                                                    cursor: 'pointer',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 4,
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <T20Icon name="voltar" size={11} /> Desfazer
+                                            </button>
+                                        </div>
+                                    ))}
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                                        <button
+                                            type="button"
+                                            onClick={novaAventura}
+                                            title="Zera o contador de trocas para uma nova aventura (mantém os poderes atuais)"
+                                            style={{
+                                                padding: '3px 8px',
+                                                borderRadius: 4,
+                                                fontSize: '0.72rem',
+                                                border: '1px solid rgba(255, 213, 79, 0.4)',
+                                                background: 'transparent',
+                                                color: '#ffd54f',
+                                                cursor: 'pointer',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: 4,
+                                            }}
+                                        >
+                                            <T20Icon name="efeito" size={11} color="#ffd54f" /> Nova aventura (resetar contador)
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
             </div>
             {ativavel && (
                 <div style={{ padding: '10px 15px', background: '#1a1a1a', borderTop: '1px solid #333', display: 'flex', justifyContent: 'flex-end' }}>

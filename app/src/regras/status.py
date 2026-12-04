@@ -78,7 +78,7 @@ def calcular_pv_pm(ficha: Personagem):
         if n > 0:
             d = DADOS_CLASSES.get(c.nome or "", {})
             pv_calc.adicionar_bonus(
-                fonte=f"Classe: {c.nome} ({n} nível{'is' if n > 1 else ''})",
+                fonte=f"Classe: {c.nome} ({n} {'níveis' if n > 1 else 'nível'})",
                 categoria="Classe",
                 valor=n * (d.get("pv_nivel", 5) + mod_pv)
             )
@@ -126,7 +126,7 @@ def calcular_pv_pm(ficha: Personagem):
         if n > 0:
             d = DADOS_CLASSES.get(c.nome or "", {})
             pm_calc.adicionar_bonus(
-                fonte=f"Classe: {c.nome} ({n} nível{'is' if n > 1 else ''})",
+                fonte=f"Classe: {c.nome} ({n} {'níveis' if n > 1 else 'nível'})",
                 categoria="Classe",
                 valor=n * d.get("pm_nivel", 5)
             )
