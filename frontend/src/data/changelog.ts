@@ -36,6 +36,11 @@ export const CHANGELOG: VersaoChangelog[] = [
             },
             {
                 tipo: 'correcao',
+                titulo: 'Tooltips flutuantes não ficam mais presos na tela (#28)',
+                detalhe: 'Tooltips de equipamentos, chips e magias agora fecham automaticamente ao clicar, fechar modais, rolar a página, pressionar Esc ou trocar de janela.',
+            },
+            {
+                tipo: 'correcao',
                 titulo: 'Poderes de Classe no Wizard & Pacote Firefox pronto para Mozilla AMO',
                 detalhe: 'Corrigida a listagem da categoria Classe no seletor Poder de Nível do Wizard e ajustado manifest.firefox.json com 0 erros e 0 alertas na validação da Mozilla.',
             },
