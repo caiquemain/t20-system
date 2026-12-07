@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { T20Icon } from './T20Icon';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import {
+    ROLL20_BRIDGE_FIREFOX_AMO_URL,
     ROLL20_BRIDGE_FIREFOX_ZIP_URL,
     ROLL20_BRIDGE_VERSION,
     ROLL20_BRIDGE_ZIP_URL,
@@ -66,30 +67,20 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
     const zipUrl = isFirefox ? ROLL20_BRIDGE_FIREFOX_ZIP_URL : ROLL20_BRIDGE_ZIP_URL;
     const zipFilename = isFirefox ? 't20-roll20-bridge-firefox.zip' : 't20-roll20-bridge.zip';
     const atalhosUrl = isFirefox
-        ? ['about:debugging#/runtime/this-firefox']
+        ? []
         : ['chrome://extensions', 'edge://extensions'];
 
     const passos = isFirefox
         ? [
               {
                   num: '1',
-                  titulo: 'Baixe o pacote do Mozilla Firefox',
-                  detalhe: 'Clique no botão abaixo para baixar t20-roll20-bridge-firefox.zip (não precisa nem descompactar!).',
+                  titulo: 'Instale pela Loja Oficial do Firefox (Mozilla Add-ons)',
+                  detalhe: 'Clique no botão laranja acima para abrir a página oficial da extensão na Mozilla e clique em "Adicionar ao Firefox" (instalação permanente com atualizações automáticas).',
               },
               {
                   num: '2',
-                  titulo: 'Abra o painel de depuração do Firefox',
-                  detalhe: 'Copie e cole about:debugging#/runtime/this-firefox na barra de endereços do Firefox.',
-              },
-              {
-                  num: '3',
-                  titulo: 'Carregue o arquivo ZIP',
-                  detalhe: 'Clique em "Carregar extensão temporária…" e selecione diretamente o arquivo t20-roll20-bridge-firefox.zip (ou manifest.json se preferir extrair).',
-              },
-              {
-                  num: '4',
                   titulo: 'Recarregue o T20 System e o Roll20 (F5)',
-                  detalhe: 'Requer Firefox 128 ou superior. Aperte F5 aqui no T20 System e na aba do Roll20 para ativar o envio e o auto-desconto de PM.',
+                  detalhe: 'Após adicionar a extensão, aperte F5 aqui no T20 System e na aba do Roll20 para ativar o envio de fichas, o menu T20-Menu e o auto-desconto de PM.',
               },
           ]
         : [
@@ -206,58 +197,86 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                     })}
                 </div>
 
-                {/* Botão principal de download */}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
-                    <a
-                        href={zipUrl}
-                        download={zipFilename}
-                        style={{
-                            flex: 1,
-                            minWidth: 240,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 8,
-                            padding: '11px 16px',
-                            borderRadius: 6,
-                            background: isFirefox
-                                ? 'linear-gradient(135deg, #c2410c, #ea580c)'
-                                : 'linear-gradient(135deg, #7b1fa2, #9c27b0)',
-                            border: isFirefox ? '1px solid #fdba74' : '1px solid #ce93d8',
-                            color: '#fff',
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                            textDecoration: 'none',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <T20Icon name="roll20" size={16} color="#fff" />
-                        Baixar para {isFirefox ? 'Firefox' : 'Chrome / Edge'} ({zipFilename} — v{ROLL20_BRIDGE_VERSION})
-                    </a>
-                </div>
-
-                {/* Atalhos para copiar URL de extensões */}
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-                    {atalhosUrl.map((url) => (
-                        <button
-                            key={url}
-                            type="button"
-                            onClick={() => copiarTexto(url)}
+                {/* Botão principal de instalação / download */}
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: isFirefox ? 12 : 16 }}>
+                    {isFirefox ? (
+                        <a
+                            href={ROLL20_BRIDGE_FIREFOX_AMO_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             style={{
-                                padding: '5px 10px',
-                                borderRadius: 5,
-                                background: '#26262a',
-                                border: '1px solid #444',
-                                color: copiadoUrl === url ? '#81c784' : '#ccc',
-                                fontSize: '0.76rem',
+                                flex: 1,
+                                minWidth: 240,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                                padding: '11px 16px',
+                                borderRadius: 6,
+                                background: 'linear-gradient(135deg, #c2410c, #ea580c)',
+                                border: '1px solid #fdba74',
+                                color: '#fff',
+                                fontWeight: 700,
+                                fontSize: '0.9rem',
+                                textDecoration: 'none',
                                 cursor: 'pointer',
-                                fontFamily: 'monospace',
                             }}
                         >
-                            {copiadoUrl === url ? `Copiado: ${url}` : `Copiar ${url}`}
-                        </button>
-                    ))}
+                            <T20Icon name="roll20" size={16} color="#fff" />
+                            Instalar no Firefox — Loja Oficial Mozilla (v{ROLL20_BRIDGE_VERSION})
+                        </a>
+                    ) : (
+                        <a
+                            href={zipUrl}
+                            download={zipFilename}
+                            style={{
+                                flex: 1,
+                                minWidth: 240,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                                padding: '11px 16px',
+                                borderRadius: 6,
+                                background: 'linear-gradient(135deg, #7b1fa2, #9c27b0)',
+                                border: '1px solid #ce93d8',
+                                color: '#fff',
+                                fontWeight: 700,
+                                fontSize: '0.9rem',
+                                textDecoration: 'none',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <T20Icon name="roll20" size={16} color="#fff" />
+                            Baixar para Chrome / Edge ({zipFilename} — v{ROLL20_BRIDGE_VERSION})
+                        </a>
+                    )}
                 </div>
+
+                {/* Atalhos para copiar URL de extensões (Chromium) */}
+                {atalhosUrl.length > 0 && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                        {atalhosUrl.map((url) => (
+                            <button
+                                key={url}
+                                type="button"
+                                onClick={() => copiarTexto(url)}
+                                style={{
+                                    padding: '5px 10px',
+                                    borderRadius: 5,
+                                    background: '#26262a',
+                                    border: '1px solid #444',
+                                    color: copiadoUrl === url ? '#81c784' : '#ccc',
+                                    fontSize: '0.76rem',
+                                    cursor: 'pointer',
+                                    fontFamily: 'monospace',
+                                }}
+                            >
+                                {copiadoUrl === url ? `Copiado: ${url}` : `Copiar ${url}`}
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 {/* Passo a passo */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
@@ -300,6 +319,15 @@ export const Roll20InstallModal: React.FC<Roll20InstallModalProps> = ({
                         </div>
                     ))}
                 </div>
+
+                {isFirefox && (
+                    <div style={{ fontSize: '0.73rem', color: '#888', marginBottom: 10, textAlign: 'right' }}>
+                        Prefere instalação manual?{' '}
+                        <a href={zipUrl} download={zipFilename} style={{ color: '#fdba74', textDecoration: 'underline' }}>
+                            Baixar {zipFilename}
+                        </a>
+                    </div>
+                )}
 
                 <div style={{ fontSize: '0.76rem', color: '#999', background: 'rgba(255,255,255,0.03)', border: '1px solid #2f2f35', borderRadius: 6, padding: '8px 10px', marginBottom: 14 }}>
                     <strong style={{ color: '#ffd700' }}>Como enviar:</strong> abra sua mesa no Roll20, abra a ficha de personagem (sheet oficial <em>Tormenta20 JdA</em>) e clique no botão <strong>Roll20</strong> aqui na ficha do T20 System.

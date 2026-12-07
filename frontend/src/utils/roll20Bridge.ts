@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 export const ROLL20_BRIDGE_VERSION = '1.1.0';
 export const ROLL20_BRIDGE_ZIP_URL = '/t20-roll20-bridge.zip';
 export const ROLL20_BRIDGE_FIREFOX_ZIP_URL = '/t20-roll20-bridge-firefox.zip';
+export const ROLL20_BRIDGE_FIREFOX_AMO_URL = 'https://addons.mozilla.org/addon/t20-system-roll20-bridge/';
 
 function compararVersoes(a: string, b: string): number {
     const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
