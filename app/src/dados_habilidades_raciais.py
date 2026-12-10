@@ -45,13 +45,13 @@ DADOS_HABILIDADES_RACIAIS = {
         "efeitos": {
             "proficiencia_simples": [
                 "machadinha", "machado de batalha", "machado de guerra",
-                "machado anão", "machado táurico", "machado de haste",
+                "machado anão", "machado táurico", "machado de haste", "machado de lenha",
                 "martelo de guerra", "martelo leve", "martelo longo",
                 "marreta", "picareta"
             ],
             "bonus_ataque_arma": {
                 "machadinha": 2, "machado de batalha": 2, "machado de guerra": 2,
-                "machado anão": 2, "machado táurico": 2, "machado de haste": 2,
+                "machado anão": 2, "machado táurico": 2, "machado de haste": 2, "machado de lenha": 2,
                 "martelo de guerra": 2, "martelo leve": 2, "martelo longo": 2,
                 "marreta": 2, "picareta": 2
             }
@@ -1097,3 +1097,7 @@ DADOS_HABILIDADES_RACIAIS = {
 from .dados_habilidades_raciais_ameacas import DADOS_HABILIDADES_RACIAIS_AMEACAS
 
 DADOS_HABILIDADES_RACIAIS.update(DADOS_HABILIDADES_RACIAIS_AMEACAS)
+
+from .dados_habilidades_raciais_bestiario import DADOS_HABILIDADES_RACIAIS_BESTIARIO
+
+DADOS_HABILIDADES_RACIAIS.update(DADOS_HABILIDADES_RACIAIS_BESTIARIO)

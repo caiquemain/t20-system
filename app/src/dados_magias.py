@@ -4044,3 +4044,6 @@ DADOS_MAGIAS.update(DADOS_MAGIAS_HEROIS)
 from .dados_magias_deuses import DADOS_MAGIAS_DEUSES
 DADOS_MAGIAS.update(DADOS_MAGIAS_DEUSES)
 
+from .dados_conteudo_bestiario import DADOS_MAGIAS_BESTIARIO
+DADOS_MAGIAS.update(DADOS_MAGIAS_BESTIARIO)
+

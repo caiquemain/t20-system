@@ -2,6 +2,7 @@
 from src.dados_suplementos import (
     FONTE_AMEACAS,
     FONTE_ATLAS,
+    FONTE_BESTIARIO,
     FONTE_DEUSES,
     FONTE_HEROIS,
     FONTE_LIVRO_BASICO,
@@ -27,12 +28,13 @@ def test_catalogo_suplementos_oficial():
     sup = listar_suplementos()
     ids = [s["id"] for s in sup]
     assert ids == LIVROS_OFICIAIS
-    assert len(SUPLEMENTOS_CATALOGO) == 5
+    assert len(SUPLEMENTOS_CATALOGO) == 6
     assert FONTE_LIVRO_BASICO in ids
     assert FONTE_AMEACAS in ids
     assert FONTE_HEROIS in ids
     assert FONTE_DEUSES in ids
     assert FONTE_ATLAS in ids
+    assert FONTE_BESTIARIO in ids
 
 
 def test_modelos_retrocompativeis_suplementos():

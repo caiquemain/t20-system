@@ -12,7 +12,7 @@ interface RacialAttributeModalProps {
     escolhasAtuais: string[];
     onToggle: (key: string) => void;
     atributos: Record<string, number>; // Apenas para pegar as chaves (forca, destreza...)
-    infoRacaAtual: { attrs: Record<string, number>; escolhas_exceto?: string[] };
+    infoRacaAtual: { attrs: Record<string, number>; escolhas_exceto?: string[]; bonus_por_escolha?: number };
 }
 
 const MAPA_ATTR_KEY: Record<string, string> = {
@@ -29,6 +29,8 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
     if (!isOpen) return null;
 
     const exceto = new Set((infoRacaAtual.escolhas_exceto || []).map(x => x.toLowerCase()));
+    const bonusEscolha = infoRacaAtual.bonus_por_escolha || 1;
+    const excetoLabels = Array.from(exceto).map(x => x.toUpperCase()).join(', ');
 
     return (
         <div className="habilidades-panel-overlay">
@@ -42,7 +44,8 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
                 <hr />
 
                 <p style={{ color: '#ccc', margin: '15px 0' }}>
-                    Escolha <strong>{qtdEscolhas}</strong> atributo(s) diferente(s) para receber +1.
+                    Escolha <strong>{qtdEscolhas}</strong> atributo(s) diferente(s) para receber +{bonusEscolha}
+                    {excetoLabels ? ` (exceto ${excetoLabels})` : ''}.
                 </p>
 
                 <div className="racial-selector-grid">
@@ -55,7 +58,7 @@ export const RacialAttributeModal: React.FC<RacialAttributeModalProps> = ({
                         const isSelected = escolhasAtuais.includes(key);
 
                         // Bloqueia apenas se a raça proibir explicitamente (escolhas_exceto) ou se atingiu o limite
-                        const isDisabled = isExceto || (!isSelected && escolhasAtuais.length >= qtdEscolhas);
+                        const isDisabled = isExceto ? !isSelected : (!isSelected && escolhasAtuais.length >= qtdEscolhas);
 
                         return (
                             <div

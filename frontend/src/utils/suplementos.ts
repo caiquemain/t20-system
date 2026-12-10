@@ -14,6 +14,7 @@ export const SUPLEMENTOS_OFICIAIS: SuplementoInfo[] = [
     { id: 'Heróis de Arton', nome: 'Heróis de Arton', sigla: 'Heróis', cor: '#1565c0' },
     { id: 'Deuses de Arton', nome: 'Deuses de Arton', sigla: 'Deuses', cor: '#c77800' },
     { id: 'Atlas de Arton', nome: 'Atlas de Arton', sigla: 'Atlas', cor: '#2e7d32' },
+    { id: 'Bestiário de Arton', nome: 'Bestiário de Arton', sigla: 'Bestiário', cor: '#00695c' },
 ];
 
 export const TODOS_SUPLEMENTOS_IDS = SUPLEMENTOS_OFICIAIS.map(s => s.id);

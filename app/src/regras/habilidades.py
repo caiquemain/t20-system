@@ -102,7 +102,12 @@ def limpar_habilidades_fixas(ficha: Personagem) -> Dict[str, Dict]:
                 classe_poder = tipo_hab[len("Poder de "):].strip()
                 if classe_poder in DADOS_CLASSES and classe_poder not in classes_ativas:
                     deletar = True
-            if not deletar and hab.nome in poderes_por_nome and hab.nome != "Aumento de Atributo":
+            if (
+                not deletar
+                and hab.nome in poderes_por_nome
+                and hab.nome != "Aumento de Atributo"
+                and not (hab.efeitos or {}).get("concede_presenca_aristocratica")
+            ):
                 classes_do_poder = poderes_por_nome[hab.nome]
                 if classes_do_poder and not (classes_do_poder & classes_ativas):
                     deletar = True
@@ -311,6 +316,57 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
         ficha.habilidades.extend(novas_habs)
 
 
+def _processar_escolhas_bestiario(ficha: Personagem) -> None:
+    """Resolve escolhas interativas específicas do Bestiário de Arton (ex.: Bênçãos Vampíricas)."""
+    if not ficha.habilidades:
+        return
+    nomes_existentes = {h.nome for h in ficha.habilidades}
+    extras: list[Habilidade] = []
+
+    for hab in list(ficha.habilidades):
+        esc = hab.escolhas_aplicadas or {}
+        if not esc:
+            continue
+        if hab.nome == "Bênçãos Vampíricas":
+            escolhas_bencao = []
+            for chave in ("bencao_vampirica", "bencao", "bencao_1", "bencoes", "habilidade_racial_escolha"):
+                val = esc.get(chave)
+                if isinstance(val, str) and val.strip():
+                    escolhas_bencao.append(val.strip())
+                elif isinstance(val, list):
+                    for item in val:
+                        if isinstance(item, str) and item.strip():
+                            escolhas_bencao.append(item.strip())
+            for item_b in escolhas_bencao:
+                dados_b = DADOS_HABILIDADES_RACIAIS.get(item_b) or next(
+                    (v for v in DADOS_HABILIDADES_RACIAIS.values() if v.get("nome") == item_b),
+                    None,
+                )
+                if not dados_b:
+                    continue
+                nome_b = dados_b["nome"]
+                if nome_b in nomes_existentes:
+                    continue
+                extras.append(Habilidade(
+                    nome=nome_b,
+                    tipo=dados_b.get("tipo", "Poder Geral (Raça)"),
+                    descricao=dados_b.get("descricao", ""),
+                    fonte=f"Escolha: {hab.nome}",
+                    efeitos=dict(dados_b.get("efeitos") or {}),
+                    escolhas_aplicadas={},
+                ))
+                nomes_existentes.add(nome_b)
+        elif hab.nome == "Resquícios da Outra Vida":
+            tam_alt = esc.get("tamanho_outra_raca") or esc.get("tamanho")
+            if isinstance(tam_alt, str) and tam_alt.strip():
+                ef = dict(hab.efeitos or {})
+                ef["tamanho"] = tam_alt.strip()
+                hab.efeitos = ef
+
+    if extras:
+        ficha.habilidades.extend(extras)
+
+
 def sincronizar_poderes_habilidades(ficha: Personagem, memoria_global: Optional[Dict] = None):
     logger.info("--- [X] Sincronizando Sub-Poderes (Filhos) ---")
     if memoria_global is None:
@@ -415,6 +471,7 @@ def sincronizar_poderes_habilidades(ficha: Personagem, memoria_global: Optional[
 
     from .escolhas_suplementos import processar_escolhas_suplementos
     processar_escolhas_suplementos(ficha)
+    _processar_escolhas_bestiario(ficha)
 
     # Anota em qual nível cada habilidade/poder foi obtido (para exibição na ficha e no Roll20)
     import re as _re_nv
@@ -715,6 +772,50 @@ def atualizar_efeitos_ativos(ficha: Personagem):
         if efeitos.get("invencao_potente_cd"):
             bonus_cd_inv = int(efeitos.get("invencao_potente_cd") or 2)
             lista_efeitos.append(f"Invenção Potente: +{bonus_cd_inv} na CD de itens e engenhocas")
+        if efeitos.get("dano_extra_frio"):
+            lista_efeitos.append(f"Herança Gélida: +{efeitos['dano_extra_frio']} pontos de dano de frio ao causar dano")
+        if efeitos.get("ignora_terreno_dificil_natural"):
+            lista_efeitos.append("Graça de Beluhga: deslocamento não é reduzido por terreno difícil natural")
+        if efeitos.get("conta_como_medio_armas"):
+            lista_efeitos.append("Corpo Felino: conta como Média para fins das armas que usa")
+        if efeitos.get("concede_presenca_aristocratica"):
+            lista_efeitos.append("Presença Majestosa: concede Presença Aristocrática (ou –1 PM e +2 na CD se já possuir)")
+        if efeitos.get("ignora_penalidade_armadura_pericias"):
+            lista_efeitos.append(
+                f"Predador Sorrateiro: ignora penalidade de armadura em {', '.join(efeitos['ignora_penalidade_armadura_pericias'])}"
+            )
+        if hab.nome == "Controlar Licantropia":
+            lista_efeitos.append(
+                "Controlar Licantropia: rola 2 dados em Vontade para evitar transformação; 3 PM assume forma; efeitos de Forma Selvagem aplicam-se"
+            )
+        if hab.nome == "Dieta de Sangue":
+            lista_efeitos.append(
+                "Dieta de Sangue: efeitos variam conforme sangue ingerido (Humanoide, Espírito, Monstro ou Animal)"
+            )
+        if hab.nome == "Alma da Fornalha":
+            lista_efeitos.append(
+                "Alma da Fornalha: imune a fogo; +2 PM no Calor Natural eleva bônus para +2d6 de fogo"
+            )
+        if hab.nome == "Natureza Não Viva":
+            lista_efeitos.append(
+                "Natureza Não Viva: Morto-Vivo; dano de trevas recupera PV e cura de luz causa dano; não beneficia de alimentação"
+            )
+
+    conds_ef = {str(c).strip() for c in (getattr(ficha, "condicoes_ativas", None) or [])}
+    if "licantropia_humana" in conds_ef:
+        lista_efeitos.append("Licantropia (Forma Humanoide): Faro, Visão na Penumbra, +5 Adestramento c/ lobos, Aversão a Mitral")
+    if "licantropia_hibrida" in conds_ef:
+        lista_efeitos.append("Licantropia (Forma Híbrida): +2 Força, Mordida 1d6, Garras 1d6 x2; equipamentos vestidos mantêm efeitos")
+    if "licantropia_lupina" in conds_ef:
+        lista_efeitos.append("Licantropia (Forma de Lobo): Médio, 15m, +2 Força, Mordida 1d6 (derrubar 1 PM), +10 Enganação como animal; não fala/lança magias")
+    if "vampiro_dieta_humanoide" in conds_ef:
+        lista_efeitos.append("Dieta de Sangue (Humanoide): sem benefícios ou penalidades adicionais")
+    if "vampiro_dieta_espirito" in conds_ef:
+        lista_efeitos.append("Dieta de Sangue (Espírito): +2 PM por patamar e +2 na CD de habilidades mágicas")
+    if "vampiro_dieta_monstro" in conds_ef:
+        lista_efeitos.append("Dieta de Sangue (Monstro): +1 em Força e –2 em perícias baseadas em Carisma (exceto Intimidação)")
+    if "vampiro_dieta_animal" in conds_ef:
+        lista_efeitos.append("Dieta de Sangue (Animal): fica fraco até ingerir sangue de outro tipo de criatura")
 
     ficha.status.efeitos_ativos = sorted(list(set(lista_efeitos)))
 

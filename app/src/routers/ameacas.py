@@ -20,17 +20,40 @@ def carregar_seed_bestiario() -> List[dict]:
     return json.loads(_SEED_PATH.read_text(encoding="utf-8"))
 
 
+_LIVROS_OFICIAIS_BESTIARIO = ("Ameaças de Arton", "Bestiário de Arton")
+
+
+def _chave_ameaca(doc: Dict[str, Any]) -> tuple[str, str]:
+    nome = str(doc.get("nome") or "").strip()
+    fonte = doc.get("fonte")
+    livro = str(fonte.get("livro") or "").strip() if isinstance(fonte, dict) else ""
+    return (nome, livro)
+
+
 async def garantir_seed_bestiario(db) -> int:
-    """Popula automaticamente a collection `ameacas` quando estiver vazia."""
-    col = db["ameacas"]
-    if await col.count_documents({}) > 0:
-        return 0
+    """Sincroniza de forma idempotente a collection `ameacas` por `(nome, fonte.livro)`."""
     docs = carregar_seed_bestiario()
     if not docs:
         return 0
-    await col.insert_many(docs)
-    print(f"🐉 Bestiário populado automaticamente com {len(docs)} ameaças!")
-    return len(docs)
+    col = db["ameacas"]
+    if hasattr(col, "find"):
+        existing_docs = await col.find({}, {"nome": 1, "fonte": 1}).to_list(None)
+    else:
+        existing_docs = list(getattr(col, "docs", []))
+
+    chaves_existentes = {_chave_ameaca(d) for d in existing_docs}
+    faltantes: List[dict] = []
+    for d in docs:
+        chave = _chave_ameaca(d)
+        if chave not in chaves_existentes:
+            faltantes.append(d)
+            chaves_existentes.add(chave)
+
+    if not faltantes:
+        return 0
+    await col.insert_many(faltantes)
+    print(f"🐉 Bestiário sincronizado com +{len(faltantes)} ameaças (total no seed: {len(docs)})!")
+    return len(faltantes)
 
 
 def _parse_id(ameaca_id: str):
@@ -50,6 +73,11 @@ async def get_tabelas_construtor():
 @router.post("/construtor/gerar", response_model=Ameaca)
 async def gerar_ameaca_construtor(payload: Dict[str, Any] = Body(...)):
     """Gera uma ficha de Ameaça balanceada seguindo as Tabelas 2-3 A/B/C oficiais."""
+    extra_chef = {
+        k: payload[k]
+        for k in ("modelo_chefe", "fonte_poder", "emanacoes", "partes_modulares")
+        if k in payload and payload[k] is not None
+    }
     return gerar_ameaca_manual(
         nome=payload.get("nome", "Nova Ameaça"),
         nd=str(payload.get("nd", "1")),
@@ -68,6 +96,7 @@ async def gerar_ameaca_construtor(payload: Dict[str, Any] = Body(...)):
         equipamento=payload.get("equipamento"),
         tesouro=payload.get("tesouro", "Padrão"),
         ajustes=payload.get("ajustes"),
+        **extra_chef,
     )
 
 
@@ -89,8 +118,27 @@ async def listar_ameacas(
     nd: Optional[str] = Query(None, description="Filtra por ND exato (ex: '3', '1/2', 'S+')"),
     tipo: Optional[str] = Query(None, description="Filtra por tipo (ex: 'Monstro', 'Morto-vivo')"),
     papel: Optional[str] = Query(None, description="solo | lacaio | especial"),
-    limite: int = Query(500, ge=1, le=1000),
+    livro: Optional[str] = Query(
+        None,
+        description="Filtra por livro em fonte.livro (ex: 'Ameaças de Arton', 'Bestiário de Arton', 'Customizada')",
+    ),
+    limite: int = Query(1000, ge=1, le=2000),
 ):
+    if not isinstance(nd, str):
+        nd = None
+    if not isinstance(tipo, str):
+        tipo = None
+    if not isinstance(papel, str):
+        papel = None
+    if not isinstance(livro, str) or not livro.strip():
+        livro = None
+    else:
+        livro = livro.strip()
+    if not isinstance(limite, int):
+        limite = 1000
+
+    is_custom_filter = bool(livro and livro.lower() in {"customizada", "customizado", "custom"})
+
     db = get_db(request)
     if db is None:
         docs = carregar_seed_bestiario()
@@ -102,6 +150,13 @@ async def listar_ameacas(
                 continue
             if papel is not None and d.get("papel") != papel:
                 continue
+            if livro is not None:
+                doc_livro = (d.get("fonte") or {}).get("livro") if isinstance(d.get("fonte"), dict) else None
+                if is_custom_filter:
+                    if doc_livro in _LIVROS_OFICIAIS_BESTIARIO:
+                        continue
+                elif doc_livro != livro:
+                    continue
             item = dict(d)
             item["_id"] = f"seed-{idx}"
             out.append(item)
@@ -116,6 +171,18 @@ async def listar_ameacas(
         filtro["tipo"] = tipo
     if papel is not None:
         filtro["papel"] = papel
+    if livro is not None:
+        if is_custom_filter:
+            filtro["$or"] = [
+                {"fonte": None},
+                {"fonte": {"$exists": False}},
+                {"fonte.livro": None},
+                {"fonte.livro": {"$exists": False}},
+                {"fonte.livro": ""},
+                {"fonte.livro": {"$nin": list(_LIVROS_OFICIAIS_BESTIARIO)}},
+            ]
+        else:
+            filtro["fonte.livro"] = livro
     return await db["ameacas"].find(filtro).to_list(limite)
 
 

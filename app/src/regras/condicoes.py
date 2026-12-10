@@ -36,6 +36,15 @@ def expandir_condicoes(condicoes: Iterable[str]) -> Set[str]:
         canon = normalizar_nome_condicao(c)
         if canon:
             pilha.append(canon)
+        c_low = str(c or "").strip().lower()
+        if c_low == "vampiro_dieta_animal":
+            canon_fraco = normalizar_nome_condicao("Fraco")
+            if canon_fraco:
+                pilha.append(canon_fraco)
+        elif c_low == "sit:perda_da_humanidade:sensibilidade_sol":
+            canon_ofusc = normalizar_nome_condicao("Ofuscado")
+            if canon_ofusc:
+                pilha.append(canon_ofusc)
     while pilha:
         atual = pilha.pop()
         if atual in resultado:

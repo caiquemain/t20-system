@@ -560,4 +560,74 @@ DADOS_RACAS = {
         "devotos": ["Arsenal", "Megalokk", "Nimb"],
         "habilidades": ["Hibrido_Mecanico_Yidishan", "Natureza_Organica_Yidishan", "Pecas_Metalicas_Yidishan"],
     },
+    # ------------------------------------------------------------------
+    # BESTIÁRIO DE ARTON (5 raças jogáveis)
+    # ------------------------------------------------------------------
+    "Elfo-do-Gelo": {
+        "fonte": "Bestiário de Arton",
+        "attrs": {"sab": 2, "des": 1, "con": -1},
+        "tamanho": TamanhoEnum.MEDIO,
+        "deslocamento": 12,
+        "devotos": ["Allihanna", "Beluhga", "Kallyadranoch", "Marah", "Megalokk"],
+        "habilidades": [
+            "Graca_Beluhga_ElfoGelo",
+            "Heranca_Gelida_ElfoGelo",
+            "Sentidos_Glaciais_ElfoGelo",
+        ],
+    },
+    "Lâmia": {
+        "fonte": "Bestiário de Arton",
+        "attrs": {"car": 2, "sab": 1, "con": -1},
+        "tamanho": TamanhoEnum.GRANDE,
+        "deslocamento": 12,
+        "devotos": ["Canastra", "Hyninn", "Irione", "Kallyadranoch", "Sszzaas"],
+        "habilidades": [
+            "Corpo_Felino_Lamia",
+            "Magia_Lamias_Lamia",
+            "Natureza_Predadora_Lamia",
+            "Toque_Psiquico_Lamia",
+        ],
+    },
+    "Manotauro": {
+        "fonte": "Bestiário de Arton",
+        "attrs": {"for": 2, "con": 1, "int": -1, "sab": -2},
+        "tamanho": TamanhoEnum.GRANDE,
+        "deslocamento": 12,
+        "devotos": ["Allihanna", "Deus do Medo", "Hippion", "Keenn", "Lamashtu", "Megalokk", "Sszzaas", "Tauron"],
+        "habilidades": [
+            "Cascos_Manotauro",
+            "Chifres_Manotauro",
+            "Corpulento_Manotauro",
+            "Medo_Altura_Manotauro",
+        ],
+    },
+    "Salamandra": {
+        "fonte": "Bestiário de Arton",
+        "attrs": {"con": 2, "des": 1, "car": -1},
+        "tamanho": TamanhoEnum.MEDIO,
+        "deslocamento": 9,
+        "devotos": ["Azgher", "Kallyadranoch", "Klangor", "Kurur Lianth", "Rhond", "Sckhar", "Thyatis"],
+        "habilidades": [
+            "Calor_Natural_Salamandra",
+            "Cauda_Salamandra",
+            "Cria_Chamas_Salamandra",
+            "Fraqueza_Glacial_Salamandra",
+        ],
+    },
+    "Vampiro": {
+        "fonte": "Bestiário de Arton",
+        "attrs": {"car": 1, "con": -1},
+        "escolhas": 2,
+        "escolhas_exceto": ["con"],
+        "bonus_por_escolha": 1,
+        "tamanho": TamanhoEnum.MEDIO,
+        "deslocamento": 9,
+        "habilidades": [
+            "Bencaos_Vampiricas_Vampiro",
+            "Resquicios_Outra_Vida_Vampiro",
+            "Natureza_Nao_Viva_Vampiro",
+            "Perda_Humanidade_Vampiro",
+            "Dieta_Sangue_Vampiro",
+        ],
+    },
 }

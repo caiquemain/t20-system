@@ -135,11 +135,21 @@ const salvarAmeacasLocal = (lista: any[]) => {
     localStorage.setItem(LOCAL_AMEACAS_KEY, JSON.stringify(lista));
 };
 
-export const fetchAmeacas = async () => {
-    const res = await api.get('/ameacas/?limite=500');
+export const fetchAmeacas = async (livro?: string, limite = 1000) => {
+    const params = new URLSearchParams({ limite: String(limite) });
+    if (livro) params.set('livro', livro);
+    const res = await api.get(`/ameacas/?${params.toString()}`);
     if (IS_LOCAL_STORAGE) {
         const custom = lerAmeacasLocal();
-        return { data: [...custom, ...(res.data || [])] };
+        const lista = [...custom, ...(res.data || [])];
+        if (livro) {
+            return {
+                data: lista.filter((a: any) =>
+                    (a.fonte?.livro || a.origem || '').toLowerCase().includes(livro.toLowerCase())
+                ),
+            };
+        }
+        return { data: lista };
     }
     return res;
 };
@@ -153,6 +163,7 @@ export const fetchAmeaca = async (id: string) => {
 };
 
 export const fetchTabelasConstrutorAmeacas = () => api.get('/ameacas/construtor/tabelas');
+export const fetchParceirosBestiario = () => api.get('/dados/parceiros');
 export const gerarAmeacaManual = (payload: Record<string, any>) => api.post('/ameacas/construtor/gerar', payload);
 export const criarAmeaca = async (ameaca: Record<string, any>) => {
     const res = await api.post('/ameacas/', ameaca);

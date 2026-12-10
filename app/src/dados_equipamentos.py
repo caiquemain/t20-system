@@ -496,5 +496,15 @@ for _k_gd, _v_gd in DADOS_GERAIS_DEUSES.items():
     DADOS_GERAIS.setdefault(_k_gd, _v_gd)
 DADOS_MELHORIAS.update(DADOS_MELHORIAS_DEUSES)
 
+from .dados_conteudo_bestiario import (
+    DADOS_ARMAS_BESTIARIO,
+    DADOS_GERAIS_BESTIARIO,
+)
+
+for _k_ab, _v_ab in DADOS_ARMAS_BESTIARIO.items():
+    DADOS_ARMAS.setdefault(_k_ab, _v_ab)
+for _k_gb, _v_gb in DADOS_GERAIS_BESTIARIO.items():
+    DADOS_GERAIS.setdefault(_k_gb, _v_gb)
+
 
 

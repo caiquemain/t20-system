@@ -402,6 +402,7 @@ _LIVROS_PADRAO = [
     "Heróis de Arton",
     "Deuses de Arton",
     "Atlas de Arton",
+    "Bestiário de Arton",
 ]
 
 # --- MODELO PRINCIPAL ---
