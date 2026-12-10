@@ -6,6 +6,68 @@ import { T20Icon } from '../components/T20Icon';
 import { useRoll20Bridge } from '../utils/roll20Bridge';
 import { Roll20InstallModal } from '../components/Roll20InstallModal';
 
+interface ParceiroEstruturado {
+    tipo?: string;
+    introducao?: string;
+    iniciante?: string;
+    veterano?: string;
+    mestre?: string;
+    restricao?: string;
+    extras?: Array<{ chave: string; valor: string }>;
+}
+
+function extrairDetalhesParceiro(raw: any): ParceiroEstruturado | null {
+    if (!raw) return null;
+    if (typeof raw === 'object') {
+        const ben = raw.beneficios || {};
+        const conhecidos = new Set(['nome', 'tipo', 'categoria', 'tamanho', 'descricao', 'efeito', 'iniciante', 'veterano', 'mestre', 'restricao', 'requisito', 'beneficios']);
+        const extras = Object.entries(raw)
+            .filter(([k, v]) => !conhecidos.has(k) && v !== null && v !== undefined && String(v).trim() !== '')
+            .map(([k, v]) => ({ chave: k, valor: typeof v === 'object' ? JSON.stringify(v) : String(v) }));
+        const tipoParts = [raw.tipo || raw.categoria, raw.tamanho ? `(${raw.tamanho})` : ''].filter(Boolean).join(' ');
+        return {
+            tipo: tipoParts || undefined,
+            introducao: raw.descricao || raw.efeito || undefined,
+            iniciante: raw.iniciante || ben.iniciante || undefined,
+            veterano: raw.veterano || ben.veterano || undefined,
+            mestre: raw.mestre || ben.mestre || undefined,
+            restricao: raw.restricao || raw.requisito || undefined,
+            extras,
+        };
+    }
+
+    const texto = String(raw).trim();
+    if (!texto) return null;
+
+    // Tenta estruturar marcadores Iniciante: / Veterano: / Mestre:
+    const mInic = texto.search(/\bIniciante\s*:/i);
+    const mVet = texto.search(/\bVeterano\s*:/i);
+    const mMes = texto.search(/\bMestre\s*:/i);
+
+    if (mInic >= 0 || mVet >= 0 || mMes >= 0) {
+        const pontos: Array<{ key: 'iniciante' | 'veterano' | 'mestre'; idx: number }> = [];
+        if (mInic >= 0) pontos.push({ key: 'iniciante', idx: mInic });
+        if (mVet >= 0) pontos.push({ key: 'veterano', idx: mVet });
+        if (mMes >= 0) pontos.push({ key: 'mestre', idx: mMes });
+        pontos.sort((a, b) => a.idx - b.idx);
+
+        const intro = texto.slice(0, pontos[0].idx).trim();
+        const out: ParceiroEstruturado = { introducao: intro || undefined };
+        for (let i = 0; i < pontos.length; i++) {
+            const start = pontos[i].idx;
+            const end = i + 1 < pontos.length ? pontos[i + 1].idx : texto.length;
+            const trecho = texto
+                .slice(start, end)
+                .replace(/^(Iniciante|Veterano|Mestre)\s*:\s*/i, '')
+                .trim();
+            out[pontos[i].key] = trecho;
+        }
+        return out;
+    }
+
+    return { introducao: texto };
+}
+
 const AmeacaDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const [ameaca, setAmeaca] = useState<Ameaca | null>(null);
@@ -69,6 +131,12 @@ const AmeacaDetail: React.FC = () => {
     if (loading) return <p className="container">Carregando ficha...</p>;
     if (!ameaca) return <p className="container">Monstro não encontrado.</p>;
 
+    const ameacaAny = ameaca as any;
+    const fonteLivro = ameaca.fonte?.livro || ameacaAny.origem || '';
+    const fontePagina = ameaca.fonte?.pagina;
+    const parceiroInfo = extrairDetalhesParceiro(ameacaAny.parceiro);
+    const defEsp = ameacaAny.defesas_especiais || {};
+
     const inputStyle: React.CSSProperties = {
         background: '#16161c',
         border: '1px solid #444',
@@ -90,18 +158,18 @@ const AmeacaDetail: React.FC = () => {
                     {!editando ? (
                         <button
                             onClick={iniciarEdicao}
-                            style={{ background: '#f59e0b', color: '#111', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                            style={{ background: '#f59e0b', color: '#111', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                         >
-                            ✏️ Editar Estatísticas
+                            <T20Icon name="editar" size={15} /> Editar Estatísticas
                         </button>
                     ) : (
                         <>
                             <button
                                 onClick={handleSalvar}
                                 disabled={salvando}
-                                style={{ background: '#4caf50', color: '#fff', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                                style={{ background: '#4caf50', color: '#fff', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                             >
-                                {salvando ? 'Salvando...' : '💾 Salvar Alterações'}
+                                <T20Icon name="salvar" size={15} /> {salvando ? 'Salvando...' : 'Salvar Alterações'}
                             </button>
                             <button
                                 onClick={() => { setEditando(false); setDraft(null); }}
@@ -308,15 +376,39 @@ const AmeacaDetail: React.FC = () => {
                 </div>
             ) : (
                 <div className="card-form" style={{ padding: '30px' }}>
-                    <div style={{ borderBottom: '2px solid var(--accent-color)', paddingBottom: '10px', marginBottom: '20px' }}>
-                        <h1 style={{ margin: 0, color: 'var(--accent-color)', fontSize: '2.5rem' }}>{ameaca.nome}</h1>
-                        <div style={{ fontSize: '1.2rem', color: '#aaa', marginTop: '5px' }}>
-                            {ameaca.tipo} {ameaca.subtipo ? `(${ameaca.subtipo})` : ''} {ameaca.tamanho} • <strong style={{ color: '#fff' }}>ND {ameaca.nd}</strong>
+                    <div style={{ borderBottom: '2px solid var(--accent-color)', paddingBottom: '12px', marginBottom: '20px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+                            <div>
+                                <h1 style={{ margin: 0, color: 'var(--accent-color)', fontSize: '2.5rem' }}>{ameaca.nome}</h1>
+                                <div style={{ fontSize: '1.2rem', color: '#aaa', marginTop: '5px' }}>
+                                    {ameaca.tipo} {ameaca.subtipo ? `(${ameaca.subtipo})` : ''} {ameaca.tamanho} • <strong style={{ color: '#fff' }}>ND {ameaca.nd}</strong>
+                                </div>
+                            </div>
+                            {fonteLivro && (
+                                <span style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    fontSize: '0.82rem',
+                                    color: fonteLivro.toLowerCase().includes('bestiário') ? '#80cbc4' : '#ce93d8',
+                                    background: fonteLivro.toLowerCase().includes('bestiário') ? 'rgba(0, 105, 92, 0.22)' : 'rgba(123, 31, 162, 0.16)',
+                                    border: `1px solid ${fonteLivro.toLowerCase().includes('bestiário') ? '#00897b' : '#7b1fa2'}`,
+                                    borderRadius: '6px',
+                                    padding: '5px 10px',
+                                    fontWeight: 600,
+                                }}>
+                                    <T20Icon name="grimorio" size={14} />
+                                    {fonteLivro}{fontePagina ? ` • p. ${fontePagina}` : ''}
+                                </span>
+                            )}
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', textAlign: 'center', marginBottom: '20px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ameaca.pontos_de_mana != null ? 5 : 4}, 1fr)`, gap: '10px', textAlign: 'center', marginBottom: '20px' }}>
                         <div style={{ background: '#252525', padding: '10px', borderRadius: '8px' }}><strong>PV</strong><br/>{ameaca.pontos_de_vida}</div>
+                        {ameaca.pontos_de_mana != null && (
+                            <div style={{ background: '#252525', padding: '10px', borderRadius: '8px' }}><strong>PM</strong><br/>{ameaca.pontos_de_mana}</div>
+                        )}
                         <div style={{ background: '#252525', padding: '10px', borderRadius: '8px' }}><strong>Defesa</strong><br/>{ameaca.defesa}</div>
                         <div style={{ background: '#252525', padding: '10px', borderRadius: '8px' }}><strong>Deslocamento</strong><br/>{ameaca.deslocamento}</div>
                         <div style={{ background: '#252525', padding: '10px', borderRadius: '8px' }}><strong>Iniciativa</strong><br/>{ameaca.iniciativa > 0 ? `+${ameaca.iniciativa}` : ameaca.iniciativa}</div>
@@ -327,6 +419,16 @@ const AmeacaDetail: React.FC = () => {
                         <div><strong>Ref:</strong> {ameaca.reflexos > 0 ? `+${ameaca.reflexos}` : ameaca.reflexos}</div>
                         <div><strong>Von:</strong> {ameaca.vontade > 0 ? `+${ameaca.vontade}` : ameaca.vontade}</div>
                     </div>
+
+                    {(defEsp.reducao_dano?.length > 0 || defEsp.imunidades?.length > 0 || defEsp.resistencias?.length > 0 || defEsp.vulnerabilidades?.length > 0 || defEsp.cura_acelerada) && (
+                        <div style={{ background: '#1e1b22', border: '1px solid #3c324a', borderRadius: '8px', padding: '10px 14px', marginBottom: '20px', fontSize: '0.88rem', color: '#d1d5db', display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
+                            {defEsp.reducao_dano?.length > 0 && <span><strong>RD:</strong> {defEsp.reducao_dano.join(', ')}</span>}
+                            {defEsp.imunidades?.length > 0 && <span><strong>Imunidades:</strong> {defEsp.imunidades.join(', ')}</span>}
+                            {defEsp.resistencias?.length > 0 && <span><strong>Resistências:</strong> {defEsp.resistencias.join(', ')}</span>}
+                            {defEsp.vulnerabilidades?.length > 0 && <span><strong>Vulnerabilidades:</strong> {defEsp.vulnerabilidades.join(', ')}</span>}
+                            {defEsp.cura_acelerada && <span><strong>Cura Acelerada:</strong> {defEsp.cura_acelerada}</span>}
+                        </div>
+                    )}
 
                     <div style={{ display: 'flex', justifyContent: 'space-around', background: '#1a1a1a', padding: '15px', borderRadius: '8px', marginBottom: '30px', border: '1px solid #333' }}>
                         {Object.entries(ameaca.atributos).map(([key, val]) => (
@@ -365,6 +467,72 @@ const AmeacaDetail: React.FC = () => {
                                     )}
                                 </div>
                             ))}
+                        </div>
+                    )}
+
+                    {parceiroInfo && (
+                        <div
+                            style={{
+                                marginBottom: '24px',
+                                background: 'rgba(0, 105, 92, 0.16)',
+                                border: '1px solid #00897b',
+                                borderLeft: '4px solid #4db6ac',
+                                borderRadius: '8px',
+                                padding: '16px 18px',
+                            }}
+                        >
+                            <h2 style={{ margin: '0 0 10px 0', color: '#80cbc4', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <T20Icon name="habilidade" size={18} color="#4db6ac" />
+                                Parceiro (Regra de Aliado / Montaria / Familiar)
+                            </h2>
+
+                            {parceiroInfo.tipo && (
+                                <div style={{ marginBottom: '8px', fontSize: '0.88rem', color: '#b2dfdb' }}>
+                                    <strong>Tipo:</strong> {parceiroInfo.tipo}
+                                </div>
+                            )}
+
+                            {parceiroInfo.restricao && (
+                                <div style={{ marginBottom: '8px', fontSize: '0.85rem', color: '#ffcc80', background: 'rgba(255, 167, 38, 0.1)', padding: '6px 10px', borderRadius: '6px' }}>
+                                    <strong>Restrição:</strong> {parceiroInfo.restricao}
+                                </div>
+                            )}
+
+                            {parceiroInfo.introducao && (
+                                <p style={{ margin: '0 0 10px 0', color: '#e2e8f0', lineHeight: 1.5, fontSize: '0.92rem' }}>
+                                    {parceiroInfo.introducao}
+                                </p>
+                            )}
+
+                            {(parceiroInfo.iniciante || parceiroInfo.veterano || parceiroInfo.mestre) && (
+                                <div style={{ display: 'grid', gap: '8px', marginTop: '8px' }}>
+                                    {parceiroInfo.iniciante && (
+                                        <div style={{ background: 'rgba(0,0,0,0.24)', borderRadius: '6px', padding: '8px 10px', fontSize: '0.88rem', color: '#e2e8f0' }}>
+                                            <strong style={{ color: '#81c784' }}>Iniciante:</strong> {parceiroInfo.iniciante}
+                                        </div>
+                                    )}
+                                    {parceiroInfo.veterano && (
+                                        <div style={{ background: 'rgba(0,0,0,0.24)', borderRadius: '6px', padding: '8px 10px', fontSize: '0.88rem', color: '#e2e8f0' }}>
+                                            <strong style={{ color: '#64b5f6' }}>Veterano:</strong> {parceiroInfo.veterano}
+                                        </div>
+                                    )}
+                                    {parceiroInfo.mestre && (
+                                        <div style={{ background: 'rgba(0,0,0,0.24)', borderRadius: '6px', padding: '8px 10px', fontSize: '0.88rem', color: '#e2e8f0' }}>
+                                            <strong style={{ color: '#ffd54f' }}>Mestre:</strong> {parceiroInfo.mestre}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {parceiroInfo.extras && parceiroInfo.extras.length > 0 && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '10px', fontSize: '0.82rem', color: '#b2dfdb' }}>
+                                    {parceiroInfo.extras.map(ex => (
+                                        <span key={ex.chave}>
+                                            <strong style={{ textTransform: 'capitalize' }}>{ex.chave}:</strong> {ex.valor}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
 

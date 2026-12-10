@@ -77,11 +77,11 @@ def sincronizar_ataques(ficha: Personagem):
     logger.info("--- [5.3] Ataques Naturais ---")
     ficha.combate.multiplicador_critico_bonus = 0  # reset idempotente
 
-    # 🧹 Remove ataques derivados ANTES de recriar (evita órfãos em troca de raça)
+    # 🧹 Remove ataques derivados ANTES de recriar (evita órfãos em troca de raça/forma)
     if ficha.combate and ficha.combate.ataques:
         ficha.combate.ataques = [
             a for a in ficha.combate.ataques
-            if a.fonte != "Racial"
+            if a.fonte not in ("Racial", "Licantropia")
         ]
     
     p_luta = (ficha.pericias or {}).get("Luta")
@@ -120,6 +120,54 @@ def sincronizar_ataques(ficha: Personagem):
                     fonte="Racial", cd_fontes=list(luta_fontes),
                     critico_fontes=[f"Base ({partes[0]}): x2"],
                 ))
+
+    # Licantropia (Bestiário de Arton, p. 111) & Forma de Lobo (Vampiro, p. 161)
+    conds_comb = {str(c).strip() for c in (getattr(ficha, "condicoes_ativas", None) or [])}
+    if "licantropia_hibrida" in conds_comb:
+        novos.append(Ataque(
+            nome="Mordida (Licantropo)", bonus_ataque=luta_str, teste="Luta",
+            dano="1d6", critico="x2", tipo="Perfuração", alcance="Curto",
+            fonte="Licantropia", cd_fontes=list(luta_fontes),
+            critico_fontes=["Base (Mordida): x2"],
+            especial="1 PM: ataque extra ao agredir com outra arma; transmite licantropia (Fort CD Con)",
+        ))
+        novos.append(Ataque(
+            nome="Garra (Licantropo)", bonus_ataque=luta_str, teste="Luta",
+            dano="1d6", critico="x2", tipo="Corte", alcance="Curto",
+            fonte="Licantropia", cd_fontes=list(luta_fontes),
+            critico_fontes=["Base (Garra): x2"],
+            especial="Duas garras; 1 PM: ataque extra com garra livre; compatível com Estilo de Duas Armas",
+        ))
+    elif "licantropia_lupina" in conds_comb:
+        novos.append(Ataque(
+            nome="Mordida (Licantropo)", bonus_ataque=luta_str, teste="Luta",
+            dano="1d6", critico="x2", tipo="Perfuração", alcance="Curto",
+            fonte="Licantropia", cd_fontes=list(luta_fontes),
+            critico_fontes=["Base (Mordida): x2"],
+            especial="1 PM: ataque extra ao agredir; 1 PM: manobra derrubar ao acertar; transmite licantropia",
+        ))
+
+    if "sit:forma_de_lobo:forma_lobo" in conds_comb and "sit:forma_de_morcego:forma_morcego" not in conds_comb:
+        mordida_existente = next(
+            (a for a in novos if "mordida" in (a.nome or "").lower()),
+            None,
+        )
+        if mordida_existente and mordida_existente.dano:
+            from ..dados_equipamentos import ajustar_passo_dano
+            dano_ant = mordida_existente.dano
+            dano_up = ajustar_passo_dano(dano_ant, 1)
+            if dano_up != dano_ant:
+                mordida_existente.dano = dano_up
+                mordida_existente.dano_fontes = list(mordida_existente.dano_fontes or []) + [
+                    f"Forma de Lobo: +1 passo ({dano_ant} → {dano_up})"
+                ]
+        else:
+            novos.append(Ataque(
+                nome="Mordida (Forma de Lobo)", bonus_ataque=luta_str, teste="Luta",
+                dano="1d6", critico="x2", tipo="Perfuração", alcance="Curto",
+                fonte="Licantropia", cd_fontes=list(luta_fontes),
+                critico_fontes=["Base (Mordida Forma de Lobo): x2"],
+            ))
 
     # Bônus de dano em armas naturais (ex.: Armas da Selvageria +2)
     bonus_nat_dano = sum(

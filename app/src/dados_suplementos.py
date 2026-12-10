@@ -6,6 +6,7 @@ FONTE_AMEACAS = "Ameaças de Arton"
 FONTE_HEROIS = "Heróis de Arton"
 FONTE_DEUSES = "Deuses de Arton"
 FONTE_ATLAS = "Atlas de Arton"
+FONTE_BESTIARIO = "Bestiário de Arton"
 
 LIVROS_OFICIAIS = [
     FONTE_LIVRO_BASICO,
@@ -13,6 +14,7 @@ LIVROS_OFICIAIS = [
     FONTE_HEROIS,
     FONTE_DEUSES,
     FONTE_ATLAS,
+    FONTE_BESTIARIO,
 ]
 
 SUPLEMENTOS_CATALOGO = [
@@ -56,10 +58,19 @@ SUPLEMENTOS_CATALOGO = [
         "basico": False,
         "descricao": "Origens regionais e equipamentos de Arton.",
     },
+    {
+        "id": FONTE_BESTIARIO,
+        "nome": "Bestiário de Arton",
+        "sigla": "Bestiário",
+        "cor": "#00695c",
+        "basico": False,
+        "descricao": "5 novas raças jogáveis, Licantropia, 181 ameaças, chefes finais e parceiros.",
+    },
 ]
 
 # Mapeamento de fallback para entradas de suplementos já existentes nos catálogos
 _RACAS_HEROIS = {"Duende", "Eiradaan", "Galokk", "Meio-Elfo", "Sátiro"}
+_RACAS_BESTIARIO = {"Elfo-do-Gelo", "Lâmia", "Manotauro", "Salamandra", "Vampiro"}
 _CLASSES_DEUSES = {"Frade"}
 _CLASSES_HEROIS = {
     "Treinador",
@@ -78,6 +89,8 @@ def inferir_fonte(tipo: str, nome: str, dados: Dict[str, Any]) -> str:
     if tipo == "raca":
         if nome in _RACAS_HEROIS:
             return FONTE_HEROIS
+        if nome in _RACAS_BESTIARIO:
+            return FONTE_BESTIARIO
         return FONTE_AMEACAS
 
     if tipo == "classe":

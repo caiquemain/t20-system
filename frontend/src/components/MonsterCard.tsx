@@ -22,8 +22,42 @@ const getTypeColor = (tipo?: string) => {
     return key ? TYPE_COLORS[key] : '#d32f2f';
 };
 
+const getOriginBadge = (ameaca: any): { label: string; color: string; bg: string; border: string } => {
+    const id = String(ameaca?._id || '');
+    const livro = String(ameaca?.fonte?.livro || ameaca?.origem || '').toLowerCase();
+    const isCustom =
+        id.startsWith('custom-') ||
+        Boolean(ameaca?.fonte?.custom) ||
+        (Array.isArray(ameaca?.tags) && ameaca.tags.includes('Custom')) ||
+        livro.includes('manual de criação');
+
+    if (isCustom) {
+        return {
+            label: 'Custom',
+            color: '#fbbf24',
+            bg: 'rgba(245, 158, 11, 0.12)',
+            border: 'rgba(245, 158, 11, 0.35)',
+        };
+    }
+    if (livro.includes('bestiário') || livro.includes('bestiario')) {
+        return {
+            label: 'Bestiário',
+            color: '#4db6ac',
+            bg: 'rgba(0, 105, 92, 0.18)',
+            border: 'rgba(0, 105, 92, 0.5)',
+        };
+    }
+    return {
+        label: 'Ameaças',
+        color: '#ce93d8',
+        bg: 'rgba(123, 31, 162, 0.15)',
+        border: 'rgba(123, 31, 162, 0.4)',
+    };
+};
+
 export const MonsterCard: React.FC<MonsterCardProps> = ({ ameaca }) => {
     const typeColor = getTypeColor(ameaca.tipo);
+    const originBadge = getOriginBadge(ameaca);
     const roll20 = useRoll20Bridge();
     const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
 
@@ -132,8 +166,24 @@ export const MonsterCard: React.FC<MonsterCardProps> = ({ ameaca }) => {
                     </div>
                 </div>
 
-                {/* Botão do Roll20 bem discreto (estilo badge) */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+                {/* Rodapé: Badge do livro de origem + botão Roll20 */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
+                    <span
+                        title={(ameaca.fonte as any)?.livro || (ameaca as any)?.origem || originBadge.label}
+                        style={{
+                            fontSize: '0.65rem',
+                            color: originBadge.color,
+                            background: originBadge.bg,
+                            border: `1px solid ${originBadge.border}`,
+                            borderRadius: '4px',
+                            padding: '2px 7px',
+                            fontWeight: 600,
+                            letterSpacing: '0.02em',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        {originBadge.label}
+                    </span>
                     <button
                         onClick={enviarParaRoll20}
                         title="Enviar para o Roll20"

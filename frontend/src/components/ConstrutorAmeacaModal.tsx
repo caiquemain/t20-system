@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     criarAmeaca,
     fetchTabelasConstrutorAmeacas,
     gerarAmeacaManual,
 } from '../services/api';
 import type { Ameaca } from '../types';
+import { T20Icon } from './T20Icon';
 
 interface Props {
     onClose: () => void;
@@ -23,6 +24,43 @@ interface LinhaTabela {
     cd: number;
 }
 
+interface ModeloChefeInfo {
+    id: string;
+    nome: string;
+    fonte?: string;
+    resumo: string;
+    descricao: string;
+    dobra_pv?: boolean;
+}
+
+interface FontePoderInfo {
+    id: string;
+    nome: string;
+    pericias?: string[];
+    resumo: string;
+    descricao: string;
+}
+
+interface EmanacaoInfo {
+    id: string;
+    nome: string;
+    resumo: string;
+    beneficios?: string;
+    estagios?: string[];
+    descricao: string;
+}
+
+interface ParteModularInfo {
+    id: string;
+    nome: string;
+    tipo_acao?: string;
+    dobro_pv_parte?: boolean;
+    nao_fornece_turno_extra?: boolean;
+    max_escolhas?: number;
+    resumo: string;
+    descricao: string;
+}
+
 interface TabelasData {
     nds: string[];
     tipos: string[];
@@ -30,6 +68,10 @@ interface TabelasData {
     tesouros: string[];
     deslocamento_por_tamanho: Record<string, string>;
     tabelas: Record<string, Record<string, LinhaTabela>>;
+    modelos_chefe?: Record<string, ModeloChefeInfo>;
+    fontes_poder?: Record<string, FontePoderInfo>;
+    emanacoes?: Record<string, EmanacaoInfo>;
+    partes_modulares?: Record<string, ParteModularInfo>;
 }
 
 interface AtaqueForm {
@@ -51,6 +93,28 @@ const RESISTENCIAS = [
     { id: 'reflexos', label: 'Reflexos' },
     { id: 'vontade', label: 'Vontade' },
 ] as const;
+
+function ndParaNumeroLocal(nd: string): number {
+    if (nd === '1/4' || nd === '1/2') return 0;
+    if (nd === 'S') return 22;
+    if (nd === 'S+') return 25;
+    const n = parseInt(nd, 10);
+    return Number.isFinite(n) ? n : 1;
+}
+
+function cdChefePorPatamar(patamar?: string): number {
+    if (patamar === 'Veterano') return 25;
+    if (patamar === 'Campeão') return 30;
+    if (patamar === 'Lenda' || patamar === 'L+') return 35;
+    return 15;
+}
+
+function rdChefePorPatamar(patamar?: string): number {
+    if (patamar === 'Veterano') return 5;
+    if (patamar === 'Campeão') return 10;
+    if (patamar === 'Lenda' || patamar === 'L+') return 20;
+    return 0;
+}
 
 export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) => {
     const [tabelas, setTabelas] = useState<TabelasData | null>(null);
@@ -74,6 +138,13 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
     const [ajusteAtaque, setAjusteAtaque] = useState(0);
     const [ajusteCd, setAjusteCd] = useState(0);
     const [pmManual, setPmManual] = useState('');
+
+    // Chefe Final (Bestiário de Arton)
+    const [modeloChefe, setModeloChefe] = useState<'nenhum' | 'mestre_da_fonte' | 'vilao_modular'>('nenhum');
+    const [fontePoder, setFontePoder] = useState<string>('');
+    const [emanacoesSelecionadas, setEmanacoesSelecionadas] = useState<string[]>([]);
+    const [partesSelecionadas, setPartesSelecionadas] = useState<string[]>([]);
+    const [expandidoChefe, setExpandidoChefe] = useState<string | null>(null);
 
     // Passo 4-5: Ataques e Habilidades
     const [ataques, setAtaques] = useState<AtaqueForm[]>([
@@ -99,6 +170,19 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
             .then(res => setTabelas(res.data))
             .catch(() => setErro('Não foi possível carregar as tabelas do Manual de Criação de Ameaças.'));
     }, []);
+
+    const listaFontesPoder = useMemo(
+        () => (tabelas?.fontes_poder ? Object.values(tabelas.fontes_poder) : []),
+        [tabelas]
+    );
+    const listaEmanacoes = useMemo(
+        () => (tabelas?.emanacoes ? Object.values(tabelas.emanacoes) : []),
+        [tabelas]
+    );
+    const listaPartes = useMemo(
+        () => (tabelas?.partes_modulares ? Object.values(tabelas.partes_modulares) : []),
+        [tabelas]
+    );
 
     const linhaAtual: LinhaTabela | null = tabelas?.tabelas?.[papel]?.[nd] || null;
 
@@ -130,11 +214,67 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
         return papel === 'especial' ? `${idx * 2} a ${idx * 3}` : `${idx} a ${idx * 2}`;
     };
 
+    const pvBasePreview = Math.max(1, (linhaAtual?.pv || 1) + ajustePv);
+    const pvFinalPreview = modeloChefe === 'mestre_da_fonte' ? pvBasePreview * 2 : pvBasePreview;
+    const pvParteNormal = Math.max(1, Math.round(pvFinalPreview * 0.4));
+    const cdChefe = cdChefePorPatamar(linhaAtual?.patamar);
+    const rdChefe = rdChefePorPatamar(linhaAtual?.patamar);
+    const ndNum = ndParaNumeroLocal(nd);
+
+    const selecionarModeloChefe = (novo: 'nenhum' | 'mestre_da_fonte' | 'vilao_modular') => {
+        setModeloChefe(novo);
+        setErro('');
+        if (novo === 'mestre_da_fonte') {
+            if (!fontePoder && listaFontesPoder.length > 0) {
+                setFontePoder(listaFontesPoder[0].id);
+            }
+            if (emanacoesSelecionadas.length === 0 && listaEmanacoes.length > 0) {
+                setEmanacoesSelecionadas([listaEmanacoes[0].id]);
+            }
+        }
+    };
+
+    const toggleEmanacao = (id: string) => {
+        setEmanacoesSelecionadas(prev =>
+            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+        );
+    };
+
+    const contarParte = (id: string) => partesSelecionadas.filter(x => x === id).length;
+
+    const toggleParteModular = (parte: ParteModularInfo) => {
+        const maxEsc = parte.max_escolhas || 1;
+        setPartesSelecionadas(prev => {
+            const count = prev.filter(x => x === parte.id).length;
+            if (maxEsc === 1) {
+                return count > 0 ? prev.filter(x => x !== parte.id) : [...prev, parte.id];
+            }
+            if (count === 0) return [...prev, parte.id];
+            if (count < maxEsc) return [...prev, parte.id];
+            return prev.filter(x => x !== parte.id);
+        });
+    };
+
     const handleSalvar = async () => {
         if (!nome.trim()) {
             setErro('Informe o nome da ameaça.');
             return;
         }
+        if (modeloChefe === 'mestre_da_fonte') {
+            if (!fontePoder) {
+                setErro('Escolha uma Fonte de Poder para o Mestre da Fonte.');
+                return;
+            }
+            if (emanacoesSelecionadas.length === 0) {
+                setErro('Marque pelo menos uma Emanação para o Mestre da Fonte.');
+                return;
+            }
+        }
+        if (modeloChefe === 'vilao_modular' && partesSelecionadas.length === 0) {
+            setErro('Selecione pelo menos uma Parte Modular para o Vilão Modular.');
+            return;
+        }
+
         setErro('');
         setSalvando(true);
         try {
@@ -175,10 +315,101 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
                     ataque: ajusteAtaque,
                     cd: ajusteCd,
                 },
+                modelo_chefe: modeloChefe === 'nenhum' ? null : modeloChefe,
+                fonte_poder: modeloChefe === 'mestre_da_fonte' ? (fontePoder || null) : null,
+                emanacoes: modeloChefe === 'mestre_da_fonte' ? emanacoesSelecionadas : null,
+                partes_modulares: modeloChefe === 'vilao_modular' ? partesSelecionadas : null,
             };
 
             const geradaRes = await gerarAmeacaManual(payload);
-            const salvaRes = await criarAmeaca(geradaRes.data);
+            let gerada = geradaRes.data;
+
+            // Fallback caso o roteador ainda não encaminhe os parâmetros de Chefe Final
+            if (modeloChefe !== 'nenhum' && !(gerada?.tags || []).includes('Chefe Final')) {
+                const habsExtra: any[] = [
+                    ...(gerada.habilidades || []),
+                    {
+                        nome: 'Maior que a Morte',
+                        tipo_acao: 'passiva',
+                        descricao:
+                            'Enquanto tiver pelo menos metade de seus PV, é imune a habilidades de "morte instantânea".',
+                    },
+                ];
+                const tagsExtra: string[] = [
+                    ...(gerada.tags || ['Custom']),
+                    'Chefe Final',
+                    'Bestiário de Arton',
+                ];
+                let pvFinal = Number(gerada.pontos_de_vida || pvBasePreview);
+                let pmFinal = gerada.pontos_de_mana;
+                if (typeof pmFinal === 'number' && pmFinal > 0) {
+                    pmFinal += 2 * Math.max(1, ndNum);
+                }
+                const defEsp = {
+                    ...(gerada.defesas_especiais || {}),
+                    reducao_dano: [
+                        ...((gerada.defesas_especiais?.reducao_dano as string[]) || []),
+                        ...(rdChefe > 0 ? [String(rdChefe)] : []),
+                    ],
+                };
+                if (modeloChefe === 'mestre_da_fonte') {
+                    pvFinal *= 2;
+                    tagsExtra.push('Mestre da Fonte');
+                    const fp = tabelas?.fontes_poder?.[fontePoder];
+                    if (fp) {
+                        habsExtra.push({
+                            nome: `Fonte de Poder: ${fp.nome}`,
+                            tipo_acao: 'passiva',
+                            descricao: `[Chefe Final • CD ${cdChefe}] ${fp.descricao}`,
+                        });
+                    }
+                    for (const emId of emanacoesSelecionadas) {
+                        const em = tabelas?.emanacoes?.[emId];
+                        if (em) {
+                            habsExtra.push({
+                                nome: `Emanação: ${em.nome}`,
+                                tipo_acao: 'passiva',
+                                descricao: `[Chefe Final • CD ${cdChefe}] ${em.descricao}`,
+                            });
+                        }
+                    }
+                } else if (modeloChefe === 'vilao_modular') {
+                    tagsExtra.push('Vilão Modular');
+                    const pvParteBase = Math.max(1, Math.round(pvFinal * 0.4));
+                    habsExtra.push({
+                        nome: 'Arquétipo: Vilão Modular',
+                        tipo_acao: 'passiva',
+                        descricao: `[Chefe Final • CD ${cdChefe}] Possui ${partesSelecionadas.length} parte(s) modular(es) com ${pvParteBase} PV cada (40% do chefe). Imune até todas as partes serem desabilitadas.`,
+                    });
+                    const occ: Record<string, number> = {};
+                    for (const pId of partesSelecionadas) {
+                        const p = tabelas?.partes_modulares?.[pId];
+                        if (!p) continue;
+                        occ[pId] = (occ[pId] || 0) + 1;
+                        const sufixo = occ[pId] > 1 ? ` #${occ[pId]}` : '';
+                        const pvParteItem = p.dobro_pv_parte ? pvParteBase * 2 : pvParteBase;
+                        habsExtra.push({
+                            nome: `Parte Modular: ${p.nome}${sufixo}`,
+                            tipo_acao: 'passiva',
+                            descricao: `[${pvParteItem} PV • CD ${cdChefe}] ${p.descricao}`,
+                        });
+                    }
+                }
+                gerada = {
+                    ...gerada,
+                    pontos_de_vida: pvFinal,
+                    pontos_de_mana: pmFinal,
+                    defesas_especiais: defEsp,
+                    habilidades: habsExtra,
+                    tags: tagsExtra,
+                    fonte: {
+                        livro: 'Manual de Criação de Ameaças (Ameaças de Arton) + Chefes Finais (Bestiário de Arton)',
+                        custom: true,
+                    },
+                };
+            }
+
+            const salvaRes = await criarAmeaca(gerada);
             onCreated(salvaRes.data);
         } catch (e: any) {
             setErro(e?.response?.data?.detail || 'Erro ao criar ameaça.');
@@ -213,7 +444,7 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
             <div
                 style={{
                     width: '100%',
-                    maxWidth: 920,
+                    maxWidth: 960,
                     maxHeight: '90vh',
                     overflowY: 'auto',
                     background: '#161616',
@@ -225,8 +456,12 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
             >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                     <div>
-                        <h2 style={{ margin: 0, color: '#ef5350' }}>Construtor de Ameaças (Manual Oficial)</h2>
-                        <small style={{ color: '#999' }}>Ameaças de Arton — Tabelas 2-3 A/B/C (Solos, Lacaios e Especiais)</small>
+                        <h2 style={{ margin: 0, color: '#ef5350', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <T20Icon name="monstro" size={22} color="#ef5350" /> Construtor de Ameaças (Manual Oficial)
+                        </h2>
+                        <small style={{ display: 'block', color: '#999' }}>
+                            Ameaças de Arton (Tabelas 2-3 A/B/C) & Bestiário de Arton (Chefes Finais)
+                        </small>
                     </div>
                     <button
                         onClick={onClose}
@@ -300,6 +535,11 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
                         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                             <strong style={{ color: '#ffb74d' }}>
                                 Parâmetros Oficiais — {papel.toUpperCase()} ND {nd} ({linhaAtual.patamar})
+                                {modeloChefe !== 'nenhum' && (
+                                    <span style={{ marginLeft: 8, fontSize: '0.78rem', color: '#80cbc4' }}>
+                                        • Chefe Final (CD {cdChefe}{rdChefe > 0 ? `, RD ${rdChefe}` : ''}, +2 PM/ND)
+                                    </span>
+                                )}
                             </strong>
                             <span style={{ fontSize: '0.82rem', color: '#bbb' }}>
                                 Habilidades sugeridas: <strong>{habsSugeridas()}</strong>
@@ -319,8 +559,10 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
                                 <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#64b5f6' }}>{linhaAtual.defesa + ajusteDefesa}</div>
                             </div>
                             <div style={{ background: '#181818', padding: 8, borderRadius: 6 }}>
-                                <div style={{ fontSize: '0.72rem', color: '#aaa' }}>PV</div>
-                                <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#81c784' }}>{linhaAtual.pv + ajustePv}</div>
+                                <div style={{ fontSize: '0.72rem', color: '#aaa' }}>
+                                    PV {modeloChefe === 'mestre_da_fonte' ? '(×2)' : modeloChefe === 'vilao_modular' ? '(Chefe)' : ''}
+                                </div>
+                                <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#81c784' }}>{pvFinalPreview}</div>
                             </div>
                             <div style={{ background: '#181818', padding: 8, borderRadius: 6 }}>
                                 <div style={{ fontSize: '0.72rem', color: '#aaa' }}>CD EFEITOS</div>
@@ -380,6 +622,247 @@ export const ConstrutorAmeacaModal: React.FC<Props> = ({ onClose, onCreated }) =
                         </div>
                     </div>
                 )}
+
+                {/* MODELO DE CHEFE FINAL (Bestiário de Arton, p. 175–182) */}
+                <div style={{ background: '#142022', border: '1px solid #00695c', borderRadius: 8, padding: 14, marginBottom: 16 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                        <strong style={{ color: '#4db6ac', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <T20Icon name="deus" size={16} color="#4db6ac" /> Modelo de Chefe Final (Bestiário de Arton)
+                        </strong>
+                        <span style={{ fontSize: '0.75rem', color: '#80cbc4' }}>
+                            Opcional • +2 ND (XP/Tesouro), Maior que a Morte, RD 5/10/20
+                        </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, marginBottom: modeloChefe !== 'nenhum' ? 14 : 0 }}>
+                        {[
+                            {
+                                id: 'nenhum' as const,
+                                titulo: 'Nenhum (Ameaça Padrão)',
+                                desc: 'Ficha padrão da Tabela 2-3 sem arquétipo de chefe final.',
+                            },
+                            {
+                                id: 'mestre_da_fonte' as const,
+                                titulo: 'Mestre da Fonte',
+                                desc:
+                                    tabelas?.modelos_chefe?.mestre_da_fonte?.resumo ||
+                                    'Dobra PV, Fonte de Poder + Emanações em 3 estágios.',
+                            },
+                            {
+                                id: 'vilao_modular' as const,
+                                titulo: 'Vilão Modular',
+                                desc:
+                                    tabelas?.modelos_chefe?.vilao_modular?.resumo ||
+                                    'NÃO dobra PV; 3 a 5 partes com 40% dos PV e turnos extras.',
+                            },
+                        ].map(op => {
+                            const ativo = modeloChefe === op.id;
+                            return (
+                                <button
+                                    key={op.id}
+                                    type="button"
+                                    onClick={() => selecionarModeloChefe(op.id)}
+                                    style={{
+                                        textAlign: 'left',
+                                        padding: '10px 12px',
+                                        borderRadius: 6,
+                                        border: `1px solid ${ativo ? '#4db6ac' : '#2f4547'}`,
+                                        background: ativo ? 'rgba(0, 105, 92, 0.35)' : '#181c1d',
+                                        color: '#eee',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <div style={{ fontWeight: 'bold', fontSize: '0.88rem', color: ativo ? '#80cbc4' : '#ddd', marginBottom: 4 }}>
+                                        {op.titulo}
+                                    </div>
+                                    <div style={{ fontSize: '0.74rem', color: '#aaa', lineHeight: 1.35 }}>
+                                        {op.desc}
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* CONFIGURAÇÃO MESTRE DA FONTE */}
+                    {modeloChefe === 'mestre_da_fonte' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div>
+                                <div style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#80cbc4', marginBottom: 6 }}>
+                                    1. Fonte de Poder (escolha 1 das 6 • CD {cdChefe})
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 8 }}>
+                                    {listaFontesPoder.map(fp => {
+                                        const sel = fontePoder === fp.id;
+                                        return (
+                                            <label
+                                                key={fp.id}
+                                                style={{
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: 4,
+                                                    padding: 10,
+                                                    borderRadius: 6,
+                                                    border: `1px solid ${sel ? '#4db6ac' : '#2f4547'}`,
+                                                    background: sel ? 'rgba(0, 150, 136, 0.2)' : '#1a1f20',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                    <input
+                                                        type="radio"
+                                                        name="fonte_poder"
+                                                        checked={sel}
+                                                        onChange={() => setFontePoder(fp.id)}
+                                                    />
+                                                    <strong style={{ fontSize: '0.85rem', color: sel ? '#b2dfdb' : '#eee' }}>{fp.nome}</strong>
+                                                </div>
+                                                {fp.pericias && fp.pericias.length > 0 && (
+                                                    <div style={{ fontSize: '0.7rem', color: '#4db6ac' }}>
+                                                        Perícias: {fp.pericias.join(' ou ')}
+                                                    </div>
+                                                )}
+                                                <div style={{ fontSize: '0.74rem', color: '#bbb', lineHeight: 1.35 }}>
+                                                    {expandidoChefe === fp.id ? fp.descricao : fp.resumo}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        setExpandidoChefe(expandidoChefe === fp.id ? null : fp.id);
+                                                    }}
+                                                    style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', color: '#80cbc4', fontSize: '0.7rem', cursor: 'pointer', padding: 0 }}
+                                                >
+                                                    {expandidoChefe === fp.id ? 'Ocultar regra completa' : 'Ver regra completa'}
+                                                </button>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#80cbc4', marginBottom: 6 }}>
+                                    2. Emanações (selecione 1 ou mais entre as 4 • CD {cdChefe})
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 8 }}>
+                                    {listaEmanacoes.map(em => {
+                                        const sel = emanacoesSelecionadas.includes(em.id);
+                                        return (
+                                            <label
+                                                key={em.id}
+                                                style={{
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: 4,
+                                                    padding: 10,
+                                                    borderRadius: 6,
+                                                    border: `1px solid ${sel ? '#4db6ac' : '#2f4547'}`,
+                                                    background: sel ? 'rgba(0, 150, 136, 0.2)' : '#1a1f20',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={sel}
+                                                        onChange={() => toggleEmanacao(em.id)}
+                                                    />
+                                                    <strong style={{ fontSize: '0.85rem', color: sel ? '#b2dfdb' : '#eee' }}>{em.nome}</strong>
+                                                </div>
+                                                <div style={{ fontSize: '0.74rem', color: '#bbb', lineHeight: 1.35 }}>
+                                                    {expandidoChefe === em.id ? em.descricao : em.resumo}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        setExpandidoChefe(expandidoChefe === em.id ? null : em.id);
+                                                    }}
+                                                    style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', color: '#80cbc4', fontSize: '0.7rem', cursor: 'pointer', padding: 0 }}
+                                                >
+                                                    {expandidoChefe === em.id ? 'Ocultar estágios' : 'Ver benefícios e 3 estágios'}
+                                                </button>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* CONFIGURAÇÃO VILÃO MODULAR */}
+                    {modeloChefe === 'vilao_modular' && (
+                        <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                                <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#80cbc4' }}>
+                                    Partes do Vilão Modular ({partesSelecionadas.length} selecionada(s) — recomendado 3 a 5)
+                                </span>
+                                <span style={{ fontSize: '0.74rem', color: '#bbb' }}>
+                                    PV/parte normal: <strong>{pvParteNormal} PV</strong> (40%) • ND Recompensa: <strong>+{2 + Math.max(0, partesSelecionadas.length - 3)}</strong>
+                                </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
+                                {listaPartes.map(parte => {
+                                    const qtd = contarParte(parte.id);
+                                    const sel = qtd > 0;
+                                    const pvEsta = parte.dobro_pv_parte ? pvParteNormal * 2 : pvParteNormal;
+                                    return (
+                                        <div
+                                            key={parte.id}
+                                            onClick={() => toggleParteModular(parte)}
+                                            style={{
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: 4,
+                                                padding: 10,
+                                                borderRadius: 6,
+                                                border: `1px solid ${sel ? '#4db6ac' : '#2f4547'}`,
+                                                background: sel ? 'rgba(0, 150, 136, 0.2)' : '#1a1f20',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={sel}
+                                                        onChange={() => {}}
+                                                    />
+                                                    <strong style={{ fontSize: '0.84rem', color: sel ? '#b2dfdb' : '#eee' }}>
+                                                        {parte.nome}
+                                                        {qtd > 1 ? ` (${qtd}x)` : ''}
+                                                    </strong>
+                                                </div>
+                                                <span style={{ fontSize: '0.68rem', color: '#80cbc4', border: '1px solid #2e6b62', borderRadius: 4, padding: '1px 5px', whiteSpace: 'nowrap' }}>
+                                                    {pvEsta} PV
+                                                </span>
+                                            </div>
+                                            {parte.tipo_acao && (
+                                                <div style={{ fontSize: '0.68rem', color: '#80cbc4' }}>
+                                                    Ações: {parte.tipo_acao}
+                                                    {parte.max_escolhas && parte.max_escolhas > 1 ? ' • Clique novamente para 2x' : ''}
+                                                </div>
+                                            )}
+                                            <div style={{ fontSize: '0.73rem', color: '#bbb', lineHeight: 1.35 }}>
+                                                {expandidoChefe === parte.id ? parte.descricao : parte.resumo}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setExpandidoChefe(expandidoChefe === parte.id ? null : parte.id);
+                                                }}
+                                                style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', color: '#80cbc4', fontSize: '0.7rem', cursor: 'pointer', padding: 0 }}
+                                            >
+                                                {expandidoChefe === parte.id ? 'Ocultar detalhes' : 'Ver detalhes da parte'}
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
                 {/* ATAQUES */}
                 <div style={{ marginBottom: 16 }}>

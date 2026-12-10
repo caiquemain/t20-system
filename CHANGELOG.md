@@ -2,6 +2,22 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.11.0] — 2026-12-10
+### Novidades
+- **Suplemento *Bestiário de Arton* (6º Livro Oficial):** registrado em `suplementos_ativos` com filtro completo na Ficha, Wizard, Grimório, Loja e Bestiário.
+- **5 Novas Raças Jogáveis:** **Elfo-do-Gelo** (`Sab +2, Des +1, Con –1`), **Lâmia** (`Car +2, Sab +1, Con –1`, *Corpo Felino*, *Magia das Lâmias*, *Toque Psíquico*), **Manotauro** (`For +2, Con +1, Int –1, Sab –2`, *Cascos*, *Chifres*, *Corpulento*), **Salamandra** (`Con +2, Des +1, Car –1`, *Calor Natural*, *Cauda*, *Cria das Chamas*, *Fraqueza Glacial*) e **Vampiro** (`Car +1, Con –1`, `+1` em 2 atributos exceto Constituição, *Bênçãos Vampíricas*, *Natureza Não Viva*, *Perda da Humanidade* e *Dieta de Sangue*).
+- **Licantropia (Lobisomem) & Dieta de Sangue (Vampiro):** novos seletores na aba *Efeitos & Condições* para alternar formas de Licantropia (`Humana`, `Híbrida` e `Lupina`) em qualquer raça e escolher a **Dieta de Sangue** do Vampiro (`Humanoide`, `Espírito`, `Monstro`, `Animal`) com aplicação automática no motor.
+- **Novos Poderes, Magias, Equipamentos, Parceiros & Familiares:** **Controlar Licantropia** (*Destino*), **Alma da Fornalha** (*Salamandra*), magias **Megalon** (3º círculo Universal) e **Conjurar Noggs** (2º círculo Arcana), **Machado de Lenha** (Arma Simples, `1d6`, `x3`, ignora 5 RD de objetos/construtos), **Veneno Ósseo**, **6 novos Familiares Arcanos** e catálogo completo dos **26 itens da Tabela A-2** em `GET /dados/parceiros` + aba dedicada no Bestiário.
+- **181 Novas Ameaças no Bestiário (466 no total):** todas as criaturas do *Bestiário de Arton* integradas ao `bestiario_seed.json` (higienizadas de OCR e validadas por Pydantic), com **sincronização idempotente** por `(nome, fonte.livro)` no MongoDB, filtro por livro (`Todos`, *Ameaças de Arton*, *Bestiário de Arton*, *Customizadas*), badges de origem nos cards e seção destacada de **Parceiro** nos detalhes da criatura.
+- **Construtor de Chefes Finais:** suporte oficial aos modelos **Mestre da Fonte** (`6` *Fontes de Poder* + `4` *Emanações*) e **Vilão Modular** (`13` *Partes Modulares*) no `ConstrutorAmeacaModal`, calculando automaticamente PV, PM, RD, *Maior que a Morte* e habilidades especiais.
+
+### Correções & Qualidade
+- **Exportação Excel (`.xlsx`):** corrigida a formatação de `status.rd` em `xlsx_export.py` para aceitar listas de strings (padrão do modelo) além de dicionários.
+- **Atributos Raciais do Vampiro:** `Ficha.tsx` e `RacialAttributeModal.tsx` atualizados para respeitar `escolhas_exceto` (bloqueando Constituição e permitindo selecionar Carisma).
+- **Suíte Expandida de 4 Camadas (`test_bestiario_arton.py`):** fuzzing determinístico (5 raças × 30 classes + Licantropia), auditoria das 466 criaturas, regras específicas, Chefes Finais e exportações ODT/XLSX (**1.402 testes** passando e `0` lacunas na auditoria numérica).
+
+---
+
 ## [2.10.0] — 2026-12-04
 ### Novidades
 - **ODT Compacto em 2 Páginas (`ODT | 2 Pág.`):** nova opção no botão de exportação da Ficha que balanceia **Página 1** (Atributos, Status, Ataques, Perícias e Equipamentos) e **Página 2** (Habilidades em 2–3 colunas, Grimório em 2 colunas e Anotações) sem marcações de cálculo redundantes.

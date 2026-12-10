@@ -597,6 +597,71 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "mods": {"texto": "+1d6 em um teste de perícia (1 PM, 1x/cena)"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
     }],
 
+    # Bestiário de Arton (Raças e Poderes)
+    "Herança Gélida": [{
+        "id": "frio",
+        "rotulo": "Herança Gélida (+1d4 pontos de dano de frio)",
+        "mods": {"dano_dados": "1d4", "texto": "+1d4 pontos de dano de frio"},
+        "automatico": True,
+    }],
+    "Corpulento": [{
+        "id": "carregando_cavaleiro",
+        "rotulo": "Carregando cavaleiro (–2 em testes; condição ruim p/ magias)",
+        "mods": {"ataque": -2, "pericias_todas": -2, "texto": "Condição ruim para lançar magias"},
+    }],
+    "Calor Natural": [{
+        "id": "calor_fogo",
+        "rotulo": "Calor Natural (+1d6 pontos de dano de fogo na cena)",
+        "mods": {"dano_dados": "1d6"},
+        "custo_pm": 2,
+    }],
+    "Fraqueza Glacial": [{
+        "id": "contra_frio",
+        "rotulo": "Contra efeito de frio (–5 em testes; +1 dano/dado de frio)",
+        "mods": {"pericias_todas": -5, "texto": "+1 ponto de dano adicional por dado de frio"},
+    }],
+    "Perda da Humanidade": [
+        {
+            "id": "chamado_trevas",
+            "rotulo": "Sem repouso na terra (–1 em perícias por bênção vampírica)",
+            "mods": {"texto": "–1 em perícias por bênção vampírica (aplicado pelo motor)"},
+            "vinculado_motor": True,
+        },
+        {
+            "id": "sensibilidade_sol",
+            "rotulo": "Sob luz solar direta (ofuscado; perde 1d6 PV/bênção por rodada)",
+            "mods": {"texto": "Fica ofuscado e perde 1d6 PV por bênção vampírica por rodada"},
+            "vinculado_motor": True,
+        },
+    ],
+    "Drenar Sangue": [{
+        "id": "drenar",
+        "rotulo": "Drenar Sangue (ação padrão em alvo agarrado: 2d6 perfuração/patamar)",
+        "mods": {"texto": "Causa 2d6 perfuração por patamar e recupera PV = dano (não conta como refeição)"},
+        "rolagem": "2d6",
+        "apenas_lembrete": True,
+    }],
+    "Forma de Lobo": [{
+        "id": "forma_lobo",
+        "rotulo": "Forma de Lobo (+3m deslocamento, Médio, mordida 1d6 ou +1 passo)",
+        "mods": {"deslocamento": 3, "texto": "Tamanho Médio e mordida 1d6 (ou +1 passo se já possuir)"},
+        "custo_pm": 3,
+        "vinculado_motor": True,
+    }],
+    "Forma de Morcego": [{
+        "id": "forma_morcego",
+        "rotulo": "Forma de Morcego (Minúsculo, desl. 3m, voo 12m, sem arma natural)",
+        "mods": {"texto": "Tamanho Minúsculo, desl. 3m, voo 12m; termina ao atacar, lançar magia ou sofrer dano"},
+        "custo_pm": 3,
+        "vinculado_motor": True,
+    }],
+    "Alma da Fornalha": [{
+        "id": "fogo_aprimorado",
+        "rotulo": "Calor Natural Aprimorado (+1d6 fogo adicional, total +2d6)",
+        "mods": {"dano_dados": "1d6", "texto": "Imunidade a fogo; total +2d6 fogo com Calor Natural"},
+        "custo_pm": 2,
+    }],
+
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -631,6 +696,8 @@ NARRATIVOS: Dict[str, str] = {
     # Fase 2: Ameaças de Arton (regras de exceção/narrativas)
     "Ligação Natural": "Ligação mental com criatura inteligente (Int -3 ou mais é critério qualitativo).",
     "Mãos Rudimentares": "Itens precisam ser mágicos ou adaptados (+50% preço, 1 dia — regra econômica).",
+    # Bestiário de Arton
+    "Cura Acelerada": "Ativação de turno: 1 PM no início do turno para recuperar 5 PV (10 PV a partir do 11º nível).",
 }
 
 # Mescla módulos de suplementos (Fase 4+)

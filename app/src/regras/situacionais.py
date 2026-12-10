@@ -266,11 +266,51 @@ def _subir_passo_dano(dado: str, passos: int = 1) -> str:
 
 
 def aplicar_situacionais_ataques(ficha) -> None:
+    # Lâmia — Corpo Felino: conta como Média para fins das armas que usa
+    conta_medio = any(
+        (h.efeitos or {}).get("conta_como_medio_armas")
+        for h in (ficha.habilidades or [])
+    )
+    if conta_medio:
+        for atk in (ficha.combate.ataques or []):
+            if atk.fonte != "Equipamento" or not atk.dano or atk.dano == "-":
+                continue
+            fontes = list(atk.dano_fontes or [])
+            idx_tam = next(
+                (i for i, df in enumerate(fontes) if isinstance(df, str) and df.startswith("Tamanho (Grande")),
+                None,
+            )
+            if idx_tam is None:
+                continue
+            m_dano = re.match(r"^(\d+d\d+)(.*)$", atk.dano.strip())
+            if not m_dano:
+                continue
+            tem_outro_passo = any(
+                isinstance(df, str) and "passo" in df.lower() and not df.startswith("Tamanho (")
+                for df in fontes
+            )
+            dado_base_orig = None
+            if not tem_outro_passo:
+                for df in fontes:
+                    if isinstance(df, str) and df.startswith("Dado base (") and "): " in df:
+                        dado_base_orig = df.split("): ", 1)[1].strip()
+                        break
+            if dado_base_orig:
+                atk.dano = f"{dado_base_orig}{m_dano.group(2)}"
+            else:
+                novo_d = _subir_passo_dano(m_dano.group(1), -1)
+                atk.dano = f"{novo_d}{m_dano.group(2)}"
+            fontes[idx_tam] = "Corpo Felino (conta como Média para armas)"
+            for i_tot, df_tot in enumerate(fontes):
+                if isinstance(df_tot, str) and df_tot.startswith("Total:"):
+                    fontes[i_tot] = f"Total: {atk.dano}"
+            atk.dano_fontes = fontes
+
     ativos = mods_ativos(ficha)
     if not ativos:
         return
     for atk in (ficha.combate.ataques or []):
-        if atk.fonte not in ("Equipamento", "Racial"):
+        if atk.fonte not in ("Equipamento", "Racial", "Licantropia"):
             continue
         eh_cac = (atk.teste or "") in ("Luta", "Atuação")
         especial = [s for s in (atk.especial or "").split("; ") if s]

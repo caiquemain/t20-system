@@ -406,3 +406,36 @@ def get_deuses_menores():
         "poderes": DADOS_PODERES_CONCEDIDOS_MENORES,
     }
 
+
+@router.get("/dados/parceiros", tags=["Dados Estáticos"])
+def get_dados_parceiros(categoria: Optional[str] = None, tipo: Optional[str] = None):
+    """Catálogo oficial de Parceiros e Familiares do Bestiário de Arton (Tabela A-2)."""
+    from src.dados_conteudo_bestiario import (
+        DADOS_PARCEIROS_BESTIARIO,
+        FAMILIARES_BESTIARIO_NOMES,
+        FONTE_BESTIARIO,
+    )
+
+    itens = list(DADOS_PARCEIROS_BESTIARIO)
+    if categoria:
+        cat_low = categoria.strip().lower()
+        itens = [
+            p for p in itens
+            if cat_low in (p.get("categoria") or "").lower()
+            or cat_low in (p.get("tipo") or "").lower()
+        ]
+    if tipo:
+        tipo_low = tipo.strip().lower()
+        itens = [
+            p for p in itens
+            if tipo_low in (p.get("tipo") or "").lower()
+            or (tipo_low == "familiar" and bool(p.get("familiar")))
+        ]
+    return {
+        "fonte": FONTE_BESTIARIO,
+        "total": len(itens),
+        "parceiros": itens,
+        "familiares": FAMILIARES_BESTIARIO_NOMES,
+    }
+
+

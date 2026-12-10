@@ -38,8 +38,8 @@ def test_calcular_e_ativar_stateless_sem_banco():
 
 
 def test_bestiario_e_exportacao_odt_funcionam_sem_mongodb():
-    lista = asyncio.run(listar_ameacas(_req_sem_db(), nd=None, tipo=None, papel=None, limite=500))
-    assert len(lista) == 285
+    lista = asyncio.run(listar_ameacas(_req_sem_db(), nd=None, tipo=None, papel=None, limite=1000))
+    assert len(lista) == 466
     assert lista[0]["_id"] == "seed-0"
 
     am = asyncio.run(obter_ameaca("seed-0", _req_sem_db()))

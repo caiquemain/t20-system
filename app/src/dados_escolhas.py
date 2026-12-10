@@ -22,6 +22,8 @@ ESCOLAS_MAGIA = [
 FAMILIARES_ARCANOS = [
     "Borboleta", "Cobra", "Coruja", "Corvo", "Falcão",
     "Gato", "Lagarto", "Morcego", "Rato", "Sapo",
+    "Canifado", "Grifilho", "Lagarto-elétrico",
+    "Vestígio da Encruzilhada", "Vestígio da Transformação", "Vestígio do Limiar",
 ]
 
 # Quadro "Animais Totêmicos" — Bárbaro (T20 JdA p.41)
@@ -229,7 +231,37 @@ PODERES_COM_ESCOLHA = {
         {"chave": "pericia_1", "rotulo": "1ª Perícia Treinada (Educação Privilegiada)", "catalogo": "PERICIAS_NOBRE"},
         {"chave": "pericia_2", "rotulo": "2ª Perícia Treinada (Educação Privilegiada)", "catalogo": "PERICIAS_NOBRE"},
     ],
+
+    # Bestiário de Arton (Raças: Lâmia & Vampiro)
+    "Magia das Lâmias": [
+        {"chave": "magia_1", "rotulo": "1ª Magia das Lâmias (Car)", "catalogo": "MAGIAS_LAMIA"},
+        {"chave": "magia_2", "rotulo": "2ª Magia das Lâmias (Car, diferente da 1ª)", "catalogo": "MAGIAS_LAMIA"},
+    ],
+    "Bênçãos Vampíricas": [
+        {"chave": "bencao_vampirica", "rotulo": "Bênção Vampírica", "catalogo": "BENCAOS_VAMPIRICAS"},
+    ],
 }
+
+MAGIAS_LAMIA = [
+    {"valor": "Criar Ilusão", "rotulo": "Criar Ilusão"},
+    {"valor": "Comprensão", "rotulo": "Comprensão"},
+    {"valor": "Disfarce Ilusório", "rotulo": "Disfarce Ilusório"},
+    {"valor": "Visão Mística", "rotulo": "Visão Mística"},
+]
+
+BENCAOS_VAMPIRICAS = [
+    {"valor": "Cura Acelerada", "rotulo": "Cura Acelerada (1 PM: recupera 5 PV; 10 PV no 11º nível)"},
+    {"valor": "Dominação Vampírica", "rotulo": "Dominação Vampírica (Req: Presença Majestosa; 3 PM)"},
+    {"valor": "Drenar Sangue", "rotulo": "Drenar Sangue (2d6 perfuração/patamar ao agarrar)"},
+    {"valor": "Forma de Lobo", "rotulo": "Forma de Lobo (3 PM: Médio, +3m desl., mordida 1d6)"},
+    {"valor": "Forma de Morcego", "rotulo": "Forma de Morcego (3 PM: Minúsculo, desl. 3m, voo 12m)"},
+    {"valor": "Garras", "rotulo": "Garras (duas armas naturais 1d6 corte; 1 PM ataque extra)"},
+    {"valor": "Manto das Sombras", "rotulo": "Manto das Sombras (Req: 5º nível; Invisibilidade em si)"},
+    {"valor": "Passo Vampírico", "rotulo": "Passo Vampírico (+3m deslocamento e escalada igual)"},
+    {"valor": "Predador Sorrateiro", "rotulo": "Predador Sorrateiro (+5 Furtividade e sem penal. armadura)"},
+    {"valor": "Presença Majestosa", "rotulo": "Presença Majestosa (recebe Presença Aristocrática)"},
+    {"valor": "Resiliência Sombria", "rotulo": "Resiliência Sombria (Req: Presença Majestosa, 5º nível; RD 5/luz)"},
+]
 
 MUSICAS_MENESTREL = [
     {"valor": "Balada Fascinante", "rotulo": "Música: Balada Fascinante"},
@@ -387,6 +419,8 @@ def montar_catalogo_escolhas() -> dict:
         "MASCOTES_TREINADOR": MASCOTES_TREINADOR,
         "HABILIDADES_CLASSE_NV1": _habilidades_classe_nv1(),
         "CAMINHOS_ARCANISTA_INFO": CAMINHOS_ARCANISTA_INFO,
+        "MAGIAS_LAMIA": MAGIAS_LAMIA,
+        "BENCAOS_VAMPIRICAS": BENCAOS_VAMPIRICAS,
         "PODERES_COM_ESCOLHA": poderes,
         "ESCOLHAS_DE_CLASSE": ESCOLHAS_DE_CLASSE,
     }

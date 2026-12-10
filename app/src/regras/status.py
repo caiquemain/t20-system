@@ -340,6 +340,13 @@ def calcular_pv_pm(ficha: Personagem):
     if "amuleto do abutre" in equipados_low:
         pm_calc.adicionar_bonus(fonte="Artefato: Amuleto do Abutre", categoria="Item", valor=50)
 
+    if "vampiro_dieta_espirito" in (getattr(ficha, "condicoes_ativas", None) or []):
+        pm_calc.adicionar_bonus(
+            fonte=f"Dieta de Sangue (Espírito, +{2 * patamar} PM)",
+            categoria="Condição",
+            valor=2 * patamar,
+        )
+
     ficha.status.pm_calc = pm_calc
     ficha.status.pv_calc = pv_calc
     ficha.status.pv.maximo = pv_calc.total
@@ -891,6 +898,28 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
         (h.nome or "") == "Postura de Combate: Muralha Intransponível" for h in ficha.habilidades
     ):
         desl = 3
+        deslocamento_calc.total = 3
+
+    # Licantropia — Forma de Lobo (Bestiário p. 111): deslocamento se torna 15m
+    if "licantropia_lupina" in condicoes_ativas:
+        desl = 15.0
+        deslocamento_calc.fontes.append(FonteBonus(
+            fonte="Licantropia (Forma de Lobo)",
+            categoria="Condição",
+            valor=15,
+            descricao="Deslocamento se torna 15m",
+        ))
+        deslocamento_calc.total = 15
+
+    # Forma de Morcego (Vampiro, Bestiário p. 161): deslocamento se torna 3m (voo 12m)
+    if "sit:forma_de_morcego:forma_morcego" in condicoes_ativas:
+        desl = 3.0
+        deslocamento_calc.fontes.append(FonteBonus(
+            fonte="Forma de Morcego (Voo 12m)",
+            categoria="Poder",
+            valor=3,
+            descricao="Deslocamento terrestre 3m e voo 12m",
+        ))
         deslocamento_calc.total = 3
 
     # Fuga Formidável (Ladino, T20 p.73): +3m deslocamento sob condição ativa
@@ -1465,7 +1494,11 @@ def calcular_nobre(ficha: Personagem) -> Optional[Dict[str, Any]]:
         if (c.nome or "") == "Nobre":
             nivel_nob = int(c.nivel or 0)
             break
-    if nivel_nob <= 0:
+    tem_presenca_vampiro = any(
+        (h.efeitos or {}).get("concede_presenca_aristocratica")
+        for h in (ficha.habilidades or [])
+    )
+    if nivel_nob <= 0 and not tem_presenca_vampiro:
         return None
 
     mod_car = calcular_modificador(ficha.atributos.carisma)
@@ -1486,19 +1519,29 @@ def calcular_nobre(ficha: Personagem) -> Optional[Dict[str, Any]]:
             "custo_max": 1 + degrau,
         }
 
-    cd_presenca = (
-        10 + (nivel_total // 2) + mod_car + (5 if realeza else 0)
-        if nivel_nob >= 5
-        else None
-    )
+    ja_tem_nobre_presenca = nivel_nob >= 5
+    cd_presenca = None
+    if ja_tem_nobre_presenca or tem_presenca_vampiro:
+        cd_presenca = (
+            10
+            + (nivel_total // 2)
+            + mod_car
+            + (5 if (ja_tem_nobre_presenca and realeza) else 0)
+            + (2 if (ja_tem_nobre_presenca and tem_presenca_vampiro) else 0)
+        )
 
-    return {
+    out = {
         "palavras_afiadas": palavras,
-        "alcance_habilidades": "Médio" if voz_pod else "Curto",
+        "alcance_habilidades": "Médio" if (nivel_nob > 0 and voz_pod) else "Curto",
         "presenca_aristocratica_cd": cd_presenca,
-        "orgulho_max_pm": max(0, mod_car),
-        "realeza": realeza,
+        "orgulho_max_pm": max(0, mod_car) if nivel_nob > 0 else 0,
+        "realeza": realeza if nivel_nob > 0 else False,
     }
+    if ja_tem_nobre_presenca and tem_presenca_vampiro:
+        out["presenca_aristocratica_custo_pm"] = 1
+    elif tem_presenca_vampiro:
+        out["presenca_aristocratica_custo_pm"] = 2
+    return out
 
 
 def calcular_paladino(ficha: Personagem) -> Optional[Dict[str, Any]]:
@@ -1730,6 +1773,9 @@ def calcular_reducoes_dano(ficha: Personagem):
 
     qtd_tormenta = sum(
         1 for h in ficha.habilidades if h.tipo and "Tormenta" in h.tipo)
+    tem_alma_fornalha = any(
+        (h.nome or "") == "Alma da Fornalha" for h in (ficha.habilidades or [])
+    )
 
     for hab in ficha.habilidades:
         efeitos = dict(hab.efeitos or {})
@@ -1742,7 +1788,12 @@ def calcular_reducoes_dano(ficha: Personagem):
 
         if "resistencia_rd" in efeitos:
             for t, v in efeitos["resistencia_rd"].items():
-                lista_rd.append(f"{t} {v}")
+                if (hab.nome or "") == "Resiliência Sombria" and t == "geral":
+                    lista_rd.append(f"{v}/luz")
+                elif tem_alma_fornalha and (hab.nome or "") == "Cria das Chamas" and t == "fogo":
+                    continue
+                else:
+                    lista_rd.append(f"{t} {v}")
 
         rd_esc = efeitos.get("resistencia_rd_escolha")
         if isinstance(rd_esc, str) and rd_esc:
@@ -1965,7 +2016,34 @@ def calcular_proficiencias_e_extras(ficha: Personagem):
         if efeitos.get("faro"):
             sentidos.add("Faro")
 
-    # ── VULNERABILIDADES (Kliren/Trog) ──
+        if (hab.nome or "") == "Alma da Fornalha":
+            imunidades.add("Imune a Fogo")
+
+        if efeitos.get("deslocamento_escalada_igual"):
+            sentidos.add(f"Escalada ({int(ficha.status.deslocamento or 9)}m)")
+
+        if efeitos.get("ignora_terreno_dificil_natural"):
+            imunidades.add("Terreno difícil natural (Deslocamento)")
+
+    conds_extras = {str(c).strip() for c in (getattr(ficha, "condicoes_ativas", None) or [])}
+    if conds_extras & {"licantropia_humana", "licantropia_hibrida", "licantropia_lupina"}:
+        sentidos.add("Faro")
+        sentidos.add("Visão na Penumbra")
+    if "sit:forma_de_morcego:forma_morcego" in conds_extras:
+        sentidos.add("Voo 12m (Forma de Morcego)")
+    if "vampiro_dieta_espirito" in conds_extras:
+        if getattr(ficha.combate, "cd_magias_calc", None) is None:
+            base_cd = int(getattr(ficha.combate, "cd_magias", 10) or 10)
+            ficha.combate.cd_magias_calc = StatCalculado(base=base_cd, total=base_cd)
+        if not any(f.fonte == "Dieta de Sangue (Espírito)" for f in ficha.combate.cd_magias_calc.fontes):
+            ficha.combate.cd_magias_calc.adicionar_bonus(
+                fonte="Dieta de Sangue (Espírito)",
+                categoria="Condição",
+                valor=2,
+            )
+        ficha.combate.cd_magias = ficha.combate.cd_magias_calc.total
+
+    # ── VULNERABILIDADES (Kliren/Trog/Salamandra) ──
     vulnerabilidades = []
     for hab in ficha.habilidades:
         efeitos = hab.efeitos or {}

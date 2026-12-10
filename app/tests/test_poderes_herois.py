@@ -107,7 +107,7 @@ def test_endpoint_poderes_inclui_magia_22_tormenta_28_raca_e_grupo():
     por_cat = Counter(p["categoria"] for p in lista)
     assert por_cat["Magia"] == 22, f"Esperado 22 poderes de Magia (8 JdA + 14 Heróis), obtido {por_cat['Magia']}"
     assert por_cat["Tormenta"] == 28
-    assert por_cat["Raça"] == 77
+    assert por_cat["Raça"] == 78
     assert por_cat["Grupo"] == 20
 
     nomes_magia = {p["nome"] for p in lista if p["categoria"] == "Magia"}

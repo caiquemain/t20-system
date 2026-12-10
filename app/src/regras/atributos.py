@@ -173,8 +173,8 @@ def calcular_atributos_finais(ficha: Personagem):
         # Maduro (45 anos; x2 Anão/Qareen; x5 Dahllan/Elfo/Golem/Osteon/Sílfide): For/Des/Con -1, Int/Sab/Car +1
         # Velho  (70 anos; cumulativo): For/Des/Con -3, Int/Sab/Car +2
         _MULT_LONGEVIDADE = {
-            "Anão": 2, "Qareen": 2,
-            "Dahllan": 5, "Elfo": 5, "Golem": 5, "Osteon": 5, "Sílfide": 5,
+            "Anão": 2, "Qareen": 2, "Lâmia": 2, "Salamandra": 2,
+            "Dahllan": 5, "Elfo": 5, "Elfo-do-Gelo": 5, "Golem": 5, "Osteon": 5, "Sílfide": 5,
         }
         _MODS_FAIXA = {
             "Maduro": {"forca": -1, "destreza": -1, "constituicao": -1, "inteligencia": 1, "sabedoria": 1, "carisma": 1},
@@ -274,6 +274,27 @@ def calcular_atributos_finais(ficha: Personagem):
                     if len(vistos_dons) >= int(efeitos.get("atributos_diferentes_escolha") or 2):
                         break
 
+    # --- CONDIÇÕES BESTIÁRIO: LICANTROPIA & DIETA DE SANGUE (VAMPIRO) ---
+    conds_ativos_attr = {str(c).strip() for c in (getattr(ficha, "condicoes_ativas", None) or [])}
+    if "licantropia_hibrida" in conds_ativos_attr or "licantropia_lupina" in conds_ativos_attr:
+        if "forca" in ficha.atributos_calc:
+            ficha.atributos_calc["forca"].adicionar_bonus(
+                fonte="Licantropia (Forma Híbrida/Lupina)",
+                categoria="Condição",
+                valor=2,
+            )
+    if "vampiro_dieta_monstro" in conds_ativos_attr:
+        if "forca" in ficha.atributos_calc:
+            ficha.atributos_calc["forca"].adicionar_bonus(
+                fonte="Dieta de Sangue (Monstro)",
+                categoria="Condição",
+                valor=1,
+            )
+    if "licantropia_lupina" in conds_ativos_attr or "sit:forma_de_lobo:forma_lobo" in conds_ativos_attr:
+        ficha.descricao.tamanho = TamanhoEnum.MEDIO
+    if "sit:forma_de_morcego:forma_morcego" in conds_ativos_attr:
+        ficha.descricao.tamanho = TamanhoEnum.MINUSCULO
+
     # --- SINCRONIZAÇÃO FINAL (Compatibilidade com Frontend) ---
     # Copia os totais calculados para o objeto 'atributos' que o frontend já lê
     for attr_full, stat in ficha.atributos_calc.items():
@@ -281,21 +302,26 @@ def calcular_atributos_finais(ficha: Personagem):
             setattr(ficha.atributos, attr_full, stat.total)
 
 def aplicar_escolhas_atributos_raciais(ficha: Personagem):
-    """Escolhas variáveis de atributos raciais (Humano/Lefou/Osteon/Sereia/Meio-Elfo: +1xN).
+    """Escolhas variáveis de atributos raciais (Humano/Lefou/Osteon/Sereia/Meio-Elfo/Vampiro: +1xN).
 
     Deve rodar DEPOIS de calcular_atributos_finais: o rebuild do
     atributos_calc apagava bônus aplicados antes dele.
     """
     raca_nome = ficha.cabecalho.raca
     dados_raca = DADOS_RACAS.get(raca_nome) or {}
+    max_escolhas = int(dados_raca.get("escolhas") or 0)
+    if dados_raca and "escolhas" in dados_raca and max_escolhas <= 0:
+        return
     bonus = int(dados_raca.get("bonus_por_escolha", 1))
     exceto_raw = dados_raca.get("escolhas_exceto") or []
     exceto = {MAPA_ATRIBUTOS.get(str(x).lower()[:3], str(x).lower()) for x in exceto_raw}
+    vistos = set()
     for key_escolha in ficha.escolhas_atributos_raciais or []:
         # Normaliza chave curta ('for') -> chave do modelo ('forca')
         chave = MAPA_ATRIBUTOS.get(str(key_escolha).lower()[:3], str(key_escolha).lower())
-        if chave not in ficha.atributos_calc or chave in exceto:
+        if chave not in ficha.atributos_calc or chave in exceto or chave in vistos:
             continue
+        vistos.add(chave)
         ficha.atributos_calc[chave].adicionar_bonus(
             fonte=f"Escolha Racial ({raca_nome})",
             categoria="Racial",
@@ -305,3 +331,5 @@ def aplicar_escolhas_atributos_raciais(ficha: Personagem):
         ficha.modificadores_raciais[chave] = prev + bonus
         # Reflete no total final (o rebuild já passou)
         setattr(ficha.atributos, chave, getattr(ficha.atributos, chave, 0) + bonus)
+        if max_escolhas > 0 and len(vistos) >= max_escolhas:
+            break

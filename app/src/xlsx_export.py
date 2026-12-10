@@ -182,13 +182,21 @@ def gerar_xlsx_bytes(ficha: Personagem) -> bytes:
 
     # Identidade e Características
     row = _set_section(ws1, row, "1. IDENTIDADE & CARACTERÍSTICAS DERIVADAS", 5)
+    rd_raw = ficha.status.rd
+    if isinstance(rd_raw, dict):
+        rd_texto = ", ".join(f"{k} {v}" for k, v in rd_raw.items()) or "Nenhuma"
+    elif isinstance(rd_raw, list):
+        rd_texto = ", ".join(str(x) for x in rd_raw if x) or "Nenhuma"
+    else:
+        rd_texto = str(rd_raw) if rd_raw else "Nenhuma"
+
     info_rows: List[Tuple[str, Any, str, Any]] = [
         ("Nome", cab.nome or "—", "Tamanho", getattr(ficha.status, "tamanho", None) or "Médio"),
         ("Raça", cab.raca or "—", "Deslocamento", f"{ficha.status.deslocamento}m"),
         ("Origem", cab.origem or "—", "Penalidade Armadura", ficha.status.penalidade_armadura),
         ("Divindade", cab.deus or "Nenhuma", "Círculo Máximo Magia", ficha.combate.circulo_maximo),
         ("Proficiências", ", ".join(ficha.status.proficiencias or []) or "Nenhuma", "Imunidades", ", ".join(ficha.status.imunidades or []) or "Nenhuma"),
-        ("Sentidos", ", ".join(ficha.status.sentidos or []) or "Comuns", "Reduções de Dano (RD)", ", ".join(f"{k} {v}" for k, v in (ficha.status.rd or {}).items()) or "Nenhuma"),
+        ("Sentidos", ", ".join(ficha.status.sentidos or []) or "Comuns", "Reduções de Dano (RD)", rd_texto),
     ]
     for idx, (k1, v1, k2, v2) in enumerate(info_rows):
         ws1.cell(row=row, column=1, value=k1).font = _FONT_BOLD

@@ -377,8 +377,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
 
     const toggleRacialChoice = (attrKey: string) => {
         const shortKey = MAPA_ATTR_KEY[attrKey];
-        const valorFixo = infoRacaAtual.attrs?.[shortKey] || 0;
-        if (valorFixo !== 0) return;
+        const exceto = new Set(((infoRacaAtual as any).escolhas_exceto || []).map((x: string) => x.toLowerCase()));
+        if (exceto.has(shortKey) && !escolhasRaciais.includes(attrKey)) return;
         let novas = escolhasRaciais;
         if (escolhasRaciais.includes(attrKey)) {
             novas = escolhasRaciais.filter(k => k !== attrKey);
@@ -1081,14 +1081,17 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     const valBase = ficha.atributos_base[key];
                                     const shortKey = MAPA_ATTR_KEY[key];
                                     const racialFixo = infoRacaAtual.attrs?.[shortKey] || 0;
+                                    const excetoRacial = new Set(((infoRacaAtual as any).escolhas_exceto || []).map((x: string) => x.toLowerCase()));
+                                    const isExcetoRacial = excetoRacial.has(shortKey);
+                                    const bonusEscolha = (infoRacaAtual as any).bonus_por_escolha || 1;
                                     const isEscolhido = escolhasRaciais.includes(key);
-                                    const racialTotal = racialFixo + (isEscolhido ? 1 : 0);
-                                    const canChooseRacial = qtdEscolhasRacial > 0 && racialFixo === 0;
-                                    const isRacialDisabled = escolhasRaciais.length >= qtdEscolhasRacial;
+                                    const racialTotal = racialFixo + (isEscolhido ? bonusEscolha : 0);
+                                    const canChooseRacial = qtdEscolhasRacial > 0 && !isExcetoRacial;
+                                    const isRacialDisabled = isExcetoRacial || escolhasRaciais.length >= qtdEscolhasRacial;
                                     const outrosMods = (valTotalBackend - valBase - racialTotal);
                                     const valorTotalExibicao = valBase + racialTotal + outrosMods;
 
-                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} attrCalc={(ficha as any).atributos_calc?.[key]} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={(infoRacaAtual as any).bonus_por_escolha || 1} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
+                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} attrCalc={(ficha as any).atributos_calc?.[key]} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={bonusEscolha} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
                                 })}
                             </div>
                         </div>

@@ -15,6 +15,43 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.11.0',
+        data: '10/12/2026',
+        destaque: 'Suplemento Bestiário de Arton Completo: 5 Raças, 181 Ameaças, Chefes Finais, Licantropia & Parceiros',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Bestiário de Arton como 6º Livro Oficial + 5 Novas Raças Jogáveis',
+                detalhe: 'Adicionados Elfo-do-Gelo, Lâmia, Manotauro, Salamandra e Vampiro (com Bênçãos Vampíricas, Natureza Não Viva e bloqueio de Constituição nas escolhas raciais) controlados pelo filtro de suplementos.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Licantropia (3 Formas) & Dieta de Sangue (Vampiro)',
+                detalhe: 'Novos toggles na aba Efeitos & Condições para ativar Licantropia (Humana, Híbrida e Lupina) em qualquer raça e alternar a Dieta de Sangue do Vampiro (Humanoide, Espírito, Monstro, Animal) com cálculo automático.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '181 Novas Ameaças (466 no total), Filtro por Livro & Aba Parceiros/Familiares',
+                detalhe: 'Bestiário atualizado com 181 criaturas do Bestiário de Arton, sincronização idempotente no banco, filtro por livro, badges nos cards, seção Parceiro nos detalhes, 6 novos Familiares Arcanos e catálogo dos 26 Parceiros da Tabela A-2.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Construtor de Chefes Finais (Mestre da Fonte & Vilão Modular)',
+                detalhe: 'Crie chefes épicos no Construtor de Ameaças escolhendo 6 Fontes de Poder + 4 Emanações ou 13 Partes Modulares com PV, PM, RD e Maior que a Morte aplicados automaticamente.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Novos Poderes, Magias e Equipamentos',
+                detalhe: 'Incluídos Controlar Licantropia, Alma da Fornalha, magias Megalon e Conjurar Noggs, Machado de Lenha (Arma Simples que ignora 5 RD de objetos/construtos) e Veneno Ósseo.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Exportação Excel (.xlsx) com RD e Validação de 1.402 Testes',
+                detalhe: 'Corrigida a formatação de Reduções de Dano (RD) na planilha de auditoria (.xlsx) e adicionada suíte de 4 camadas cobrindo fuzzing, 466 criaturas, regras específicas, chefes finais e exportações.',
+            },
+        ],
+    },
+    {
         versao: 'v2.10.0',
         data: '04/12/2026',
         destaque: 'ODT em 2 Páginas, Revisão de Proficiências, Troca de Atributo por Arma & Alma de Mudança',

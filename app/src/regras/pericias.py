@@ -359,6 +359,47 @@ def inicializar_pericias(ficha: Personagem):
                     {"fonte": "Devoção: Nimb (O&R)", "valor": -5}
                 )
 
+    # Dieta de Sangue — Monstro (Vampiro, Bestiário p. 163): -2 em perícias baseadas em Carisma (exceto Intimidação)
+    conds_per_extras = {str(c).strip() for c in (getattr(ficha, "condicoes_ativas", None) or [])}
+    if "vampiro_dieta_monstro" in conds_per_extras:
+        for p_nome, meta_p in DADOS_PERICIAS.items():
+            if isinstance(meta_p, dict) and meta_p.get("atributo") == "car" and p_nome != "Intimidação":
+                detalhamento_bonus.setdefault(p_nome, []).append(
+                    {"fonte": "Dieta de Sangue (Monstro)", "valor": -2}
+                )
+
+    # Perda da Humanidade — Chamado das Trevas (Vampiro, Bestiário p. 162): -1 em perícias por bênção vampírica
+    if "sit:perda_da_humanidade:chamado_trevas" in conds_per_extras:
+        from ..dados_habilidades_raciais_bestiario import (
+            BENCAOS_VAMPIRICAS_KEYS,
+            DADOS_HABILIDADES_RACIAIS_BESTIARIO,
+        )
+        nomes_bencoes = {
+            DADOS_HABILIDADES_RACIAIS_BESTIARIO[k]["nome"]
+            for k in BENCAOS_VAMPIRICAS_KEYS
+            if k in DADOS_HABILIDADES_RACIAIS_BESTIARIO
+        }
+        qtd_bencoes = sum(1 for h in (ficha.habilidades or []) if h.nome in nomes_bencoes)
+        pen_chamado = -max(1, qtd_bencoes)
+        for p_nome in DADOS_PERICIAS:
+            detalhamento_bonus.setdefault(p_nome, []).append(
+                {"fonte": f"Chamado das Trevas ({max(1, qtd_bencoes)} bênção/ões)", "valor": pen_chamado}
+            )
+
+    # Licantropia — Empatia com Lobos (+5 Adestramento com lobos) e Forma de Lobo (+10 Enganação como animal)
+    if conds_per_extras & {"licantropia_humana", "licantropia_hibrida", "licantropia_lupina"}:
+        bonus_condicional.setdefault("Adestramento", []).append({
+            "fonte": "Licantropia (Empatia com Lobos)",
+            "valor": 5,
+            "condicao": "com lobos e lobos-das-cavernas",
+        })
+    if "licantropia_lupina" in conds_per_extras:
+        bonus_condicional.setdefault("Enganação", []).append({
+            "fonte": "Licantropia (Forma de Lobo)",
+            "valor": 10,
+            "condicao": "para se passar por animal comum",
+        })
+
     # Bônus de itens equipados (T20 JdA p.153-159: Armadura acolchoada, Símbolo sagrado e Vestuário)
     _VESTUARIO_PERICIAS = {
         "bandana": {"Intimidação": 1},
@@ -573,6 +614,17 @@ def inicializar_pericias(ficha: Personagem):
             selecao_fixa = [x for x in sel if isinstance(x, str)]
 
     # 4. Construção da Lista Final de Perícias
+    # Normaliza Ofício (...) case-insensitively entre detalhamento_bonus e ficha.pericias
+    chaves_oficio_canon = {}
+    for k_f in list(ficha.pericias.keys()) + list(pericias_extras) + list(detalhamento_bonus.keys()):
+        if isinstance(k_f, str) and k_f.startswith("Ofício"):
+            chaves_oficio_canon.setdefault(k_f.lower(), k_f)
+    for k_d in list(detalhamento_bonus.keys()):
+        if isinstance(k_d, str) and k_d.startswith("Ofício"):
+            k_canon = chaves_oficio_canon.get(k_d.lower(), k_d)
+            if k_canon != k_d:
+                detalhamento_bonus.setdefault(k_canon, []).extend(detalhamento_bonus.pop(k_d))
+
     novas_pericias: Dict[str, PericiaInfo] = {}
 
     set_chaves = set(DADOS_PERICIAS.keys())
@@ -581,6 +633,9 @@ def inicializar_pericias(ficha: Personagem):
             set_chaves.add(k)
     for k in pericias_extras:
         if k.startswith("Ofício"):
+            set_chaves.add(k)
+    for k in detalhamento_bonus.keys():
+        if isinstance(k, str) and k.startswith("Ofício"):
             set_chaves.add(k)
 
     lista_ordenada = sorted(list(set_chaves))
@@ -640,13 +695,20 @@ def inicializar_pericias(ficha: Personagem):
             sinal = "+" if bonus_attr_geral >= 0 else ""
             fontes_bonus.append(f"Racial/Geral ({sinal}{bonus_attr_geral})")
 
+        pericias_sem_pen_armadura = {
+            p
+            for h in ficha.habilidades
+            for p in ((h.efeitos or {}).get("ignora_penalidade_armadura_pericias") or [])
+            if isinstance(p, str)
+        }
         penalidade_aplicada = 0
         # Regra p.153: perícias de agilidade (+Atletismo/natação) ou flag em dados_base
-        if dados_base.get("penalidade_armadura") or nome_pericia in PERICIAS_PENALIDADE_ARMADURA:
-            penalidade_aplicada += penalidade_armadura
-        # Regra p.152: não proficiente -> TODAS as perícias de FOR/DES sofrem
-        elif _nao_prof_armadura and attr_final in ("for", "des"):
-            penalidade_aplicada += penalidade_armadura
+        if nome_pericia not in pericias_sem_pen_armadura:
+            if dados_base.get("penalidade_armadura") or nome_pericia in PERICIAS_PENALIDADE_ARMADURA:
+                penalidade_aplicada += penalidade_armadura
+            # Regra p.152: não proficiente -> TODAS as perícias de FOR/DES sofrem
+            elif _nao_prof_armadura and attr_final in ("for", "des"):
+                penalidade_aplicada += penalidade_armadura
 
         if nome_pericia == "Furtividade" and penalidade_tamanho_furt != 0:
             penalidade_aplicada += penalidade_tamanho_furt
