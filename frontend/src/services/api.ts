@@ -83,15 +83,27 @@ export const fetchPersonagem = async (id: string) => {
     return api.get(`/personagens/${id}`);
 };
 
+const LS_ULTIMA_ALTERACAO_KEY = 't20_ultima_alteracao_em';
+function registrarAlteracaoDados(): void {
+    try {
+        localStorage.setItem(LS_ULTIMA_ALTERACAO_KEY, new Date().toISOString());
+    } catch {
+        // Ignora erro de quota
+    }
+}
+
 export const createPersonagem = async (data: Personagem) => {
     if (IS_LOCAL_STORAGE) {
         const res = await api.post('/personagens/calcular', data);
         const novo: Personagem = { ...res.data, _id: gerarIdLocal() };
         const lista = lerPersonagensLocal();
         salvarPersonagensLocal([...lista, novo]);
+        registrarAlteracaoDados();
         return { data: novo };
     }
-    return api.post('/personagens/', data);
+    const res = await api.post('/personagens/', data);
+    registrarAlteracaoDados();
+    return res;
 };
 
 export const updatePersonagem = async (id: string, data: Partial<Personagem>) => {
@@ -105,18 +117,24 @@ export const updatePersonagem = async (id: string, data: Partial<Personagem>) =>
         salvarPersonagensLocal(
             existe ? lista.map(p => (p._id === id ? atualizado : p)) : [...lista, atualizado]
         );
+        registrarAlteracaoDados();
         return { data: atualizado };
     }
-    return api.put(`/personagens/${id}`, data);
+    const res = await api.put(`/personagens/${id}`, data);
+    registrarAlteracaoDados();
+    return res;
 };
 
 export const deletePersonagem = async (id: string) => {
     if (IS_LOCAL_STORAGE) {
         const lista = lerPersonagensLocal().filter(p => p._id !== id);
         salvarPersonagensLocal(lista);
+        registrarAlteracaoDados();
         return { data: null };
     }
-    return api.delete(`/personagens/${id}`);
+    const res = await api.delete(`/personagens/${id}`);
+    registrarAlteracaoDados();
+    return res;
 };
 
 // --- AMEAÇAS (BESTIÁRIO) ---
@@ -171,8 +189,10 @@ export const criarAmeaca = async (ameaca: Record<string, any>) => {
         const criada = res.data;
         const lista = lerAmeacasLocal();
         salvarAmeacasLocal([criada, ...lista.filter((a: any) => a._id !== criada._id)]);
+        registrarAlteracaoDados();
         return { data: criada };
     }
+    registrarAlteracaoDados();
     return res;
 };
 
@@ -181,6 +201,7 @@ export const updateAmeaca = async (id: string, ameaca: Record<string, any>) => {
         const atualizada = { ...ameaca, _id: id };
         const lista = lerAmeacasLocal();
         salvarAmeacasLocal([atualizada, ...lista.filter((a: any) => a._id !== id)]);
+        registrarAlteracaoDados();
         return { data: atualizada };
     }
     const res = await api.put(`/ameacas/${id}`, ameaca);
@@ -188,8 +209,10 @@ export const updateAmeaca = async (id: string, ameaca: Record<string, any>) => {
         const atualizada = res.data;
         const lista = lerAmeacasLocal();
         salvarAmeacasLocal([atualizada, ...lista.filter((a: any) => a._id !== atualizada._id)]);
+        registrarAlteracaoDados();
         return { data: atualizada };
     }
+    registrarAlteracaoDados();
     return res;
 };
 
@@ -248,9 +271,12 @@ export const subirNivelPersonagem = async (id: string, fichaAtual: Personagem) =
             snapshot: novaFicha,
         };
         localStorage.setItem(lsHistKey(id), JSON.stringify([evento, ...hist]));
+        registrarAlteracaoDados();
         return { data: novaFicha };
     }
-    return api.post(`/personagens/${id}/level-up`, {});
+    const res = await api.post(`/personagens/${id}/level-up`, {});
+    registrarAlteracaoDados();
+    return res;
 };
 
 export const fetchHistoricoPersonagem = async (id: string) => {
@@ -275,9 +301,23 @@ export const restaurarEventoHistorico = async (id: string, eventoId: string) => 
             snapshot: restauradaResp.data,
         };
         localStorage.setItem(lsHistKey(id), JSON.stringify([eventoRest, ...hist]));
+        registrarAlteracaoDados();
         return { data: restauradaResp.data };
     }
-    return api.post(`/personagens/${id}/historico/${eventoId}/restaurar`, {});
+    const res = await api.post(`/personagens/${id}/historico/${eventoId}/restaurar`, {});
+    registrarAlteracaoDados();
+    return res;
 };
+
+// --- BACKUP & RESTAURAÇÃO ---
+export const validarBackupApi = (payload: unknown) => api.post('/backup/validar', payload);
+export const exportarBackupMongoApi = () => api.get('/backup/exportar');
+export const restaurarBackupMongoApi = (payload: {
+    dados: Record<string, any>;
+    estrategia: 'mesclar_copia' | 'atualizar' | 'substituir';
+    incluir_personagens: boolean;
+    incluir_historicos: boolean;
+    incluir_ameacas: boolean;
+}) => api.post('/backup/restaurar', payload);
 
 export default api;

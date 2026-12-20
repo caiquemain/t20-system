@@ -6,6 +6,8 @@ import { ChangelogSection } from '../components/ChangelogSection';
 import { CHANGELOG } from '../data/changelog';
 import { useRoll20Bridge } from '../utils/roll20Bridge';
 import { Roll20InstallModal } from '../components/Roll20InstallModal';
+import { BackupModal } from '../components/BackupModal';
+import { adiarLembreteBackup, verificarLembreteBackup } from '../utils/backupService';
 import '../Ficha.css';
 
 const Home = () => {
@@ -14,6 +16,9 @@ const Home = () => {
     const [loading, setLoading] = useState(true);
     const roll20 = useRoll20Bridge();
     const [modalRoll20Aberto, setModalRoll20Aberto] = useState(false);
+    const [modalBackupAberto, setModalBackupAberto] = useState(false);
+    const [abaBackupInicial, setAbaBackupInicial] = useState<'local' | 'drive'>('local');
+    const [lembreteTick, setLembreteTick] = useState(0);
 
     const carregarPersonagens = async () => {
         try {
@@ -104,11 +109,108 @@ const Home = () => {
                             ? (roll20.desatualizada ? 'Atualizar Roll20' : `Roll20 v${roll20.versaoInstalada}`)
                             : 'Extensão Roll20'}
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setAbaBackupInicial('local');
+                            setModalBackupAberto(true);
+                        }}
+                        style={{
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            background: 'rgba(255, 215, 0, 0.12)',
+                            border: '1px solid rgba(255, 215, 0, 0.45)',
+                            color: '#ffd700',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                        }}
+                        title="Fazer backup ou restaurar fichas, históricos e ameaças customizadas (.json ou Google Drive)"
+                    >
+                        <T20Icon name="harddrive" size={12} color="#ffd700" />
+                        Backup
+                    </button>
                 </div>
                 <button className="btn-action" onClick={handleNovoPersonagem} style={{ fontSize: '1rem', padding: '10px 20px' }}>
                     + Novo Personagem (Rápido)
                 </button>
             </div>
+
+            {(() => {
+                // lembreteTick força reavaliação após exportar/adiar
+                void lembreteTick;
+                const lembrete = !loading ? verificarLembreteBackup(personagens.length) : { precisaBackup: false, diasSemBackup: null, ultimoBackupEm: null };
+                if (!lembrete.precisaBackup) return null;
+                return (
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: 10,
+                            padding: '10px 14px',
+                            marginBottom: 20,
+                            borderRadius: 10,
+                            background: 'rgba(255, 193, 7, 0.1)',
+                            border: '1px solid rgba(255, 193, 7, 0.4)',
+                            color: '#ffe082',
+                            fontSize: '0.84rem',
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <T20Icon name="alerta" size={15} color="#ffd54f" />
+                            <span>
+                                {lembrete.diasSemBackup === null
+                                    ? 'Você ainda não fez backup das suas fichas. Salve uma cópia em arquivo (.json) para não perder nada.'
+                                    : `Faz ${lembrete.diasSemBackup} dias desde o seu último backup. Vale salvar uma cópia atualizada!`}
+                            </span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setAbaBackupInicial('local');
+                                    setModalBackupAberto(true);
+                                }}
+                                style={{
+                                    background: '#ffd700',
+                                    color: '#111827',
+                                    border: 'none',
+                                    borderRadius: 6,
+                                    padding: '5px 10px',
+                                    fontWeight: 700,
+                                    fontSize: '0.78rem',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Fazer Backup agora
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    adiarLembreteBackup(7);
+                                    setLembreteTick(t => t + 1);
+                                }}
+                                style={{
+                                    background: 'transparent',
+                                    color: '#cbd5e1',
+                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                    borderRadius: 6,
+                                    padding: '5px 9px',
+                                    fontSize: '0.76rem',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Lembrar depois
+                            </button>
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* Card de destaque do Wizard */}
             <div
@@ -377,6 +479,19 @@ const Home = () => {
                 instalada={roll20.instalada}
                 versaoInstalada={roll20.versaoInstalada}
                 desatualizada={roll20.desatualizada}
+            />
+            <BackupModal
+                aberto={modalBackupAberto}
+                abaInicial={abaBackupInicial}
+                qtdPersonagensAtual={personagens.length}
+                onFechar={() => {
+                    setModalBackupAberto(false);
+                    setLembreteTick(t => t + 1);
+                }}
+                onRestaurado={() => {
+                    carregarPersonagens();
+                    setLembreteTick(t => t + 1);
+                }}
             />
         </div>
     );

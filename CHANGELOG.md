@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.12.0] — 2026-12-20
+### Novidades
+- **Sistema de Backup & Restauração (`.json`):** exportação completa (*Personagens + Histórico de Level-Up + Ameaças Customizadas*) direto na **Home** e exportação individual (`.t20.json`) na barra de exportação da **Ficha**, funcionando nos modos `localStorage` (produção) e `MongoDB`.
+- **Restauração Segura com Prévia, Recálculo e Desfazer:** modal com arrastar/soltar arquivo `.json`, validação Pydantic + recálculo automático de cada ficha pelo motor (`POST /backup/validar`), checkboxes por categoria, 3 estratégias de conflito (*Mesclar criando cópia* com remapeamento de IDs de histórico, *Atualizar existentes* por ID e *Substituir tudo* preservando as ameaças oficiais do seed) e snapshot automático de segurança com botão **Desfazer restauração**.
+- **Lembrete Discreto de Backup (> 7 dias):** aviso não invasivo na Home quando houver alterações sem backup há mais de 7 dias (com opção *Lembrar depois*).
+- **Google Drive (em breve):** aba dedicada preparada no modal de Backup, sinalizada como ainda não disponível por hora.
+
+---
+
 ## [2.11.0] — 2026-12-10
 ### Novidades
 - **Suplemento *Bestiário de Arton* (6º Livro Oficial):** registrado em `suplementos_ativos` com filtro completo na Ficha, Wizard, Grimório, Loja e Bestiário.

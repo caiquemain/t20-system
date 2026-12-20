@@ -8,12 +8,17 @@ import {
     BookMarked,
     BookOpen,
     Check,
+    Cloud,
+    CloudDownload,
+    CloudUpload,
     Coins,
     Compass,
     Crosshair,
     Crown,
+    Database,
     Dices,
     Dna,
+    Download,
     Droplets,
     Eye,
     Feather,
@@ -23,6 +28,7 @@ import {
     Flame,
     FlaskConical,
     Footprints,
+    HardDrive,
     Heart,
     History,
     Home,
@@ -35,6 +41,7 @@ import {
     Pencil,
     Plus,
     RefreshCw,
+    RotateCcw,
     Ruler,
     Save,
     ScrollText,
@@ -56,6 +63,7 @@ import {
     Target,
     Trash2,
     TrendingUp,
+    Upload,
     User,
     Wand2,
     Waves,
@@ -145,7 +153,15 @@ export type IconName =
     | 'config'
     | 'lista'
     | 'nota'
-    | 'home';
+    | 'home'
+    | 'cloud'
+    | 'cloud-upload'
+    | 'cloud-download'
+    | 'harddrive'
+    | 'upload'
+    | 'download'
+    | 'undo'
+    | 'database';
 
 const ICON_MAP: Record<IconName, LucideIcon> = {
     hp: Heart,
@@ -226,6 +242,14 @@ const ICON_MAP: Record<IconName, LucideIcon> = {
     lista: List,
     nota: FileText,
     home: Home,
+    cloud: Cloud,
+    'cloud-upload': CloudUpload,
+    'cloud-download': CloudDownload,
+    harddrive: HardDrive,
+    upload: Upload,
+    download: Download,
+    undo: RotateCcw,
+    database: Database,
 };
 
 export interface T20IconProps {
