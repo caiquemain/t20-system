@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { T20Icon } from './T20Icon';
 import { fetchDadosSuraggelVariantes } from '../services/api';
 import type { SuraggelConfig } from '../types';
@@ -55,6 +55,7 @@ export const SuraggelConfigModal: React.FC<SuraggelConfigModalProps> = ({
     const [heranca, setHeranca] = useState<string>(configInicial?.heranca || 'classica');
     const [escolhas, setEscolhas] = useState<SuraggelConfig['escolhas']>(configInicial?.escolhas || {});
     const [ultimoDado, setUltimoDado] = useState<number | null>(null);
+    const prevAbertoRef = useRef(false);
 
     const ehAggelus = raca === 'Suraggel (Aggelus)';
     const habClassicaNome = ehAggelus ? 'Luz Sagrada' : 'Sombras Profanas';
@@ -63,7 +64,9 @@ export const SuraggelConfigModal: React.FC<SuraggelConfigModalProps> = ({
         : '+2 em Enganação e Furtividade; lança Escuridão (Inteligência; –1 PM se repetir).';
 
     useEffect(() => {
-        if (!aberto) return;
+        const abriuAgora = aberto && !prevAbertoRef.current;
+        prevAbertoRef.current = aberto;
+        if (!abriuAgora) return;
         const base = configInicial || DEFAULT_CFG;
         setHeranca(base.heranca || 'classica');
         setEscolhas({ ...(base.escolhas || {}) });

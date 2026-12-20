@@ -119,7 +119,11 @@ def test_fontes_energia_e_bloqueios_oficiais():
     # Sagrada habilita escolha de magia
     f_sag = atualizar_ficha(_ficha_golem(cfg={"chassi": "barro", "fonte_energia": "sagrada", "tamanho": "pequeno"}))
     hab_sag = next(h for h in f_sag.habilidades if h.nome == "Fonte de Energia: Sagrada")
-    assert hab_sag.efeitos.get("magia_escolha") == 1
+    assert hab_sag.efeitos.get("magia_adicional_escolha") == {
+        "circulo": 1,
+        "tipo": "Divina",
+        "atributo": "Sab",
+    }
 
 
 def test_auditoria_ameacas_zero_lacunas_e_exportacoes():
@@ -188,3 +192,29 @@ def test_mashin_isolado_e_chassi_maravilhas():
     assert "+6m" in hab_pernas.descricao
     assert "habilidade_ativavel" in hab_pernas.efeitos
 
+
+def test_golem_desperto_troca_todos_chassis_fontes_e_limpa_origem():
+    for raca in ("Golem", "Golem Desperto", "Mashin"):
+        f = _ficha_golem(raca=raca, cfg={"chassi": "pedra", "fonte_energia": "vapor", "tamanho": "grande"})
+        f.cabecalho.origem = "Acólito"
+        f.escolhas_origem = ["Cura", "Vontade de Ferro"]
+        f = atualizar_ficha(f)
+        assert f.cabecalho.origem == ""
+        assert f.escolhas_origem == []
+
+    # Testa todos os 9 chassis preservando o nome exato
+    for chassi_key, chassi_info in CHASSIS_GOLEM_DESPERTO.items():
+        cfg = {"chassi": chassi_key, "fonte_energia": "alquimica", "tamanho": "medio"}
+        f = atualizar_ficha(_ficha_golem(raca="Golem Desperto", cfg=cfg))
+        assert f.golem_config["chassi"] == chassi_key
+        assert f.golem_config["fonte_energia"] == "alquimica"
+        assert any(h.nome == f"Chassi: {chassi_info['nome']}" for h in f.habilidades)
+
+    # Elemental não deve criar imunidade_dano_escolha duplicado
+    f_el = atualizar_ficha(
+        _ficha_golem(raca="Golem Desperto", cfg={"chassi": "barro", "fonte_energia": "elemental", "elemento": "agua", "tamanho": "medio"})
+    )
+    hab_el = next(h for h in f_el.habilidades if h.nome == "Fonte de Energia: Elemental")
+    assert "imunidade_dano_escolha" not in hab_el.efeitos
+    assert hab_el.efeitos.get("imunidade") == ["Imune a Frio"]
+    assert hab_el.escolhas_aplicadas.get("elemento_escolha") == "Frio"

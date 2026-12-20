@@ -267,11 +267,15 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                                 elem_info = ELEMENTOS_GOLEM.get(cfg_gd["elemento"], ELEMENTOS_GOLEM["fogo"])
                                 dano_elem = elem_info["dano"]
                                 descricao_final = f"{ft_info['descricao']} ⭢ Espírito: {elem_info['nome']} ({dano_elem})"
-                                efeitos_hab["imunidade_dano_escolha"] = dano_elem
+                                efeitos_hab["imunidade"] = [f"Imune a {dano_elem}"]
                                 escolhas_finais["elemento_escolha"] = dano_elem
                                 escolhas_finais["espirito_elemental"] = f"{elem_info['nome']} ({dano_elem})"
                             elif cfg_gd["fonte_energia"] == "sagrada":
-                                efeitos_hab["magia_escolha"] = 1
+                                efeitos_hab["magia_adicional_escolha"] = {
+                                    "circulo": 1,
+                                    "tipo": "Divina",
+                                    "atributo": "Sab",
+                                }
                             elif cfg_gd["fonte_energia"] == "vapor":
                                 efeitos_hab["imunidade"] = ["fogo"]
                         elif chave_hab == "Tamanho_Golem_Desperto":

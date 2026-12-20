@@ -72,6 +72,7 @@ export const useFicha = (id: string | undefined) => {
 
     const fichaRef = useRef<Personagem | null>(null);
     const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const saveSeqRef = useRef<number>(0);
 
     useEffect(() => {
         const carregarDados = async () => {
@@ -138,6 +139,7 @@ export const useFicha = (id: string | undefined) => {
     }, [id]);
 
     const executarSalvamentoReal = useCallback(async (dadosParaSalvar: Personagem) => {
+        const seq = ++saveSeqRef.current;
         setSalvando(true);
         try {
             let response;
@@ -146,7 +148,8 @@ export const useFicha = (id: string | undefined) => {
             } else if (id === 'novo' && dadosParaSalvar.cabecalho.nome.length > 2) {
                 response = await createPersonagem(dadosParaSalvar);
             }
-            if (response && response.data) {
+            if (response && response.data && seq === saveSeqRef.current) {
+                fichaRef.current = response.data;
                 setFicha(prev => {
                     if (!prev) return response.data;
                     return { ...prev, ...response.data };
@@ -154,9 +157,9 @@ export const useFicha = (id: string | undefined) => {
             }
         } catch (e) {
             console.error("❌ Erro ao salvar ficha:", e);
-            setError("Erro ao salvar alterações.");
+            if (seq === saveSeqRef.current) setError("Erro ao salvar alterações.");
         } finally {
-            setSalvando(false);
+            if (seq === saveSeqRef.current) setSalvando(false);
         }
     }, [id]);
 

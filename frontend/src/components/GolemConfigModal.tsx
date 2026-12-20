@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { T20Icon } from './T20Icon';
 import { fetchDadosGolemDesperto } from '../services/api';
 import type { GolemConfig } from '../types';
@@ -92,9 +93,12 @@ export const GolemConfigModal: React.FC<GolemConfigModalProps> = ({
     const [fonte, setFonte] = useState<string>(configInicial?.fonte_energia || DEFAULT_CONFIG.fonte_energia);
     const [elemento, setElemento] = useState<string>(configInicial?.elemento || DEFAULT_CONFIG.elemento || 'fogo');
     const [tamanho, setTamanho] = useState<string>(configInicial?.tamanho || DEFAULT_CONFIG.tamanho);
+    const prevAbertoRef = useRef(false);
 
     useEffect(() => {
-        if (!aberto) return;
+        const abriuAgora = aberto && !prevAbertoRef.current;
+        prevAbertoRef.current = aberto;
+        if (!abriuAgora) return;
         setPasso(passoInicial);
         setChassi(configInicial?.chassi || DEFAULT_CONFIG.chassi);
         setFonte(configInicial?.fonte_energia || DEFAULT_CONFIG.fonte_energia);
@@ -165,7 +169,7 @@ export const GolemConfigModal: React.FC<GolemConfigModalProps> = ({
         onConfirmarDesperto(cfg);
     };
 
-    return (
+    return createPortal(
         <div
             role="dialog"
             aria-modal="true"
@@ -588,6 +592,7 @@ export const GolemConfigModal: React.FC<GolemConfigModalProps> = ({
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
