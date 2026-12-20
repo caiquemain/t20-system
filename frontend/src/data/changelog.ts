@@ -15,6 +15,33 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.12.0',
+        data: '20/12/2026',
+        destaque: 'Sistema de Backup & Restauração (.json), Prévia Segura, Desfazer & Lembrete na Home',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Backup Completo (.json) & Individual (.t20.json)',
+                detalhe: 'Exporte e importe personagens, histórico de level-up e ameaças customizadas pela Home ou baixe uma ficha individual direto na barra de exportação da Ficha (funciona em localStorage e MongoDB).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Restauração Segura com Prévia, Recálculo & Desfazer',
+                detalhe: 'Validação Pydantic + recálculo automático no motor, checkboxes por categoria, 3 estratégias (Mesclar criando cópia, Atualizar existentes e Substituir tudo preservando o seed oficial) e snapshot automático com botão Desfazer restauração.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Lembrete Discreto de Backup (> 7 dias)',
+                detalhe: 'A Home avisa de forma não invasiva quando há fichas alteradas sem backup recente, com opção de adiar por 7 dias.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Google Drive (ainda não disponível por hora)',
+                detalhe: 'A aba do Google Drive já está preparada no modal de Backup, mas a integração direta ainda não está disponível por hora. Use o arquivo local (.json) para seus backups.',
+            },
+        ],
+    },
+    {
         versao: 'v2.11.0',
         data: '10/12/2026',
         destaque: 'Suplemento Bestiário de Arton Completo: 5 Raças, 181 Ameaças, Chefes Finais, Licantropia & Parceiros',

@@ -165,7 +165,7 @@ const Home = () => {
                             <T20Icon name="alerta" size={15} color="#ffd54f" />
                             <span>
                                 {lembrete.diasSemBackup === null
-                                    ? 'Você ainda não fez backup das suas fichas. Salve uma cópia (.json ou Google Drive) para não perder nada.'
+                                    ? 'Você ainda não fez backup das suas fichas. Salve uma cópia em arquivo (.json) para não perder nada.'
                                     : `Faz ${lembrete.diasSemBackup} dias desde o seu último backup. Vale salvar uma cópia atualizada!`}
                             </span>
                         </div>

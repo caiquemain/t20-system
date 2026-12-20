@@ -444,6 +444,21 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                     >
                         <T20Icon name="cloud" size={15} />
                         Google Drive
+                        {!driveConfigurado && (
+                            <span
+                                style={{
+                                    fontSize: '0.66rem',
+                                    fontWeight: 700,
+                                    padding: '2px 6px',
+                                    borderRadius: 999,
+                                    background: 'rgba(148, 163, 184, 0.2)',
+                                    color: '#cbd5e1',
+                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                }}
+                            >
+                                Em breve
+                            </span>
+                        )}
                     </button>
                 </div>
 
@@ -753,33 +768,45 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                                     background: 'rgba(66, 165, 245, 0.08)',
                                     border: '1px solid rgba(100, 181, 246, 0.35)',
                                     borderRadius: 10,
-                                    padding: 16,
-                                    fontSize: '0.84rem',
+                                    padding: 18,
+                                    fontSize: '0.86rem',
                                     color: '#cbd5e1',
-                                    lineHeight: 1.5,
+                                    lineHeight: 1.55,
+                                    display: 'grid',
+                                    gap: 10,
                                 }}
                             >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#90caf9', fontWeight: 700, marginBottom: 6 }}>
-                                    <T20Icon name="info" size={16} />
-                                    Configuração do Google Drive necessária
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#90caf9', fontWeight: 700, fontSize: '0.94rem' }}>
+                                    <T20Icon name="info" size={17} />
+                                    Backup no Google Drive ainda não disponível por hora
                                 </div>
-                                <p style={{ margin: '0 0 8px 0' }}>
-                                    O backup local (<code>.json</code>) já está 100% ativo. Para habilitar o envio direto ao seu Google Drive
-                                    (pasta <strong>T20 System Backups</strong>, escopo seguro <code>drive.file</code>), configure a variável
-                                    de ambiente abaixo na Vercel (ou <code>.env.local</code>):
+                                <p style={{ margin: 0 }}>
+                                    A integração direta com o Google Drive ainda não está disponível por hora e será liberada em breve.
+                                    Enquanto isso, utilize a aba <strong>Arquivo Local (.json)</strong> para exportar e restaurar suas fichas,
+                                    históricos e ameaças customizadas com segurança.
                                 </p>
-                                <code
-                                    style={{
-                                        display: 'block',
-                                        background: 'rgba(0,0,0,0.4)',
-                                        padding: '8px 10px',
-                                        borderRadius: 6,
-                                        color: '#ffd700',
-                                        fontSize: '0.78rem',
-                                    }}
-                                >
-                                    VITE_GOOGLE_CLIENT_ID=seu-client-id.apps.googleusercontent.com
-                                </code>
+                                <div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setAba('local')}
+                                        style={{
+                                            padding: '8px 14px',
+                                            background: '#ffd700',
+                                            color: '#111827',
+                                            border: 'none',
+                                            borderRadius: 8,
+                                            fontWeight: 700,
+                                            fontSize: '0.82rem',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                        }}
+                                    >
+                                        <T20Icon name="harddrive" size={14} color="#111827" />
+                                        Usar Backup Local (.json)
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <>
