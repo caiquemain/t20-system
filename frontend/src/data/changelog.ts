@@ -15,6 +15,23 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.18.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 4: Regras Opcionais & Capangas, Veículos e Bases',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Regras Opcionais: Lesões, Parceiros Vulneráveis e Custo de Vida',
+                detalhe: 'Adicionadas Lesões (Heróis de Arton v1.1, p. 304), Parceiros Vulneráveis (T20 JdA, p. 262) e Custo de Vida (T20 JdA, p. 277 — Pobre/Médio/Rico/Luxuoso) ao catálogo e ao painel opt-in da ficha.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Guia de Capangas, Veículos & Bases (Heróis de Arton v1.1, pp. 240–244)',
+                detalhe: 'Novo endpoint /dados/capangas-veiculos-bases e modal de consulta com 3 abas: 6 grupos de capangas, 5 veículos com regras de pilotagem/atropelamento e Bases completas (6 portes, 6 tipos, 41 cômodos e 25 mobílias com busca).',
+            },
+        ],
+    },
+    {
         versao: 'v2.17.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 3: Familiares, Mascotes & Poderes de Montarias (Ameaças de Arton)',
