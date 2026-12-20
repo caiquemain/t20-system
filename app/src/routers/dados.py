@@ -439,3 +439,8 @@ def get_dados_parceiros(categoria: Optional[str] = None, tipo: Optional[str] = N
     }
 
 
+@router.get("/dados/golem-desperto", tags=["Dados Estáticos"])
+def get_dados_golem_desperto():
+    """Catálogo oficial do Golem Desperto: 9 Chassis (incl. Mashin), 4 Fontes de Energia e 3 Tamanhos."""
+    from src.dados_golem_desperto import obter_catalogo_golem_desperto
+    return obter_catalogo_golem_desperto()

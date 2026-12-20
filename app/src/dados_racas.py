@@ -245,6 +245,19 @@ DADOS_RACAS = {
         "devotos": ["Todos"],
         "habilidades": ["Corpo_Vegetal_Finntroll", "Presenca_Arcana_Finntroll", "Regeneracao_Vegetal_Finntroll", "Intolerancia_Luz_Finntroll"],
     },
+    "Golem Desperto": {
+        "fonte": "Ameaças de Arton",
+        "attrs": {"for": 1, "car": -1},
+        "tamanho": TamanhoEnum.MEDIO,
+        "deslocamento": 9,
+        "habilidades": [
+            "Chassi_Golem_Desperto",
+            "Criatura_Artificial_Golem",
+            "Fonte_Energia_Golem_Desperto",
+            "Proposito_Criacao_Golem",
+            "Tamanho_Golem_Desperto",
+        ],
+    },
     "Gnoll": {
         "fonte": "Ameaças de Arton",
         "attrs": {"con": 2, "sab": 1, "int": -1},
