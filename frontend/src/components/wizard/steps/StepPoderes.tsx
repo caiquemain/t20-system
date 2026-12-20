@@ -234,13 +234,31 @@ export function StepPoderes({
                     <h3 style={{ margin: 0, color: '#ffd700', fontSize: '1rem', fontFamily: 'Tormenta, serif' }}>
                         Benefícios de Origem {origemNome ? `(${origemNome})` : ''}
                     </h3>
-                    {beneficiosOrigem.length > 0 && (
+                    {beneficiosOrigem.length > 0 && !['golem', 'golem desperto', 'mashin'].includes((ficha.cabecalho?.raca || '').toLowerCase()) && (
                         <span style={{ fontSize: '0.82rem', color: escolhasOrigem.length === 2 ? '#81c784' : '#ffb74d', fontWeight: 700 }}>
                             {escolhasOrigem.length} / 2 escolhidos
                         </span>
                     )}
                 </div>
-                {infoOrigem?.regional ? (
+                {(['golem', 'golem desperto', 'mashin'].includes((ficha.cabecalho?.raca || '').toLowerCase())
+                    || (ficha.habilidades || []).some(h => h.efeitos?.sem_origem)) ? (
+                    <div style={{
+                        background: 'rgba(211, 47, 47, 0.12)',
+                        border: '1px dashed #ef5350',
+                        borderRadius: 8,
+                        padding: '12px 14px',
+                        color: '#ffcdd2',
+                        fontSize: '0.86rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                    }}>
+                        <T20Icon name="imunidade" size={16} color="#ef5350" />
+                        <span>
+                            <strong>Origem Bloqueada — Propósito de Criação:</strong> {ficha.cabecalho?.raca} não escolhe Origem e recebe <strong>+1 Poder Geral</strong> no lugar.
+                        </span>
+                    </div>
+                ) : infoOrigem?.regional ? (
                     <div style={{
                         background: 'rgba(46, 125, 50, 0.14)',
                         border: '1px solid #2e7d32',

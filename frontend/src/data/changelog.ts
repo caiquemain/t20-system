@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.14.1',
+        data: '20/12/2026',
+        destaque: 'Correções no Golem & Golem Desperto (Origem, Chassi & Fonte de Energia)',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Chassi e Fonte de Energia não travam mais em Ferro / Elemental',
+                detalhe: 'O modal GolemConfigModal (e o SuraggelConfigModal) agora só reinicializam o estado ao abrir, evitando que autosaves resetem a seleção enquanto você configura. Também foi adicionada guarda de sequência de salvamento em useFicha.ts e renderização via portal.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Origem bloqueada corretamente e sem abrir/fechar sozinha no Golem',
+                detalhe: 'Golem, Golem Desperto e Mashin agora bloqueiam Origem de forma otimista imediata na Ficha e no Wizard (limpando origem/escolhas antigas), fecham o seletor caso esteja aberto e exibem o aviso de Propósito de Criação no Passo 5.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Fonte de Energia Sagrada e Elemental no motor de regras',
+                detalhe: 'Fonte Sagrada agora habilita corretamente a escolha de 1 magia divina de 1º círculo (Sabedoria) via magia_adicional_escolha; Fonte Elemental removeu o seletor duplicado no AbilityConfigModal.',
+            },
+        ],
+    },
+    {
         versao: 'v2.14.0',
         data: '20/12/2026',
         destaque: 'Suraggel Variantes: 22 Heranças Planares (Deuses de Arton 1.1)',

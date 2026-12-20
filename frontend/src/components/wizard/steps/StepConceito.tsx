@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel } from '../../ToggleRestricaoDeuses';
 import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
@@ -58,6 +58,12 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     const ehSuraggel = ficha.cabecalho.raca === 'Suraggel (Aggelus)' || ficha.cabecalho.raca === 'Suraggel (Sulfure)';
     const temAmeacasAtivo = suplementosAtivos.includes('Ameaças de Arton');
     const temDeusesAtivo = suplementosAtivos.includes('Deuses de Arton');
+
+    useEffect(() => {
+        if (ehGolem && modal === 'origem') {
+            setModal(null);
+        }
+    }, [ehGolem, modal]);
 
     const CardSelecao = ({ rotulo, valor, placeholder, onOpen, cor, desabilitado }: any) => (
         <div
@@ -228,7 +234,18 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         setSuraggelModal({ aberto: true, raca: nome });
                         return;
                     }
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
+                    const racaEhGolem = ['golem', 'golem desperto', 'mashin'].includes(nome.toLowerCase());
+                    updateFicha({
+                        cabecalho: {
+                            ...ficha.cabecalho,
+                            raca: nome,
+                            ...(racaEhGolem ? { origem: '' } : {}),
+                        },
+                        ...(racaEhGolem ? { escolhas_origem: [] } : {}),
+                        escolhas_atributos_raciais: [],
+                        golem_config: null,
+                        suraggel_config: null,
+                    }, true);
                 }}
             />
             <GolemConfigModal
@@ -238,11 +255,11 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
                 }}
             />
             <SuraggelConfigModal

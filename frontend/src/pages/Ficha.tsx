@@ -132,6 +132,16 @@ function Ficha() {
     }, [ficha?.cabecalho.raca, ficha?.escolhas_atributos_raciais]);
 
     useEffect(() => {
+        if (!ficha || selectorAtivo !== 'origem') return;
+        const rLow = (ficha.cabecalho.raca || '').toLowerCase();
+        const bloq = ['golem', 'golem desperto', 'mashin'].includes(rLow)
+            || (ficha.habilidades || []).some((h: any) => h.efeitos?.sem_origem || h.escolhas_aplicadas?.sem_origem);
+        if (bloq) {
+            setSelectorAtivo(null);
+        }
+    }, [ficha, selectorAtivo]);
+
+    useEffect(() => {
         if (ficha?.combate?.spell_configs && typeof ficha.combate.spell_configs === 'object') {
             setSpellConfigs(ficha.combate.spell_configs as Record<string, SpellRollConfig>);
         }
@@ -206,8 +216,14 @@ function Ficha() {
                     }
                 });
             });
+            const racaEhGolem = ['golem', 'golem desperto', 'mashin'].includes(nome.toLowerCase());
             updateFicha({
-                cabecalho: { ...ficha.cabecalho, raca: nome },
+                cabecalho: {
+                    ...ficha.cabecalho,
+                    raca: nome,
+                    ...(racaEhGolem ? { origem: '' } : {}),
+                },
+                ...(racaEhGolem ? { escolhas_origem: [] } : {}),
                 escolhas_atributos_raciais: [],
                 golem_config: null,
                 suraggel_config: null,
@@ -587,7 +603,9 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         return chaveEncontrada ? dadosOrigens[chaveEncontrada] : null;
     };
     const infoOrigem = getDadosOrigem(origemNome);
-    const origemBloqueada = ficha.habilidades.some((h: any) => h.efeitos?.sem_origem || h.escolhas_aplicadas?.sem_origem);
+    const racaLowerAtual = (ficha.cabecalho.raca || '').toLowerCase();
+    const origemBloqueada = ['golem', 'golem desperto', 'mashin'].includes(racaLowerAtual)
+        || ficha.habilidades.some((h: any) => h.efeitos?.sem_origem || h.escolhas_aplicadas?.sem_origem);
 
     return (
         <div
@@ -1440,11 +1458,11 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
                 }}
             />
 
