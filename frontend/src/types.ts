@@ -350,6 +350,7 @@ export interface Personagem {
     modificadores_outros: Record<string, number>;
 
     escolhas_atributos_raciais: string[];
+    atributos_raciais_abertos?: Record<string, number>;
     escolhas_origem: string[];
     condicoes_ativas?: string[];
     engenhosidade_pericia?: string | null;

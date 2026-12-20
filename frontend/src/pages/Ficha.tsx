@@ -38,6 +38,8 @@ import { ToquesFinaisTab, TABELA_TAMANHO_TOOLTIP } from '../components/ToquesFin
 import { DistincoesPanel } from '../components/suplementos/DistincoesPanel';
 import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
 import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisPanel';
+import { RacasAbertasConfig } from '../components/RacasAbertasConfig';
+import { REGRA_RACAS_ABERTAS, calcularSlotsRaca } from '../utils/racasAbertas';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
 import { GolemConfigModal } from '../components/GolemConfigModal';
 import { SuraggelConfigModal } from '../components/SuraggelConfigModal';
@@ -225,6 +227,7 @@ function Ficha() {
                 },
                 ...(racaEhGolem ? { escolhas_origem: [] } : {}),
                 escolhas_atributos_raciais: [],
+                atributos_raciais_abertos: {},
                 golem_config: null,
                 suraggel_config: null,
                 pericias: periciasLimpas
@@ -419,6 +422,9 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         racaNome === 'Golem Desperto' && (chassiGolemAtual === 'bronze' || chassiGolemAtual === 'mashin')
             ? 2
             : (infoRacaAtual.escolhas || 0);
+    const usaRacasAbertas = (ficha.regras_opcionais_ativas || []).includes(REGRA_RACAS_ABERTAS);
+    const { slots: slotsRacaAberta } = calcularSlotsRaca(racaNome, dadosRacas, ficha.golem_config);
+    const modoRacaAberta = usaRacasAbertas && slotsRacaAberta.length > 0;
 
     const toggleRacialChoice = (attrKey: string) => {
         const shortKey = MAPA_ATTR_KEY[attrKey];
@@ -1193,7 +1199,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                 <span className="points-label">Pontos</span>
                                 <span className={`points-value ${pontosRestantes < 0 ? 'error' : ''}`}>{pontosRestantes} / {PONTOS_INICIAIS}</span>
                             </div>
-                            {qtdEscolhasRacial > 0 && escolhasRaciais.length < qtdEscolhasRacial && (
+                            <RacasAbertasConfig ficha={ficha} dadosRacas={dadosRacas} onUpdate={updateFicha} compacto />
+                            {!modoRacaAberta && qtdEscolhasRacial > 0 && escolhasRaciais.length < qtdEscolhasRacial && (
                                 <button className="btn-config-racial pendente" onClick={() => setShowRacialModal(true)}>
                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><T20Icon name="raca" size={15} /> Atributos Raciais ({racaNome})</span>
                                     <span>{escolhasRaciais.length}/{qtdEscolhasRacial}</span>
@@ -1204,14 +1211,16 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     // @ts-ignore
                                     const valBase = ficha.atributos_base[key];
                                     const shortKey = MAPA_ATTR_KEY[key];
-                                    const racialFixo = infoRacaAtual.attrs?.[shortKey] || 0;
+                                    const racialFixo = modoRacaAberta
+                                        ? (ficha.atributos_raciais_abertos?.[key] ?? ficha.modificadores_raciais?.[key] ?? 0)
+                                        : (infoRacaAtual.attrs?.[shortKey] || 0);
                                     const excetoRacial = new Set(((infoRacaAtual as any).escolhas_exceto || []).map((x: string) => x.toLowerCase()));
                                     const isExcetoRacial = excetoRacial.has(shortKey);
                                     const bonusEscolha = (infoRacaAtual as any).bonus_por_escolha || 1;
-                                    const isEscolhido = escolhasRaciais.includes(key);
+                                    const isEscolhido = !modoRacaAberta && escolhasRaciais.includes(key);
                                     const racialTotal = racialFixo + (isEscolhido ? bonusEscolha : 0);
-                                    const canChooseRacial = qtdEscolhasRacial > 0 && !isExcetoRacial;
-                                    const isRacialDisabled = isExcetoRacial || escolhasRaciais.length >= qtdEscolhasRacial;
+                                    const canChooseRacial = !modoRacaAberta && qtdEscolhasRacial > 0 && !isExcetoRacial;
+                                    const isRacialDisabled = modoRacaAberta || isExcetoRacial || escolhasRaciais.length >= qtdEscolhasRacial;
                                     const outrosMods = (valTotalBackend - valBase - racialTotal);
                                     const valorTotalExibicao = valBase + racialTotal + outrosMods;
 
@@ -1351,7 +1360,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 <div style={{ padding: '0 20px' }}>
                     <MelhorAmigoPanel ficha={ficha} onUpdate={updateFicha} />
                     <DistincoesPanel ficha={ficha} onUpdate={updateFicha} onAbrirPoderes={montarHabilidadesParaPanel} />
-                    <RegrasOpcionaisPanel ficha={ficha} onUpdate={updateFicha} />
+                    <RegrasOpcionaisPanel ficha={ficha} dadosRacas={dadosRacas} onUpdate={(d) => updateFicha(d, true)} />
                 </div>
             )}
 
@@ -1461,11 +1470,11 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: cfg, suraggel_config: null }, true);
                 }}
             />
 
@@ -1477,7 +1486,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 onConfirmar={cfg => {
                     const racaFinal = suraggelModal.raca;
                     setSuraggelModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: cfg }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: null, suraggel_config: cfg }, true);
                 }}
             />
 

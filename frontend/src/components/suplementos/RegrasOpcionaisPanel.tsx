@@ -4,9 +4,11 @@ import type { ComplicacaoPersonagem, Personagem } from '../../types';
 import { fetchCapangasVeiculosBases, fetchDadosRegrasOpcionais } from '../../services/api';
 import { EntitySelectorModal, type EntityItem } from '../EntitySelectorModal';
 import { T20Icon } from '../T20Icon';
+import { REGRA_RACAS_ABERTAS, gerarPadraoRacaAberta } from '../../utils/racasAbertas';
 
 interface Props {
     ficha: Personagem;
+    dadosRacas?: Record<string, any>;
     onUpdate: (dados: Partial<Personagem>) => void;
 }
 
@@ -17,7 +19,7 @@ interface ComplicacaoCatalogoItem {
     classe?: string;
 }
 
-export const RegrasOpcionaisPanel: React.FC<Props> = ({ ficha, onUpdate }) => {
+export const RegrasOpcionaisPanel: React.FC<Props> = ({ ficha, dadosRacas, onUpdate }) => {
     const [catalogo, setCatalogo] = useState<any>(null);
     const [modalCompAberto, setModalCompAberto] = useState(false);
 
@@ -188,6 +190,34 @@ export const RegrasOpcionaisPanel: React.FC<Props> = ({ ficha, onUpdate }) => {
             </div>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                <label
+                    title="Permite aplicar cada modificador de atributo da raça em qualquer atributo, sem repetir (Heróis de Arton, p. 281)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes(REGRA_RACAS_ABERTAS)}
+                        onChange={e => {
+                            const ligar = e.target.checked;
+                            const semFlag = regrasAtivas.filter(r => r !== REGRA_RACAS_ABERTAS);
+                            if (ligar) {
+                                const padrao = dadosRacas
+                                    ? gerarPadraoRacaAberta(ficha.cabecalho?.raca, dadosRacas, ficha.golem_config, ficha.escolhas_atributos_raciais || [])
+                                    : {};
+                                onUpdate({
+                                    regras_opcionais_ativas: [...semFlag, REGRA_RACAS_ABERTAS],
+                                    atributos_raciais_abertos: padrao,
+                                });
+                            } else {
+                                onUpdate({
+                                    regras_opcionais_ativas: semFlag,
+                                    atributos_raciais_abertos: {},
+                                });
+                            }
+                        }}
+                    />
+                    <span><strong>Raças Abertas</strong> (Heróis de Arton, p. 281)</span>
+                </label>
                 <label
                     title="Personagens recebem +1 na Defesa por nível par (Heróis de Arton, p. 297)."
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}

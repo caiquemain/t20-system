@@ -244,6 +244,7 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         },
                         ...(racaEhGolem ? { escolhas_origem: [] } : {}),
                         escolhas_atributos_raciais: [],
+                        atributos_raciais_abertos: {},
                         golem_config: null,
                         suraggel_config: null,
                     }, true);
@@ -256,11 +257,11 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto', origem: '' }, escolhas_origem: [], escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: cfg, suraggel_config: null }, true);
                 }}
             />
             <SuraggelConfigModal
@@ -271,7 +272,7 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 onConfirmar={cfg => {
                     const racaFinal = suraggelModal.raca;
                     setSuraggelModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: cfg }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], atributos_raciais_abertos: {}, golem_config: null, suraggel_config: cfg }, true);
                 }}
             />
             <SelectionModal

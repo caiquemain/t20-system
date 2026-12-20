@@ -433,6 +433,7 @@ class Personagem(BaseModel):
     modificadores_outros: Dict[str, int] = {}
 
     escolhas_atributos_raciais: List[str] = []
+    atributos_raciais_abertos: Dict[str, int] = Field(default_factory=dict)
     escolhas_origem: List[str] = []
 
     descricao: Descricao = Field(default_factory=Descricao)

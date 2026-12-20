@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.21.0',
+        data: '20/12/2026',
+        destaque: 'Regra Opcional: Raças Abertas (Heróis de Arton, p. 281)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Distribuição livre de modificadores raciais no motor de regras',
+                detalhe: 'Nova regra opt-in racas_abertas permite aplicar cada modificador da raça em qualquer atributo sem repetir (ex.: Anão distribui +2, +1 e –1; Aggelus +2 e +1; Ogro +3, +2, –1 e –1).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Suporte unificado a raças híbridas e Golem Desperto',
+                detalhe: 'Atributos fixos e escolhas variáveis (Lefou, Osteon, Humano, Moreau, etc.) e modificadores líquidos de chassi + tamanho do Golem Desperto são unificados em slots livres sem dupla contagem. Duende permanece intacto (atributos via Dons).',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Configuração no Wizard, na Ficha e em Regras Opcionais',
+                detalhe: 'Novo seletor com troca automática entre atributos ocupados, restauração para o padrão da raça, validação anti-duplicata no backend e reset automático ao trocar de raça.',
+            },
+        ],
+    },
+    {
         versao: 'v2.20.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 6 (Final): Errata Numérica T20 JdA v1.3',

@@ -18,6 +18,7 @@ const FICHA_VAZIA: Personagem = {
     atributos: { forca: 0, destreza: 0, constituicao: 0, inteligencia: 0, sabedoria: 0, carisma: 0 },
     modificadores_raciais: {}, modificadores_envelhecimento: {}, modificadores_outros: {},
     escolhas_atributos_raciais: [],
+    atributos_raciais_abertos: {},
     escolhas_origem: [],
     status: {
         pv: { atual: 0, maximo: 0, temporario: 0 },
