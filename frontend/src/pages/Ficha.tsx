@@ -934,7 +934,31 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                 opacity: exportandoXlsx ? 0.8 : 1,
                             }}
                         >
-                            📊 {exportandoXlsx ? "Gerando Excel..." : "Baixar Excel"}
+                            <T20Icon name="nota" size={14} color="white" />
+                            {exportandoXlsx ? "Gerando Excel..." : "Baixar Excel"}
+                        </button>
+                        <button
+                            type="button"
+                            title="Exportar esta ficha + histórico em JSON (.t20.json) para backup individual"
+                            onClick={async () => {
+                                const { exportarFichaIndividualJson } = await import('../utils/backupService');
+                                await exportarFichaIndividualJson(ficha, id);
+                            }}
+                            style={{
+                                padding: "8px 12px",
+                                backgroundColor: "#1f2937",
+                                color: "#ffd700",
+                                border: "1px solid rgba(255, 215, 0, 0.45)",
+                                borderRadius: "4px",
+                                cursor: "pointer",
+                                fontWeight: "bold",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                            }}
+                        >
+                            <T20Icon name="download" size={14} color="#ffd700" />
+                            JSON
                         </button>
                     </div>
                 </div>

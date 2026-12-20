@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
-from src.routers import dados, personagens, ameacas, admin, pdf, historico
+from src.routers import dados, personagens, ameacas, admin, pdf, historico, backup
 
 MONGO_URL = os.getenv("MONGO_URI", "mongodb://db:27017/tormenta20")
 STORAGE_MODE = os.getenv("STORAGE_MODE", "mongo").strip().lower()
@@ -69,3 +69,4 @@ app.include_router(ameacas.router)
 app.include_router(admin.router)
 app.include_router(pdf.router)
 app.include_router(historico.router)
+app.include_router(backup.router)
