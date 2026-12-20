@@ -20,8 +20,13 @@ ESCOLAS_MAGIA = [
 ]
 
 FAMILIARES_ARCANOS = [
+    # T20 JdA (10)
     "Borboleta", "Cobra", "Coruja", "Corvo", "Falcão",
     "Gato", "Lagarto", "Morcego", "Rato", "Sapo",
+    # Ameaças de Arton (10)
+    "Dragão Filhote", "Aquin'ne", "T'peel", "Pakk", "Estirge",
+    "Chibi-Kabuto", "Homúnculo", "Tentacute", "Asa-Assassina", "Stagh",
+    # Bestiário de Arton (6)
     "Canifado", "Grifilho", "Lagarto-elétrico",
     "Vestígio da Encruzilhada", "Vestígio da Transformação", "Vestígio do Limiar",
 ]

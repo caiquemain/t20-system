@@ -91,11 +91,21 @@ def aplicar_poderes_arcanista(ficha: Personagem):
             familiar_escolhido = escolhas.get("familiar")
             if familiar_escolhido and familiar_escolhido in FAMILIARES_ARCANOS:
                 ben = FAMILIARES_ARCANOS[familiar_escolhido]
+                if not isinstance(hab.efeitos, dict):
+                    hab.efeitos = {}
+                if ben.get("descricao"):
+                    hab.efeitos["familiar_efeito"] = ben["descricao"]
+                if ben.get("deslocamento_natacao"):
+                    nat_txt = f"Natação {ben['deslocamento_natacao']}m"
+                    det = ficha.status.detalhes_deslocamento or ""
+                    if nat_txt not in det:
+                        ficha.status.detalhes_deslocamento = f"{det}, {nat_txt}".strip(", ")
+                if ben.get("carga_bonus"):
+                    hab.efeitos["carga_bonus"] = int(ben["carga_bonus"])
+                    ficha.inventario.carga_maxima += int(ben["carga_bonus"])
                 
-                # Injeta habilidade_ativavel se presente (Coruja/Corvo)
+                # Injeta habilidade_ativavel se presente (Coruja/Corvo/Asa-Assassina/Grifilho)
                 if ben.get("habilidade_ativavel"):
-                    if not isinstance(hab.efeitos, dict):
-                        hab.efeitos = {}
                     hab.efeitos["habilidade_ativavel"] = ben["habilidade_ativavel"]
                 
                 # Sapo: soma mod_attr no PV
