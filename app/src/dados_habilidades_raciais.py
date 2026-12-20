@@ -1101,3 +1101,7 @@ DADOS_HABILIDADES_RACIAIS.update(DADOS_HABILIDADES_RACIAIS_AMEACAS)
 from .dados_habilidades_raciais_bestiario import DADOS_HABILIDADES_RACIAIS_BESTIARIO
 
 DADOS_HABILIDADES_RACIAIS.update(DADOS_HABILIDADES_RACIAIS_BESTIARIO)
+
+from .dados_suraggel_variantes import gerar_habilidades_raciais_suraggel
+
+DADOS_HABILIDADES_RACIAIS.update(gerar_habilidades_raciais_suraggel())

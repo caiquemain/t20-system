@@ -145,7 +145,25 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
     bloquear_origem = False
 
     if dados_raca and "habilidades" in dados_raca:
-        for chave_hab in dados_raca["habilidades"]:
+        lista_chaves_raciais = list(dados_raca["habilidades"])
+        heranca_suraggel_ativa = None
+        cfg_suraggel_norm = None
+        if raca_nome in ("Suraggel (Aggelus)", "Suraggel (Sulfure)"):
+            from ..dados_suraggel_variantes import (
+                normalizar_suraggel_config,
+                obter_heranca_suraggel_ativa,
+            )
+            cfg_suraggel_norm = normalizar_suraggel_config(getattr(ficha, "suraggel_config", None))
+            heranca_suraggel_ativa = obter_heranca_suraggel_ativa(ficha)
+            if heranca_suraggel_ativa:
+                ficha.suraggel_config = cfg_suraggel_norm
+                lista_chaves_raciais = [
+                    heranca_suraggel_ativa["chave_hab"]
+                    if k in ("Luz_Sagrada_Aggelus", "Sombras_Prof_Sulfure")
+                    else k
+                    for k in lista_chaves_raciais
+                ]
+        for chave_hab in lista_chaves_raciais:
             dados_hab = DADOS_HABILIDADES_RACIAIS.get(
                 chave_hab) or HABILIDADES_GERAIS.get(chave_hab)
             if dados_hab:
@@ -268,6 +286,64 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                         if marav_esc:
                             efeitos_hab["pericia_escolha"] = 1
                             escolhas_finais.pop("pericia_2", None)
+
+                    # Suraggel Variantes — 22 Heranças Planares (Deuses de Arton, pp. 36–37)
+                    if heranca_suraggel_ativa and chave_hab == heranca_suraggel_ativa["chave_hab"]:
+                        hid = heranca_suraggel_ativa["id"]
+                        esc_sg = (cfg_suraggel_norm or {}).get("escolhas") or {}
+                        if hid == "al_gazara" and esc_sg.get("atributo"):
+                            _rot_attr = {
+                                "forca": "Força", "destreza": "Destreza", "constituicao": "Constituição",
+                                "inteligencia": "Inteligência", "sabedoria": "Sabedoria", "carisma": "Carisma",
+                            }.get(esc_sg["atributo"], esc_sg["atributo"])
+                            descricao_final += f" ⭢ +1 em {_rot_attr}"
+                            escolhas_finais["atributo_sorteado"] = _rot_attr
+                        elif hid in ("arboria", "chacina") and esc_sg.get("forma_selvagem"):
+                            forma = esc_sg["forma_selvagem"]
+                            efeitos_hab["forma_selvagem_heranca"] = forma
+                            escolhas_finais["forma_selvagem"] = forma
+                            descricao_final += f" ⭢ Forma: {forma}"
+                            if any((h.nome or "") == "Forma Selvagem" for h in ficha.habilidades):
+                                efeitos_hab["forma_selvagem_reducao_pm"] = 1
+                                descricao_final += " (–1 PM por já possuir Forma Selvagem)"
+                        elif hid == "deathok":
+                            per_esc = list(esc_sg.get("pericias") or [])
+                            if per_esc:
+                                efeitos_hab["bonus_pericia"] = {p: 2 for p in per_esc}
+                                escolhas_finais["pericias_deathok"] = per_esc
+                                descricao_final += f" ⭢ +2 em: {', '.join(per_esc)}"
+                        elif hid == "magika" and esc_sg.get("magia"):
+                            mag = esc_sg["magia"]
+                            attr_m = esc_sg.get("atributo_chave") or "Int"
+                            efeitos_hab["magia_adicional"] = {"nome": mag, "atributo": attr_m}
+                            efeitos_hab["reducao_custo_magia"] = {"nomes": [mag], "valor": 1}
+                            escolhas_finais["magia_escolhida"] = mag
+                            escolhas_finais["atributo_chave"] = attr_m
+                            descricao_final += f" ⭢ Magia: {mag} ({attr_m.upper()})"
+                        elif hid == "nivenciuen":
+                            hab_elf = esc_sg.get("habilidade_elfica") or "Graça de Glórienn"
+                            escolhas_finais["habilidade_elfica"] = hab_elf
+                            if hab_elf == "Sangue Mágico":
+                                descricao_final += " ⭢ Sangue Mágico (+1 PM/nível)"
+                            else:
+                                descricao_final += " ⭢ Graça de Glórienn (deslocamento 12m)"
+                        elif hid in ("pelagia", "ramknal"):
+                            per_esc = list(esc_sg.get("pericias") or [])
+                            if per_esc:
+                                escolhas_finais["pericias_escolhidas"] = per_esc
+                                descricao_final += f" ⭢ Perícias: {', '.join(per_esc)}"
+                        elif hid == "werra":
+                            tipo_w = esc_sg.get("proficiencia_tipo") or "marciais"
+                            if tipo_w == "exoticas":
+                                armas_ex = list(esc_sg.get("armas_exoticas") or [])
+                                if armas_ex:
+                                    efeitos_hab["proficiencia_add"] = armas_ex
+                                    escolhas_finais["armas_exoticas"] = armas_ex
+                                    descricao_final += f" ⭢ Proficiência: {', '.join(armas_ex)}"
+                            else:
+                                efeitos_hab["proficiencia_marciais"] = True
+                                escolhas_finais["proficiencia_escolhida"] = "Armas Marciais"
+                                descricao_final += " ⭢ Proficiência: Armas Marciais"
 
                     novas_habs.append(Habilidade(
                         nome=nome_real,

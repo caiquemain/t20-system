@@ -116,6 +116,49 @@ SITUACIONAIS_DEUSES: Dict[str, List[Dict[str, Any]]] = {
         "id": "ativo", "rotulo": "Toque de Não Vida (2 PM: +2d12 PV temporários e camuflagem leve)",
         "mods": {"pv_temp": 13}, "custo_pm": 2, "rolagem": "2d12",
     }],
+    # ── Suraggel Variantes — 22 Heranças Planares (Deuses de Arton, pp. 36–37) ──
+    "Herança de Kundali": [{
+        "id": "manobras", "rotulo": "Manobras de combate (+2)",
+        "mods": {"pericias": {"Luta": 2}},
+    }],
+    "Herança de Ordine": [{
+        "id": "sem_rolagem", "rotulo": "Teste sem rolagem (0/10/20: +2)",
+        "mods": {"texto": "+2 em testes sem rolagem de dados (escolher 0, 10 ou 20)."},
+        "apenas_lembrete": True,
+    }],
+    "Herança de Ramknal": [{
+        "id": "ardil", "rotulo": "Perícia escolhida (2 PM: +5 no teste)",
+        "mods": {"texto": "+5 em uma das 2 perícias escolhidas (Acrobacia/Enganação/Furtividade/Jogatina/Ladinagem)."},
+        "custo_pm": 2,
+        "apenas_lembrete": True,
+    }],
+    "Herança de Serena": [{
+        "id": "protecao", "rotulo": "Vs oponente não agredido (+2 Defesa e Resistências)",
+        "mods": {"defesa": 2, "resistencias": 2},
+    }],
+    "Herança de Skerry": [{
+        "id": "oficio", "rotulo": "Ofício criativo (1 PM: treinado ou 2d20 pega melhor)",
+        "mods": {"texto": "Em teste de Ofício: conta como treinado ou rola 2d20 e usa o melhor."},
+        "custo_pm": 1,
+        "apenas_lembrete": True,
+    }],
+    "Herança de Solaris": [
+        {"id": "dia", "rotulo": "Durante o dia (+1 em todas as perícias)", "mods": {"pericias_todas": 1}},
+        {"id": "luz_solar", "rotulo": "Sob luz solar direta (+2 em todas as perícias)", "mods": {"pericias_todas": 2}},
+    ],
+    "Herança de Sombria": [
+        {"id": "noite", "rotulo": "Durante a noite (+1 em todas as perícias)", "mods": {"pericias_todas": 1}},
+        {"id": "sem_luz", "rotulo": "Sem iluminação artificial (+2 em todas as perícias)", "mods": {"pericias_todas": 2}},
+    ],
+    "Herança de Sora": [{
+        "id": "estendido", "rotulo": "Teste estendido / perigo complexo (+2)",
+        "mods": {"texto": "+2 em testes de perícia estendidos e contra perigos complexos."},
+        "apenas_lembrete": True,
+    }],
+    "Herança de Venomia": [{
+        "id": "evitar_manobra", "rotulo": "Evitar manobras/efeitos de movimento (+2)",
+        "mods": {"pericias": {"Acrobacia": 2, "Atletismo": 2, "Luta": 2}},
+    }],
 }
 
 NARRATIVOS_DEUSES: Dict[str, str] = {
@@ -124,4 +167,13 @@ NARRATIVOS_DEUSES: Dict[str, str] = {
     "Biblioteca Divina": "Concede 1 perícia treinada +1 por patamar (escolha de perícias treinadas).",
     "Cerimonialista Divino": "1h/dia concede dado de auxílio via Religião para 1+Car criaturas (regra de preparação).",
     "Expurgar a Derrota": "Com 0 PM, permite converter 3 PV em 1 PM (regra emergencial de gasto).",
+    # Suraggel Variantes (configuradas via suraggel_config / motor de regras)
+    "Herança de Al-Gazara": "+1 no atributo aleatório sorteado/definido em suraggel_config.",
+    "Herança de Arbória": "Concede Forma Selvagem (Ágil, Sorrateira ou Veloz) conforme suraggel_config.",
+    "Herança de Chacina": "Concede Forma Selvagem (Feroz ou Resistente) conforme suraggel_config.",
+    "Herança de Deathok": "+2 em 2 perícias escolhidas em suraggel_config (trocáveis toda manhã).",
+    "Herança de Magika": "Concede 1 magia arcana de 1º círculo à escolha (INT ou CAR) e –1 PM se repetida.",
+    "Herança de Pelágia": "Permite gastar 1 PM para escolher 10 nas 3 perícias escolhidas (exceto ataques).",
+    "Herança de Pyra": "Permite gastar 2 PM para rolar novamente teste de resistência ou atributo contra condição.",
+    "Herança de Terápolis": "Bônus +2 Intuição e Vontade já aplicado; testes contra ilusões são automáticos.",
 }

@@ -98,6 +98,25 @@ def aplicar_bonus_atributos_raciais(ficha: Personagem):
             ficha.descricao.tamanho = TamanhoEnum(tam_info["tamanho_enum"])
             ficha.status.deslocamento = float(chassi_info.get("deslocamento", 9))
 
+        # E. Suraggel Variante — Herança de Al-Gazara (Deuses de Arton, p. 36):
+        #    +1 em um atributo aleatório definido em suraggel_config.escolhas.atributo.
+        if raca_nome in ("Suraggel (Aggelus)", "Suraggel (Sulfure)"):
+            from ..dados_suraggel_variantes import (
+                normalizar_suraggel_config,
+                obter_heranca_suraggel_ativa,
+            )
+            heranca_sg = obter_heranca_suraggel_ativa(ficha)
+            if heranca_sg and heranca_sg["id"] == "al_gazara":
+                cfg_sg = normalizar_suraggel_config(getattr(ficha, "suraggel_config", None))
+                attr_alg = cfg_sg["escolhas"].get("atributo")
+                if attr_alg and attr_alg in ficha.atributos_calc:
+                    ficha.atributos_calc[attr_alg].adicionar_bonus(
+                        fonte="Herança de Al-Gazara",
+                        categoria="Racial",
+                        valor=1,
+                    )
+                    ficha.modificadores_raciais[attr_alg] = ficha.modificadores_raciais.get(attr_alg, 0) + 1
+
     return ficha
 
 

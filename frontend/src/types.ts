@@ -312,6 +312,20 @@ export interface GolemConfig {
     tamanho: string;
 }
 
+export interface SuraggelConfig {
+    heranca: string; // 'classica' | id de uma das 22 Heranças Planares
+    escolhas: {
+        atributo?: string;
+        forma_selvagem?: string;
+        pericias?: string[];
+        magia?: string;
+        atributo_chave?: 'Int' | 'Car';
+        habilidade_elfica?: string;
+        proficiencia_tipo?: 'marciais' | 'exoticas';
+        armas_exoticas?: string[];
+    };
+}
+
 export interface Personagem {
     _id?: string;
     usuario_id: string;
@@ -340,6 +354,7 @@ export interface Personagem {
     condicoes_ativas?: string[];
     engenhosidade_pericia?: string | null;
     golem_config?: GolemConfig | null;
+    suraggel_config?: SuraggelConfig | null;
 
     status: Status;
     pericias: Record<string, PericiaInfo>;
