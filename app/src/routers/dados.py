@@ -318,6 +318,27 @@ async def get_equipamentos():
             out[k] = d
         return out
 
+    def _norm_materiais(mats: dict) -> dict:
+        key_map = {
+            "arma": "Arma",
+            "armadura_leve": "Armadura Leve",
+            "armadura_pesada": "Armadura Pesada",
+            "escudo": "Escudo",
+            "esoterico": "Esotérico",
+        }
+        out = {}
+        for nome, info in (mats or {}).items():
+            d = dict(info) if isinstance(info, dict) else {}
+            precos = d.get("precos")
+            if isinstance(precos, dict):
+                precos_norm = dict(precos)
+                for lk, tk in key_map.items():
+                    if lk in precos_norm and tk not in precos_norm:
+                        precos_norm[tk] = precos_norm[lk]
+                d["precos"] = precos_norm
+            out[nome] = d
+        return out
+
     return {
         "armas": DADOS_ARMAS,
         "armaduras": DADOS_ARMADURAS,
@@ -326,7 +347,7 @@ async def get_equipamentos():
         "itens_liturgicos_deuses": DADOS_ITENS_LITURGICOS_DEUSES,
         "artefatos": ARTEFATOS,
         "melhorias": _norm_melhorias(DADOS_MELHORIAS),
-        "materiais_especiais": DADOS_MATERIAIS_ESPECIAIS,
+        "materiais_especiais": _norm_materiais(DADOS_MATERIAIS_ESPECIAIS),
         "preco_melhorias": PRECO_MELHORIAS,
         "encantos": encantos_unificados,
         "preco_encantos": PRECO_ENCANTOS,

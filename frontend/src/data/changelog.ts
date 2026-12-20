@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.20.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 6 (Final): Errata Numérica T20 JdA v1.3',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Preços oficiais da Tabela 3-9 (T20 JdA v1.3, p. 167)',
+                detalhe: 'Corrigidos os preços adicionais de Matéria Vermelha (Esotérico: T$ 1.500 → T$ 3.000) e Mitral (Armadura Leve: T$ 3.000 → T$ 1.500).',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Chaves de preço normalizadas para materiais de Ameaças de Arton',
+                detalhe: 'Casco de monstro, Lanajuste e Prata agora também expõem chaves canônicas (Arma, Armadura Leve, Armadura Pesada, Escudo, Esotérico) em /dados/equipamentos para exibição correta na Loja.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Conferência numérica integral dos 7/7 livros concluída',
+                detalhe: 'Trava de regressão automatizada cobrindo as 14 classes, 17 raças, 44 armas, 12 armaduras/escudos, 258 magias, melhorias, encantos e dinheiro inicial (Tabela 3-1) — 0 lacunas em todos os livros.',
+            },
+        ],
+    },
+    {
         versao: 'v2.19.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 5: Limpeza Completa de OCR em 5 Catálogos (~340 descrições)',
