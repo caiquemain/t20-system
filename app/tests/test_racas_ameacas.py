@@ -22,7 +22,7 @@ def _criar_ficha(raca: str, nivel: int = 3, **attrs) -> Personagem:
 
 
 def test_total_racas_ameacas_e_chaves_validas():
-    assert len(RACAS_AMEACAS) == 40
+    assert len(RACAS_AMEACAS) == 41
     for raca in RACAS_AMEACAS:
         habs = DADOS_RACAS[raca].get("habilidades") or []
         assert len(habs) >= 2, f"Raça {raca} sem habilidades cadastradas"

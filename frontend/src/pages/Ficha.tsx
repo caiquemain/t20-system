@@ -39,6 +39,7 @@ import { DistincoesPanel } from '../components/suplementos/DistincoesPanel';
 import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
 import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisPanel';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
+import { GolemConfigModal } from '../components/GolemConfigModal';
 import { Roll20InstallModal } from '../components/Roll20InstallModal';
 import { useRoll20Bridge } from '../utils/roll20Bridge';
 
@@ -95,6 +96,10 @@ function Ficha() {
     const [showRacialModal, setShowRacialModal] = useState(false);
     const [activeTab, setActiveTab] = useState<'atributos' | 'efeitos' | 'descricao' | 'suplementos'>('atributos');
     const [showDuendeHelper, setShowDuendeHelper] = useState(false);
+    const [golemModal, setGolemModal] = useState<{ aberto: boolean; passo: 'versao' | 'configurar' }>({
+        aberto: false,
+        passo: 'versao',
+    });
 
     const [showGrimorio, setShowGrimorio] = useState(false);
     const [showLevelUpModal, setShowLevelUpModal] = useState(false);
@@ -171,6 +176,14 @@ function Ficha() {
         if (!ficha) return;
         
         if (tipo === 'raca') {
+            const supsAtivos = (ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0)
+                ? ficha.suplementos_ativos
+                : TODOS_SUPLEMENTOS_IDS;
+            if (nome === 'Golem' && supsAtivos.includes('Ameaças de Arton')) {
+                setSelectorAtivo(null);
+                setGolemModal({ aberto: true, passo: 'versao' });
+                return;
+            }
             // Lógica exata do onChange original: limpa escolhas raciais e perícias de racial
             const periciasLimpas = { ...(ficha.pericias || {}) };
             const chavesPericia = ['pericia_escolha', 'pericia_1', 'pericia_2', 'pericia_bonus_0', 'pericia_bonus_1', 'memoria_postuma'];
@@ -186,6 +199,7 @@ function Ficha() {
             updateFicha({
                 cabecalho: { ...ficha.cabecalho, raca: nome },
                 escolhas_atributos_raciais: [],
+                golem_config: null,
                 pericias: periciasLimpas
             }, true);
         }
@@ -373,7 +387,11 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
 
     const racaNome = ficha.cabecalho.raca;
     const infoRacaAtual = dadosRacas?.[racaNome] || { attrs: {}, escolhas: 0 };
-    const qtdEscolhasRacial = infoRacaAtual.escolhas || 0;
+    const chassiGolemAtual = ficha.golem_config?.chassi;
+    const qtdEscolhasRacial =
+        racaNome === 'Golem Desperto' && (chassiGolemAtual === 'bronze' || chassiGolemAtual === 'mashin')
+            ? 2
+            : (infoRacaAtual.escolhas || 0);
 
     const toggleRacialChoice = (attrKey: string) => {
         const shortKey = MAPA_ATTR_KEY[attrKey];
@@ -972,6 +990,29 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     >
                         <T20Icon name="raca" size={14} /> {ficha.cabecalho.raca} ▾
                     </button>
+                    {ficha.cabecalho.raca === 'Golem Desperto' && (
+                        <button
+                            type="button"
+                            onClick={() => setGolemModal({ aberto: true, passo: 'configurar' })}
+                            style={{
+                                cursor: 'pointer',
+                                background: 'rgba(123, 31, 162, 0.22)',
+                                border: '1px solid rgba(206, 147, 216, 0.55)',
+                                color: '#f3e5f5',
+                                borderRadius: 4,
+                                padding: '2px 8px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                            }}
+                            title="Editar Chassi, Fonte de Energia e Tamanho do Golem Desperto"
+                        >
+                            <T20Icon name="config" size={12} color="#ce93d8" />
+                            Configurar Golem
+                        </button>
+                    )}
                     <span>•</span>
                     <button
                         className="select-header"
@@ -1321,9 +1362,10 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 aberto={selectorAtivo === 'raca'}
                 titulo="Escolha sua Raça"
                 iconeTitulo="raca"
-                selecionado={ficha.cabecalho.raca}
+                selecionado={ficha.cabecalho.raca === 'Golem Desperto' ? 'Golem' : ficha.cabecalho.raca}
                 filtroAtributos
                 itens={listaRacas
+                    .filter(r => r !== 'Golem Desperto')
                     .filter(r => entidadePermitidaPorSuplementos((dadosRacas as any)?.[r]?.fonte, ficha.suplementos_ativos))
                     .map((r): EntityItem => {
                         const meta: any = (dadosRacas as any)?.[r] || {};
@@ -1333,10 +1375,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             .map(([k, v]: any) => `${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}`)
                             .join(', ');
                         const escolhasTxt = meta.escolhas ? `${bonus ? ', ' : ''}+1 em ${meta.escolhas} atrib.` : '';
+                        const sups = (ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0)
+                            ? ficha.suplementos_ativos
+                            : TODOS_SUPLEMENTOS_IDS;
+                        const extraGolem = r === 'Golem' && sups.includes('Ameaças de Arton') ? ' • 2 versões (JdA / Desperto)' : '';
                         return {
                             nome: r,
                             icone: 'raca',
-                            bonus: (bonus + escolhasTxt) || undefined,
+                            bonus: ((bonus + escolhasTxt) + extraGolem) || undefined,
                             fonte: meta.fonte || 'T20 JdA',
                             attrsBonus: attrs,
                             escolhasAttrs: meta.escolhas || 0,
@@ -1344,6 +1390,21 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     })}
                 onConfirm={(nome) => handleSelecionarEntidade('raca', nome)}
                 onFechar={() => setSelectorAtivo(null)}
+            />
+
+            <GolemConfigModal
+                aberto={golemModal.aberto}
+                passoInicial={golemModal.passo}
+                configInicial={ficha.golem_config}
+                onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
+                onEscolherClassico={() => {
+                    setGolemModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                }}
+                onConfirmarDesperto={cfg => {
+                    setGolemModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg }, true);
+                }}
             />
 
             <EntitySelectorModal

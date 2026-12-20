@@ -510,6 +510,37 @@ DADOS_HABILIDADES_RACIAIS_AMEACAS = {
         "efeitos": {},
     },
 
+    # ── GOLEM DESPERTO ──
+    "Chassi_Golem_Desperto": {
+        "nome": "Chassi (Golem Desperto)",
+        "tipo": "Racial",
+        "fonte": _F,
+        "descricao": (
+            "Material construtivo do seu corpo (Barro, Bronze, Carne, Espelhos, Ferro, Gelo Eterno, "
+            "Pedra, Sucata ou Mashin). Define atributos adicionais, deslocamento, proteções e regras de armadura."
+        ),
+        "efeitos": {"imunidade_penalidade_mov": ["armadura", "carga"]},
+    },
+    "Fonte_Energia_Golem_Desperto": {
+        "nome": "Fonte de Energia (Golem Desperto)",
+        "tipo": "Racial",
+        "fonte": _F,
+        "descricao": (
+            "Energia que anima seu chassi: Alquímica, Elemental (Água, Ar, Fogo ou Terra), "
+            "Sagrada (magia divina) ou Vapor."
+        ),
+        "efeitos": {},
+    },
+    "Tamanho_Golem_Desperto": {
+        "nome": "Tamanho (Golem Desperto)",
+        "tipo": "Racial",
+        "fonte": _F,
+        "descricao": (
+            "Escolha seu tamanho entre Pequeno (Destreza +1), Médio (sem ajustes) ou Grande (Destreza –1)."
+        ),
+        "efeitos": {"tamanho": "Médio"},
+    },
+
     # ── NEZUMI ──
     "Pequeno_Mas_Nao_Metade_Nezumi": {
         "nome": "Pequeno, Mas Não Metade",

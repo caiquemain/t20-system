@@ -60,6 +60,44 @@ def aplicar_bonus_atributos_raciais(ficha: Personagem):
         if "deslocamento" in dados_raca:
             ficha.status.deslocamento = dados_raca["deslocamento"]
 
+        # D. Golem Desperto (Ameaças de Arton p. 134–135 / Mashin p. 160):
+        #    soma modificadores de Chassi + Tamanho ao base (For +1, Car -1).
+        if raca_nome == "Golem Desperto":
+            from ..dados_golem_desperto import (
+                CHASSIS_GOLEM_DESPERTO,
+                TAMANHOS_GOLEM_DESPERTO,
+                normalizar_golem_config,
+            )
+            cfg = normalizar_golem_config(ficha.golem_config)
+            ficha.golem_config = cfg
+            chassi_info = CHASSIS_GOLEM_DESPERTO[cfg["chassi"]]
+            tam_info = TAMANHOS_GOLEM_DESPERTO[cfg["tamanho"]]
+
+            for attr, val in (chassi_info.get("attrs") or {}).items():
+                short_key = str(attr).lower()[:3]
+                full_key = MAPA_ATRIBUTOS.get(short_key, short_key)
+                if full_key in ficha.atributos_calc and val:
+                    ficha.atributos_calc[full_key].adicionar_bonus(
+                        fonte=f"Chassi: {chassi_info['nome']}",
+                        categoria="Racial",
+                        valor=int(val),
+                    )
+                    ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
+
+            for attr, val in (tam_info.get("attrs") or {}).items():
+                short_key = str(attr).lower()[:3]
+                full_key = MAPA_ATRIBUTOS.get(short_key, short_key)
+                if full_key in ficha.atributos_calc and val:
+                    ficha.atributos_calc[full_key].adicionar_bonus(
+                        fonte=f"Tamanho: {tam_info['nome']}",
+                        categoria="Racial",
+                        valor=int(val),
+                    )
+                    ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
+
+            ficha.descricao.tamanho = TamanhoEnum(tam_info["tamanho_enum"])
+            ficha.status.deslocamento = float(chassi_info.get("deslocamento", 9))
+
     return ficha
 
 
@@ -174,7 +212,7 @@ def calcular_atributos_finais(ficha: Personagem):
         # Velho  (70 anos; cumulativo): For/Des/Con -3, Int/Sab/Car +2
         _MULT_LONGEVIDADE = {
             "Anão": 2, "Qareen": 2, "Lâmia": 2, "Salamandra": 2,
-            "Dahllan": 5, "Elfo": 5, "Elfo-do-Gelo": 5, "Golem": 5, "Osteon": 5, "Sílfide": 5,
+            "Dahllan": 5, "Elfo": 5, "Elfo-do-Gelo": 5, "Golem": 5, "Golem Desperto": 5, "Osteon": 5, "Sílfide": 5,
         }
         _MODS_FAIXA = {
             "Maduro": {"forca": -1, "destreza": -1, "constituicao": -1, "inteligencia": 1, "sabedoria": 1, "carisma": 1},
@@ -310,7 +348,13 @@ def aplicar_escolhas_atributos_raciais(ficha: Personagem):
     raca_nome = ficha.cabecalho.raca
     dados_raca = DADOS_RACAS.get(raca_nome) or {}
     max_escolhas = int(dados_raca.get("escolhas") or 0)
-    if dados_raca and "escolhas" in dados_raca and max_escolhas <= 0:
+    if raca_nome == "Golem Desperto":
+        from ..dados_golem_desperto import CHASSIS_GOLEM_DESPERTO, normalizar_golem_config
+        cfg_g = normalizar_golem_config(ficha.golem_config)
+        max_escolhas = int(CHASSIS_GOLEM_DESPERTO[cfg_g["chassi"]].get("escolhas_attrs") or 0)
+        if max_escolhas <= 0:
+            return
+    elif dados_raca and "escolhas" in dados_raca and max_escolhas <= 0:
         return
     bonus = int(dados_raca.get("bonus_por_escolha", 1))
     exceto_raw = dados_raca.get("escolhas_exceto") or []

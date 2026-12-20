@@ -5,6 +5,7 @@ import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
 import { formatarTooltipOrigem } from '../../../utils/origemTooltip';
 import { SeletorSuplementos } from '../../SeletorSuplementos';
+import { GolemConfigModal } from '../../GolemConfigModal';
 import {
     TODOS_SUPLEMENTOS_IDS,
     entidadePermitidaPorSuplementos,
@@ -15,6 +16,10 @@ type ModalAberto = 'raca' | 'origem' | 'deus' | null;
 
 export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, listaDeuses, dadosRacas, dadosOrigens, dadosDeuses }: WizardStepProps) {
     const [modal, setModal] = useState<ModalAberto>(null);
+    const [golemModal, setGolemModal] = useState<{ aberto: boolean; passo: 'versao' | 'configurar' }>({
+        aberto: false,
+        passo: 'versao',
+    });
 
     const suplementosAtivos = (ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0)
         ? ficha.suplementos_ativos
@@ -41,7 +46,10 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
         return base.filter(d => entidadePermitidaPorSuplementos(dadosDeuses[d]?.fonte, suplementosAtivos));
     };
 
-    const ehGolem = (ficha.cabecalho.raca || '').toLowerCase() === 'golem';
+    const racaLower = (ficha.cabecalho.raca || '').toLowerCase();
+    const ehGolem = racaLower === 'golem' || racaLower === 'golem desperto';
+    const ehGolemDesperto = racaLower === 'golem desperto';
+    const temAmeacasAtivo = suplementosAtivos.includes('Ameaças de Arton');
 
     const CardSelecao = ({ rotulo, valor, placeholder, onOpen, cor, desabilitado }: any) => (
         <div
@@ -94,6 +102,36 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 </div>
 
                 <CardSelecao rotulo="RAÇA" valor={ficha.cabecalho.raca} placeholder="Escolher raça..." onOpen={() => setModal('raca')} />
+                {ehGolemDesperto && (
+                    <button
+                        type="button"
+                        onClick={() => setGolemModal({ aberto: true, passo: 'configurar' })}
+                        style={{
+                            padding: '10px 14px',
+                            borderRadius: 8,
+                            background: 'rgba(123, 31, 162, 0.16)',
+                            border: '1px solid rgba(206, 147, 216, 0.5)',
+                            color: '#f3e5f5',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: '0.86rem',
+                            fontWeight: 600,
+                        }}
+                    >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                            <T20Icon name="config" size={14} color="#ce93d8" />
+                            Configurar Golem Desperto
+                            {ficha.golem_config && (
+                                <span style={{ color: '#ffd700', fontWeight: 700 }}>
+                                    ({ficha.golem_config.chassi} • {ficha.golem_config.fonte_energia} • {ficha.golem_config.tamanho})
+                                </span>
+                            )}
+                        </span>
+                        <span style={{ color: '#ffd700' }}>Editar</span>
+                    </button>
+                )}
                 <CardSelecao
                     rotulo="ORIGEM"
                     valor={ehGolem ? 'Sem origem (Golem)' : ficha.cabecalho.origem}
@@ -115,14 +153,16 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 onClose={() => setModal(null)}
                 title="Escolha sua Raça"
                 icon="raca"
-                selected={ficha.cabecalho.raca}
+                selected={ficha.cabecalho.raca === 'Golem Desperto' ? 'Golem' : ficha.cabecalho.raca}
                 filtroAtributos
                 items={listaRacas
+                    .filter(r => r !== 'Golem Desperto')
                     .filter(r => entidadePermitidaPorSuplementos(dadosRacas[r]?.fonte, suplementosAtivos))
                     .map(r => {
                         const meta = dadosRacas[r] || {};
                         const tags = Object.entries(meta.attrs || {}).map(([k, v]: any) => `${k} ${v > 0 ? '+' + v : v}`);
                         if (meta.escolhas) tags.push(`+1 em ${meta.escolhas} livre(s)`);
+                        if (r === 'Golem' && temAmeacasAtivo) tags.push('2 versões: JdA / Desperto');
                         return {
                             nome: r,
                             descricao: meta.descricao,
@@ -132,7 +172,28 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                             escolhasAttrs: meta.escolhas || 0,
                         };
                     })}
-                onSelect={nome => updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [] }, true)}
+                onSelect={nome => {
+                    if (nome === 'Golem' && temAmeacasAtivo) {
+                        setModal(null);
+                        setGolemModal({ aberto: true, passo: 'versao' });
+                        return;
+                    }
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                }}
+            />
+            <GolemConfigModal
+                aberto={golemModal.aberto}
+                passoInicial={golemModal.passo}
+                configInicial={ficha.golem_config}
+                onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
+                onEscolherClassico={() => {
+                    setGolemModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                }}
+                onConfirmarDesperto={cfg => {
+                    setGolemModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg }, true);
+                }}
             />
             <SelectionModal
                 isOpen={modal === 'origem'}

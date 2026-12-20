@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.13.0] — 2026-12-20
+### Novidades
+- **Dois Golens Oficiais (*Golem Clássico* T20 JdA & *Golem Desperto* Ameaças de Arton):** ao selecionar **Golem** no Wizard ou na Ficha com os dois livros ativos, um modal comparativo (`GolemConfigModal`) pergunta automaticamente qual versão usar para montar a ficha.
+- **Configurador Modular do Golem Desperto (com preview ao vivo):**
+  - **9 Chassis** (*Barro, Bronze, Carne, Espelhos, Ferro, Gelo Eterno, Pedra, Sucata* e *Mashin* — travando tamanho em *Médio* conforme p. 160).
+  - **4 Fontes de Energia** (*Alquímica, Elemental [Água/Ar/Fogo/Terra], Sagrada* e *Vapor*), desabilitando automaticamente combinações proibidas por *Carne* e *Gelo Eterno*.
+  - **3 Tamanhos** (*Pequeno `DES +1`*, *Médio* e *Grande `DES –1`*), com botão **Configurar Golem** no Wizard e na Ficha para editar a qualquer momento.
+- **Motor de Regras & API (`GET /dados/golem-desperto`):** atributos cumulativos (`base + chassi + tamanho`), 2 escolhas livres (`+1` cada) para *Bronze* e *Mashin*, RD/imunidades, bloqueio de Origem (*Propósito de Criação*), compatibilidade com poderes raciais de *Heróis de Arton* e devoções (*Tanna-Toh* e *Wynna*).
+- **Testes:** adicionada suíte [`test_golem_desperto.py`](app/tests/test_golem_desperto.py) (**1.412 testes** passando e `0` lacunas na auditoria de *Ameaças de Arton*).
+
+---
+
 ## [2.12.0] — 2026-12-20
 ### Novidades
 - **Sistema de Backup & Restauração (`.json`):** exportação completa (*Personagens + Histórico de Level-Up + Ameaças Customizadas*) direto na **Home** e exportação individual (`.t20.json`) na barra de exportação da **Ficha**, funcionando nos modos `localStorage` (produção) e `MongoDB`.

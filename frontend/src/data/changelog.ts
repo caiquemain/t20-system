@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.13.0',
+        data: '20/12/2026',
+        destaque: 'Dois Golens Oficiais: Golem Clássico (T20 JdA) & Golem Desperto Modular (Ameaças de Arton)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Seletor Automático: Golem Clássico (JdA) vs. Golem Desperto (Ameaças)',
+                detalhe: 'Ao escolher Golem no Wizard ou na Ficha com ambos os livros ativos, um modal comparativo pergunta qual versão você deseja usar antes de montar a ficha.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Configurador Modular do Golem Desperto (9 Chassis, 4 Fontes e 3 Tamanhos)',
+                detalhe: 'Inclui Barro, Bronze, Carne, Espelhos, Ferro, Gelo Eterno, Pedra, Sucata e Mashin (Médio fixo), Fontes Alquímica, Elemental, Sagrada e Vapor (com bloqueios oficiais), tamanhos Pequeno/Médio/Grande, preview ao vivo e botão Configurar Golem na Ficha.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Motor de Regras, Poderes Raciais, Devoções & 1.412 Testes',
+                detalhe: 'Atributos cumulativos (base + chassi + tamanho), 2 escolhas livres para Bronze/Mashin, RD/imunidades, suporte a poderes de Heróis de Arton e devoções (Tanna-Toh/Wynna), com 1.412 testes passando e 0 lacunas na auditoria.',
+            },
+        ],
+    },
+    {
         versao: 'v2.12.0',
         data: '20/12/2026',
         destaque: 'Sistema de Backup & Restauração (.json), Prévia Segura, Desfazer & Lembrete na Home',

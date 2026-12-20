@@ -197,13 +197,73 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                             escolhas_finais[dst] = v
                         else:
                             escolhas_finais.pop(dst, None)
+                    efeitos_hab = dict(dados_hab.get("efeitos", {}))
+                    if raca_nome == "Golem Desperto":
+                        from ..dados_golem_desperto import (
+                            CHASSIS_GOLEM_DESPERTO,
+                            ELEMENTOS_GOLEM,
+                            FONTES_ENERGIA_GOLEM,
+                            TAMANHOS_GOLEM_DESPERTO,
+                            normalizar_golem_config,
+                        )
+                        cfg_gd = normalizar_golem_config(ficha.golem_config)
+                        ficha.golem_config = cfg_gd
+                        ch_info = CHASSIS_GOLEM_DESPERTO[cfg_gd["chassi"]]
+                        ft_info = FONTES_ENERGIA_GOLEM[cfg_gd["fonte_energia"]]
+                        tm_info = TAMANHOS_GOLEM_DESPERTO[cfg_gd["tamanho"]]
+
+                        if chave_hab == "Chassi_Golem_Desperto":
+                            nome_real = f"Chassi: {ch_info['nome']}"
+                            descricao_final = ch_info["descricao"]
+                            efeitos_hab = {
+                                "deslocamento": ch_info.get("deslocamento", 9),
+                            }
+                            if ch_info.get("imunidade_penalidade_mov"):
+                                efeitos_hab["imunidade_penalidade_mov"] = list(ch_info["imunidade_penalidade_mov"])
+                            if ch_info.get("defesa_bonus"):
+                                efeitos_hab["defesa_bonus"] = int(ch_info["defesa_bonus"])
+                            if ch_info.get("penalidade_armadura"):
+                                efeitos_hab["penalidade_armadura"] = int(ch_info["penalidade_armadura"])
+                            if ch_info.get("imunidades"):
+                                efeitos_hab["imunidade"] = list(ch_info["imunidades"])
+                            if ch_info.get("rd"):
+                                rd_dict = {}
+                                for item_rd in ch_info["rd"]:
+                                    partes_rd = str(item_rd).rsplit(" ", 1)
+                                    if len(partes_rd) == 2 and partes_rd[1].isdigit():
+                                        rd_dict[partes_rd[0]] = int(partes_rd[1])
+                                if rd_dict:
+                                    efeitos_hab["resistencia_rd"] = rd_dict
+                            if ch_info.get("pericias_escolha"):
+                                efeitos_hab["pericia_escolha"] = int(ch_info["pericias_escolha"])
+                        elif chave_hab == "Fonte_Energia_Golem_Desperto":
+                            nome_real = f"Fonte de Energia: {ft_info['nome']}"
+                            descricao_final = ft_info["descricao"]
+                            efeitos_hab = {}
+                            if cfg_gd["fonte_energia"] == "elemental" and cfg_gd.get("elemento"):
+                                elem_info = ELEMENTOS_GOLEM.get(cfg_gd["elemento"], ELEMENTOS_GOLEM["fogo"])
+                                dano_elem = elem_info["dano"]
+                                descricao_final = f"{ft_info['descricao']} ⭢ Espírito: {elem_info['nome']} ({dano_elem})"
+                                efeitos_hab["imunidade_dano_escolha"] = dano_elem
+                                escolhas_finais["elemento_escolha"] = dano_elem
+                                escolhas_finais["espirito_elemental"] = f"{elem_info['nome']} ({dano_elem})"
+                            elif cfg_gd["fonte_energia"] == "sagrada":
+                                efeitos_hab["magia_escolha"] = 1
+                            elif cfg_gd["fonte_energia"] == "vapor":
+                                efeitos_hab["imunidade"] = ["fogo"]
+                        elif chave_hab == "Tamanho_Golem_Desperto":
+                            nome_real = f"Tamanho: {tm_info['nome']}"
+                            descricao_final = tm_info["descricao"]
+                            efeitos_hab = {"tamanho": tm_info["tamanho_enum"]}
+                            escolhas_finais["tamanho"] = tm_info["tamanho_enum"]
+
                     novas_habs.append(Habilidade(
                         nome=nome_real,
                         tipo="Racial",
                         descricao=descricao_final,
                         fonte=raca_nome,
-                        escolhas_aplicadas=_sanitizar_escolhas_aplicadas(dados_hab.get("efeitos", {}), escolhas_finais),
-                        efeitos=dados_hab.get("efeitos", {})
+                        escolhas_aplicadas=_sanitizar_escolhas_aplicadas(efeitos_hab, escolhas_finais),
+                        efeitos=efeitos_hab
                     ))
                     nomes_existentes.add(nome_real)
 

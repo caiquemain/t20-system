@@ -34,7 +34,12 @@ export const StatusBars: React.FC<StatusBarsProps> = ({
     const pvPerc = Math.min(100, Math.max(0, (pv.atual / (pv.maximo || 1)) * 100));
     const pmPerc = Math.min(100, Math.max(0, (pm.atual / (pm.maximo || 1)) * 100));
 
-    const habGolem = ficha.habilidades.find(h => h.nome === "Espírito Elemental" || h.nome === "Fonte Elemental");
+    const habGolem = ficha.habilidades.find(
+        h =>
+            h.nome === "Espírito Elemental" ||
+            h.nome === "Fonte Elemental" ||
+            h.nome === "Fonte de Energia: Elemental"
+    );
     // @ts-ignore
     const elementoGolem = habGolem?.escolhas_aplicadas?.["elemento_escolha"];
 

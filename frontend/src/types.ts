@@ -305,6 +305,13 @@ export interface ComplicacaoPersonagem {
     fonte?: string;
 }
 
+export interface GolemConfig {
+    chassi: string;
+    fonte_energia: string;
+    elemento?: string | null;
+    tamanho: string;
+}
+
 export interface Personagem {
     _id?: string;
     usuario_id: string;
@@ -330,8 +337,9 @@ export interface Personagem {
 
     escolhas_atributos_raciais: string[];
     escolhas_origem: string[];
-  condicoes_ativas?: string[];
+    condicoes_ativas?: string[];
     engenhosidade_pericia?: string | null;
+    golem_config?: GolemConfig | null;
 
     status: Status;
     pericias: Record<string, PericiaInfo>;

@@ -448,6 +448,7 @@ class Personagem(BaseModel):
     habilidades: List[Habilidade] = []
     condicoes_ativas: List[str] = []
     engenhosidade_pericia: Optional[str] = None  # Perícia com Engenhosidade ativa (Kliren)   # R5: subterraneo, sem_armadura, etc.
+    golem_config: Optional[Dict[str, Any]] = None  # Configuração modular do Golem Desperto (Ameaças de Arton)
     inventario: Inventario = Field(default_factory=Inventario)
 
     @field_validator('id', mode='before')
