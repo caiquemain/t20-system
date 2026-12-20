@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.17.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 3: Familiares, Mascotes & Poderes de Montarias (Ameaças de Arton)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: '26 Familiares Arcanos unificados (JdA + Ameaças + Bestiário)',
+                detalhe: 'Adicionados os 10 familiares de Ameaças de Arton (Dragão Filhote, Aquin\'ne, T\'peel, Pakk, Estirge, Chibi-Kabuto, Homúnculo, Tentacute, Asa-Assassina e Stagh) e consolidados os 6 do Bestiário de Arton com benefícios estruturados e endpoint /dados/familiares.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '4 Novos Poderes de Montarias (Ameaças de Arton v1.0, p. 223)',
+                detalhe: 'Integrados Adestrar Montaria (+2 Adestramento), Combate Montado (toggle situacional +2 ataque/dano), Dois Como Um e Resistência Montada ao catálogo geral de poderes.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '9 Mascotes/Parceiros & Dragão Jovem Montaria (/dados/parceiros-ameacas)',
+                detalhe: 'Adicionadas fichas de parceiro (Iniciante/Veterano/Mestre) para Dragão Jovem, Bogum, Escudeiro, Fofo, Gambá, Homúnculo, Kill\'bone, Tentacute e Asa-Assassina, além da regra oficial de Treinando Montarias Selvagens.',
+            },
+        ],
+    },
+    {
         versao: 'v2.16.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 2: Catálogo Completo de 20 Artefatos Oficiais',

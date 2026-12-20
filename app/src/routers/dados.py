@@ -453,6 +453,34 @@ def get_dados_parceiros(categoria: Optional[str] = None, tipo: Optional[str] = N
     }
 
 
+@router.get("/dados/familiares", tags=["Dados Estáticos"])
+def get_dados_familiares():
+    """Catálogo oficial de 26 Familiares Arcanos (T20 JdA: 10, Ameaças: 10, Bestiário: 6)."""
+    from src.dados_familiares import FAMILIARES_ARCANOS
+    return {
+        "total": len(FAMILIARES_ARCANOS),
+        "familiares": FAMILIARES_ARCANOS,
+    }
+
+
+@router.get("/dados/parceiros-ameacas", tags=["Dados Estáticos"])
+def get_dados_parceiros_ameacas():
+    """Mascotes, Dragão Jovem Montaria, Poderes de Montaria e Treinamento Selvagem (Ameaças de Arton v1.0)."""
+    from src.dados_ameacas_extras import (
+        DADOS_PARCEIROS_AMEACAS,
+        DADOS_PODERES_MONTARIA_AMEACAS,
+        FONTE_AMEACAS,
+        REGRA_TREINANDO_MONTARIAS_SELVAGENS,
+    )
+    return {
+        "fonte": FONTE_AMEACAS,
+        "total": len(DADOS_PARCEIROS_AMEACAS),
+        "parceiros": DADOS_PARCEIROS_AMEACAS,
+        "poderes_montaria": DADOS_PODERES_MONTARIA_AMEACAS,
+        "regra_treinamento": REGRA_TREINANDO_MONTARIAS_SELVAGENS,
+    }
+
+
 @router.get("/dados/golem-desperto", tags=["Dados Estáticos"])
 def get_dados_golem_desperto():
     """Catálogo oficial do Golem Desperto: 9 Chassis (incl. Mashin), 4 Fontes de Energia e 3 Tamanhos."""
