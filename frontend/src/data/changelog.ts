@@ -15,6 +15,18 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.19.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 5: Limpeza Completa de OCR em 5 Catálogos (~340 descrições)',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Descrições restauradas direto dos livros oficiais (.md)',
+                detalhe: 'Corrigidas todas as descrições truncadas, vazamentos de cabeçalho/marca d\'água e palavras quebradas em Equipamentos de Heróis (265), Deuses Menores (49 — restaurando bônus numéricos faltantes), Distinções de Heróis (17), Itens Mágicos de Heróis (13) e Equipamentos de Deuses (14).',
+            },
+        ],
+    },
+    {
         versao: 'v2.18.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 4: Regras Opcionais & Capangas, Veículos e Bases',
