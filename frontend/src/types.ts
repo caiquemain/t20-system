@@ -336,6 +336,9 @@ export interface Personagem {
 
     suplementos_ativos?: string[];
     regras_opcionais_ativas?: string[];
+    metodo_atributos?: string;
+    lesoes_atuais?: number;
+    custo_de_vida_nivel?: 'pobre' | 'medio' | 'rico' | 'luxuoso' | null;
     distincoes?: DistincaoPersonagem[];
     complicacoes?: ComplicacaoPersonagem[];
     papel_grupo?: string | null;

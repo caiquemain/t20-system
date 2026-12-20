@@ -42,6 +42,10 @@ interface AttributeCardProps {
     isRacialDisabled: boolean; // Se o checkbox deve estar travado (limite atingido)
     bonusEscolha?: number; // Bônus por escolha da raça (Humano +2, demais +1)
 
+    // Limites opcionais (para métodos rolados como Nimb: -3..+5)
+    minBase?: number;
+    maxBase?: number;
+
     // Ações
     onBaseChange: (key: string, delta: number) => void;
     onToggleRacial: (key: string) => void;
@@ -50,7 +54,7 @@ interface AttributeCardProps {
 export const AttributeCard: React.FC<AttributeCardProps> = ({
     attrKey, valBase, valTotal, attrCalc,
     racialFixo, isRacialChosen, canChooseRacial, isRacialDisabled,
-    bonusEscolha = 1, onBaseChange, onToggleRacial
+    bonusEscolha = 1, minBase = -1, maxBase = 4, onBaseChange, onToggleRacial
 }) => {
 
     // Labels
@@ -122,7 +126,7 @@ export const AttributeCard: React.FC<AttributeCardProps> = ({
                 <button
                     className="btn-attr"
                     onClick={() => onBaseChange(attrKey, -1)}
-                    disabled={valBase <= -1} // Regra: Mínimo -1
+                    disabled={valBase <= minBase}
                     title="Reduzir Base"
                 >
                     -
@@ -136,8 +140,8 @@ export const AttributeCard: React.FC<AttributeCardProps> = ({
                 <button
                     className="btn-attr"
                     onClick={() => onBaseChange(attrKey, 1)}
-                    disabled={valBase >= 4} // Regra: Máximo 4 na compra inicial
-                    title={valBase < 4 ? `Custo para +${valBase + 1}: ${custoProximo} pts` : "Máximo atingido"}
+                    disabled={valBase >= maxBase}
+                    title={valBase < maxBase ? (custoProximo !== undefined ? `Custo para +${valBase + 1}: ${custoProximo} pts` : `Aumentar para +${valBase + 1}`) : "Máximo atingido"}
                 >
                     +
                 </button>

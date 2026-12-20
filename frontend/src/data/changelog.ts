@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.22.0',
+        data: '20/12/2026',
+        destaque: 'Regras Opcionais Completas: Geração de Atributos, Combate, Lesões & Custo de Vida',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Métodos de Geração de Atributos no Wizard (JdA p. 17 & Heróis p. 280–281)',
+                detalhe: 'Escolha entre Compra (5 / 10 / 15 pts), Khalmyr, Heroica (4d6 menor fora), Clássica (3d6), Épica (2d6+6), Valkaria (8+7d6) e Nimb (7d20), com rolagem automática e troca direta (swap) entre atributos.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Regras de combate automatizadas (Heróis de Arton, p. 296–304)',
+                detalhe: 'Ativadas via toggle opt-in: Armas Leves e Ágeis (DES ataque/dano sem Acuidade), Mais Armas Ágeis (azagaia, bordão e lança), RD Combinada (soma armadura + escudo) e Lancinante Revisado (multiplica Dilacerante +10 pelo multiplicador de crítico).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Lesões, Custo de Vida, Devoção Ampla e Presets de Estilo de Jogo',
+                detalhe: 'Contador de Lesões em Status Vitais (–2 cumulativo em todas as perícias, reduzindo 1 ou 2 ao descansar), destaque da condição padrão de Custo de Vida no menu Descansar, toggle Devoção Ampla e presets rápidos Tática / Épica / Velha Guarda (p. 328).',
+            },
+        ],
+    },
+    {
         versao: 'v2.21.0',
         data: '20/12/2026',
         destaque: 'Regra Opcional: Raças Abertas (Heróis de Arton, p. 281)',

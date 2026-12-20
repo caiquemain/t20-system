@@ -1736,6 +1736,19 @@ def calcular_descanso(ficha: Personagem) -> Dict[str, Any]:
     if relento_confortavel:
         ruim_val = max(ruim_val, _rec(2))
 
+    _mapa_custo_vida = {
+        "pobre": "ruim",
+        "medio": "normal",
+        "médio": "normal",
+        "rico": "confortavel",
+        "luxuoso": "luxuosa",
+    }
+    regras_ativas_desc = getattr(ficha, "regras_opcionais_ativas", None) or []
+    cond_cv = None
+    if "custo_de_vida" in regras_ativas_desc:
+        cv_raw = (getattr(ficha, "custo_de_vida_nivel", None) or "").strip().lower()
+        cond_cv = _mapa_custo_vida.get(cv_raw)
+
     return {
         "ruim": ruim_val,
         "normal": _rec(1),
@@ -1743,6 +1756,7 @@ def calcular_descanso(ficha: Personagem) -> Dict[str, Any]:
         "luxuosa": _rec(3),
         "bonus_categoria": bonus_cat,
         "minimo_nivel": minimo_nivel,
+        "condicao_padrao_custo_vida": cond_cv,
     }
 
 
@@ -1858,6 +1872,16 @@ def calcular_reducoes_dano(ficha: Personagem):
                 bonus_dano_geral += dano_base
 
     # Materiais especiais e Encantos Mágicos em armaduras/escudos equipados
+    usa_rd_combinada = "rd_combinada" in (getattr(ficha, "regras_opcionais_ativas", None) or [])
+    rd_por_slot: Dict[str, Dict[str, int]] = {"armadura": {}, "escudo": {}}
+    rd_itens_raw: List[str] = []
+
+    def _add_rd_item(t_arm: str, tipo_dano: str, val: int) -> None:
+        slot = "escudo" if t_arm == "Escudo" else "armadura"
+        rd_itens_raw.append(f"{tipo_dano} {val}")
+        prev = rd_por_slot[slot].get(tipo_dano, 0)
+        rd_por_slot[slot][tipo_dano] = max(prev, val) if slot == "armadura" else max(prev, val)
+
     for it_rd in (ficha.inventario.equipamentos or []):
         if not it_rd.equipado or (getattr(it_rd, "condicao", None) or "").strip() == "Destruído":
             continue
@@ -1868,31 +1892,41 @@ def calcular_reducoes_dano(ficha: Personagem):
         if mat_rd in ("Adamante", "Gelo Eterno") and t_arm_rd in ("Leve", "Pesada", "Escudo"):
             if mat_rd == "Adamante":
                 val_rd = 5 if t_arm_rd == "Pesada" else 2
-                lista_rd.append(f"geral {val_rd}")
+                _add_rd_item(t_arm_rd, "geral", val_rd)
             else:
                 val_rd = 10 if t_arm_rd == "Pesada" else 5
-                lista_rd.append(f"fogo {val_rd}")
+                _add_rd_item(t_arm_rd, "fogo", val_rd)
         if encs_rd:
+            slot_enc = t_arm_rd or "Leve"
             if "Invulnerável" in encs_rd:
-                lista_rd.append("geral 2" if t_arm_rd == "Escudo" else "geral 5")
+                _add_rd_item(slot_enc, "geral", 2 if t_arm_rd == "Escudo" else 5)
             if "Abençoado" in encs_rd:
-                lista_rd.append("trevas 10")
+                _add_rd_item(slot_enc, "trevas", 10)
             if "Cáustica" in encs_rd or "Esmérico" in encs_rd:
-                lista_rd.append("ácido 10")
+                _add_rd_item(slot_enc, "ácido", 10)
             if "Gélido" in encs_rd:
-                lista_rd.append("frio 10")
+                _add_rd_item(slot_enc, "frio", 10)
             if "Incandescente" in encs_rd:
-                lista_rd.append("fogo 10")
+                _add_rd_item(slot_enc, "fogo", 10)
             if "Relampejante" in encs_rd:
-                lista_rd.append("eletricidade 10")
+                _add_rd_item(slot_enc, "eletricidade", 10)
             if "Opaco" in encs_rd:
                 for _t_op in ("ácido", "eletricidade", "fogo", "frio"):
-                    lista_rd.append(f"{_t_op} 10")
+                    _add_rd_item(slot_enc, _t_op, 10)
             if "Abissal" in encs_rd:
-                lista_rd.append("ácido 10")
-                lista_rd.append("fogo 10")
+                _add_rd_item(slot_enc, "ácido", 10)
+                _add_rd_item(slot_enc, "fogo", 10)
             if "Geomântico" in encs_rd:
-                lista_rd.append("impacto 10")
+                _add_rd_item(slot_enc, "impacto", 10)
+
+    if usa_rd_combinada:
+        tipos_rd_it = set(rd_por_slot["armadura"].keys()) | set(rd_por_slot["escudo"].keys())
+        for tipo_rd_it in sorted(tipos_rd_it):
+            soma_it = rd_por_slot["armadura"].get(tipo_rd_it, 0) + rd_por_slot["escudo"].get(tipo_rd_it, 0)
+            if soma_it > 0:
+                lista_rd.append(f"{tipo_rd_it} {soma_it}")
+    else:
+        lista_rd.extend(rd_itens_raw)
 
     if rd_armadura_pesada_total > 0:
         lista_rd.append(f"geral {rd_armadura_pesada_total}")

@@ -40,6 +40,7 @@ import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
 import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisPanel';
 import { RacasAbertasConfig } from '../components/RacasAbertasConfig';
 import { REGRA_RACAS_ABERTAS, calcularSlotsRaca } from '../utils/racasAbertas';
+import { ehMetodoCompra, obterPontosMetodo } from '../utils/geracaoAtributos';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
 import { GolemConfigModal } from '../components/GolemConfigModal';
 import { SuraggelConfigModal } from '../components/SuraggelConfigModal';
@@ -49,7 +50,6 @@ import { useRoll20Bridge } from '../utils/roll20Bridge';
 // Tipos
 import type { Magia } from '../types';
 
-const PONTOS_INICIAIS = 10;
 const MAPA_ATTR_KEY: Record<string, string> = { 'forca': 'for', 'destreza': 'des', 'constituicao': 'con', 'inteligencia': 'int', 'sabedoria': 'sab', 'carisma': 'car' };
 const TABELA_CUSTO: Record<string, number> = { "-1": -1, "0": 0, "1": 1, "2": 2, "3": 4, "4": 7 };
 
@@ -413,7 +413,9 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         Object.values(ficha.atributos_base).forEach(val => gastos += TABELA_CUSTO[String(val)] || 0);
         return gastos;
     };
-    const pontosRestantes = PONTOS_INICIAIS - calcularPontosGastos();
+    const ehCompraAtributos = ehMetodoCompra(ficha.metodo_atributos);
+    const pontosTotalMetodo = obterPontosMetodo(ficha.metodo_atributos);
+    const pontosRestantes = pontosTotalMetodo - calcularPontosGastos();
 
     const racaNome = ficha.cabecalho.raca;
     const infoRacaAtual = dadosRacas?.[racaNome] || { attrs: {}, escolhas: 0 };
@@ -1196,8 +1198,19 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         <div className="section-card">
                             <h3 className="section-title">Atributos</h3>
                             <div className="points-panel">
-                                <span className="points-label">Pontos</span>
-                                <span className={`points-value ${pontosRestantes < 0 ? 'error' : ''}`}>{pontosRestantes} / {PONTOS_INICIAIS}</span>
+                                {ehCompraAtributos ? (
+                                    <>
+                                        <span className="points-label">Pontos</span>
+                                        <span className={`points-value ${pontosRestantes < 0 ? 'error' : ''}`}>{pontosRestantes} / {pontosTotalMetodo}</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="points-label">Método</span>
+                                        <span className="points-value" style={{ fontSize: '0.88rem', color: '#90caf9' }}>
+                                            {String(ficha.metodo_atributos || '').replace(/_/g, ' ').toUpperCase()}
+                                        </span>
+                                    </>
+                                )}
                             </div>
                             <RacasAbertasConfig ficha={ficha} dadosRacas={dadosRacas} onUpdate={updateFicha} compacto />
                             {!modoRacaAberta && qtdEscolhasRacial > 0 && escolhasRaciais.length < qtdEscolhasRacial && (
@@ -1224,7 +1237,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                                     const outrosMods = (valTotalBackend - valBase - racialTotal);
                                     const valorTotalExibicao = valBase + racialTotal + outrosMods;
 
-                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} attrCalc={(ficha as any).atributos_calc?.[key]} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={bonusEscolha} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
+                                    return <AttributeCard key={key} attrKey={key} valBase={valBase} valTotal={valorTotalExibicao} attrCalc={(ficha as any).atributos_calc?.[key]} racialFixo={racialFixo} isRacialChosen={isEscolhido} canChooseRacial={canChooseRacial} isRacialDisabled={isRacialDisabled} bonusEscolha={bonusEscolha} minBase={ehCompraAtributos ? -1 : -3} maxBase={ehCompraAtributos ? 4 : 5} onBaseChange={(k, delta) => handleAtributoBaseChange(k, String(valBase + delta))} onToggleRacial={toggleRacialChoice} />;
                                 })}
                             </div>
                         </div>

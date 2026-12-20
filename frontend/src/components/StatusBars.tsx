@@ -19,8 +19,13 @@ export const StatusBars: React.FC<StatusBarsProps> = ({
     isAquatic
 }) => {
     const [showDescansoMenu, setShowDescansoMenu] = useState(false);
+    const [cuidadosProlongados, setCuidadosProlongados] = useState(false);
     const { pv, pm, defesa, deslocamento, rd, proficiencias, imunidades, sentidos, vulnerabilidades} = ficha.status;
     const statusAny = ficha.status as any;
+    const regrasAtivasStatus = ficha.regras_opcionais_ativas || [];
+    const lesoesRegraAtiva = regrasAtivasStatus.includes('lesoes');
+    const lesoesAtuais = Math.max(0, Number(ficha.lesoes_atuais || 0));
+    const custoVidaAtivo = regrasAtivasStatus.includes('custo_de_vida');
 
     let iconeDeslocamento: IconName = 'deslocamento';
     let labelDeslocamento = 'Deslocamento';
@@ -52,18 +57,32 @@ export const StatusBars: React.FC<StatusBarsProps> = ({
         bonus_categoria: 0,
         minimo_nivel: false,
     };
+    const mapaCustoVida: Record<string, string> = {
+        pobre: 'ruim',
+        medio: 'normal',
+        rico: 'confortavel',
+        luxuoso: 'luxuosa',
+    };
+    const condicaoPadraoCV: string | null = custoVidaAtivo
+        ? ((descansoCalc as any).condicao_padrao_custo_vida || mapaCustoVida[String(ficha.custo_de_vida_nivel || '').toLowerCase()] || null)
+        : null;
 
     const aplicarDescanso = (quantidade: number | 'completo') => {
         if (!onUpdate) return;
         const novoPv = quantidade === 'completo' ? pv.maximo : Math.min(pv.maximo, pv.atual + quantidade);
         const novoPm = quantidade === 'completo' ? pm.maximo : Math.min(pm.maximo, pm.atual + quantidade);
-        onUpdate({
+        const patch: Partial<Personagem> = {
             status: {
                 ...ficha.status,
                 pv: { ...pv, atual: novoPv, temporario: 0 },
                 pm: { ...pm, atual: novoPm, temporario: 0 },
             }
-        });
+        };
+        if (lesoesRegraAtiva && lesoesAtuais > 0) {
+            const reducao = cuidadosProlongados ? 2 : 1;
+            patch.lesoes_atuais = Math.max(0, lesoesAtuais - reducao);
+        }
+        onUpdate(patch);
         setShowDescansoMenu(false);
     };
 
@@ -120,32 +139,53 @@ export const StatusBars: React.FC<StatusBarsProps> = ({
                             <div style={{
                                 position: 'absolute', right: 0, top: '110%', zIndex: 50,
                                 background: '#1a1a2e', border: '1px solid #3a3a5a', borderRadius: 8,
-                                padding: 8, minWidth: 215, boxShadow: '0 8px 24px rgba(0,0,0,0.7)',
+                                padding: 8, minWidth: 235, boxShadow: '0 8px 24px rgba(0,0,0,0.7)',
                                 display: 'flex', flexDirection: 'column', gap: 4
                             }}>
                                 <div style={{ fontSize: '0.72rem', color: '#999', padding: '2px 6px' }}>
                                     Condição de Descanso (zera PV/PM temp.)
                                 </div>
                                 {[
-                                    { label: 'Ruim', val: descansoCalc.ruim, desc: 'Ao relento' },
-                                    { label: 'Normal', val: descansoCalc.normal, desc: 'Estalagem comum' },
-                                    { label: 'Confortável', val: descansoCalc.confortavel, desc: '2× nível' },
-                                    { label: 'Luxuosa', val: descansoCalc.luxuosa, desc: '3× nível' },
-                                ].map(opt => (
-                                    <button
-                                        key={opt.label}
-                                        onClick={() => aplicarDescanso(opt.val)}
-                                        style={{
-                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                            background: 'rgba(255,255,255,0.04)', border: '1px solid #333',
-                                            color: '#eee', borderRadius: 6, padding: '6px 8px', cursor: 'pointer', fontSize: '0.8rem'
-                                        }}
-                                        title={opt.desc}
-                                    >
-                                        <span>{opt.label}</span>
-                                        <span style={{ color: '#8bc34a', fontWeight: 'bold' }}>+{opt.val} PV/PM</span>
-                                    </button>
-                                ))}
+                                    { key: 'ruim', label: 'Ruim', val: descansoCalc.ruim, desc: 'Ao relento' },
+                                    { key: 'normal', label: 'Normal', val: descansoCalc.normal, desc: 'Estalagem comum' },
+                                    { key: 'confortavel', label: 'Confortável', val: descansoCalc.confortavel, desc: '2× nível' },
+                                    { key: 'luxuosa', label: 'Luxuosa', val: descansoCalc.luxuosa, desc: '3× nível' },
+                                ].map(opt => {
+                                    const ehPadraoCV = condicaoPadraoCV === opt.key;
+                                    return (
+                                        <button
+                                            key={opt.label}
+                                            onClick={() => aplicarDescanso(opt.val)}
+                                            style={{
+                                                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                                                background: ehPadraoCV ? 'rgba(255,215,0,0.12)' : 'rgba(255,255,255,0.04)',
+                                                border: `1px solid ${ehPadraoCV ? '#ffd700' : '#333'}`,
+                                                color: '#eee', borderRadius: 6, padding: '6px 8px', cursor: 'pointer', fontSize: '0.8rem'
+                                            }}
+                                            title={opt.desc}
+                                        >
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                {opt.label}
+                                                {ehPadraoCV && (
+                                                    <span style={{ fontSize: '0.62rem', color: '#ffd700', border: '1px solid rgba(255,215,0,0.5)', borderRadius: 3, padding: '0 4px' }}>
+                                                        Custo de Vida
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span style={{ color: '#8bc34a', fontWeight: 'bold' }}>+{opt.val} PV/PM</span>
+                                        </button>
+                                    );
+                                })}
+                                {lesoesRegraAtiva && lesoesAtuais > 0 && (
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: '#ffab91', padding: '4px 6px', cursor: 'pointer' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={cuidadosProlongados}
+                                            onChange={e => setCuidadosProlongados(e.target.checked)}
+                                        />
+                                        Cuidados prolongados (−2 lesões)
+                                    </label>
+                                )}
                                 <button
                                     onClick={() => aplicarDescanso('completo')}
                                     style={{
@@ -162,6 +202,36 @@ export const StatusBars: React.FC<StatusBarsProps> = ({
                     </div>
                 )}
             </div>
+
+            {lesoesRegraAtiva && (
+                <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                    background: lesoesAtuais > 0 ? 'rgba(239,83,80,0.12)' : 'rgba(255,255,255,0.03)',
+                    border: `1px solid ${lesoesAtuais > 0 ? 'rgba(239,83,80,0.45)' : '#333'}`,
+                    borderRadius: 6, padding: '6px 10px', marginBottom: 12, fontSize: '0.8rem'
+                }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: lesoesAtuais > 0 ? '#ef9a9a' : '#cbd5e1' }}>
+                        <T20Icon name="alerta" size={14} color={lesoesAtuais > 0 ? '#ef5350' : '#94a3b8'} />
+                        <strong>Lesões:</strong> {lesoesAtuais}
+                        {lesoesAtuais > 0 && <span style={{ color: '#ef5350' }}>(–{lesoesAtuais * 2} em perícias)</span>}
+                    </span>
+                    {onUpdate && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <button
+                                type="button"
+                                onClick={() => onUpdate({ lesoes_atuais: Math.max(0, lesoesAtuais - 1) })}
+                                disabled={lesoesAtuais <= 0}
+                                style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #444', background: '#1e1e26', color: lesoesAtuais > 0 ? '#fff' : '#555', cursor: lesoesAtuais > 0 ? 'pointer' : 'not-allowed' }}
+                            >−</button>
+                            <button
+                                type="button"
+                                onClick={() => onUpdate({ lesoes_atuais: lesoesAtuais + 1 })}
+                                style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #444', background: '#1e1e26', color: '#fff', cursor: 'pointer' }}
+                            >+</button>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* PV */}
             <div className="bar-container tooltip-anchor">
