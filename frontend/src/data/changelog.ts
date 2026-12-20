@@ -15,6 +15,23 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.13.1',
+        data: '20/12/2026',
+        destaque: 'Correção completa do Mashin (Atributos, Habilidades de Golem & 10 Maravilhas Mecânicas)',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Mashin (raça isolada) com todas as regras oficiais de Golem',
+                detalhe: 'Agora aplica FOR +1, CAR –1 (além dos +1 em 2 atributos), Criatura Artificial, Fonte Elemental, Propósito de Criação (bloqueando Origem), longevidade ×5, devoções (Tanna-Toh/Wynna) e poderes raciais de Golem.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Golem Desperto (chassi Mashin) + 10 Maravilhas Mecânicas oficiais',
+                detalhe: 'Chassi Mashin agora injeta Maravilha Mecânica automaticamente, todas as 10 maravilhas exibem descrição, custo em PM e efeitos reais, e escolher uma maravilha reduz corretamente de 2 para 1 perícia treinada.',
+            },
+        ],
+    },
+    {
         versao: 'v2.13.0',
         data: '20/12/2026',
         destaque: 'Dois Golens Oficiais: Golem Clássico (T20 JdA) & Golem Desperto Modular (Ameaças de Arton)',

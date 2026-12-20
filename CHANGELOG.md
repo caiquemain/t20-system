@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.13.1] — 2026-12-20
+### Correções
+- **Mashin (Raça Isolada & Chassi do Golem Desperto — *Ameaças de Arton* p. 134 e p. 159–160):**
+  - Corrigida a raça `"Mashin"` para aplicar os atributos base de Golem (`FOR +1, CAR –1` + `+1` em 2 atributos à escolha) e herdar *Criatura Artificial* (imunidades a cansaço, metabólicos e veneno + Visão no Escuro), *Fonte Elemental* e *Propósito de Criação* (bloqueando Origem e concedendo +1 Poder Geral), além de longevidade `×5`, devoções (*Tanna-Toh*/*Wynna*) e poderes raciais de Golem (*Heróis de Arton*).
+  - **Golem Desperto (chassi Mashin):** agora injeta automaticamente a habilidade **Maravilha Mecânica**.
+  - **10 Maravilhas Mecânicas oficiais:** catálogo completo (`MARAVILHAS_MECANICAS_DADOS`) com descrições oficiais, custos em PM e efeitos/ativáveis (*Adaptação Elemental, Arma Acoplada, Arma Elemental, Auxílio de Mira, Caminho da Perfeição, Canalizar Reparos, Canhão Energético, Dínamo de Mana, Pernas Aprimoradas* e *Reservatório Alquímico*).
+  - **Regra de 2 perícias vs. Maravilha:** ao escolher uma *Maravilha Mecânica*, o motor reduz automaticamente `pericia_escolha` de `2` para `1` (evitando conceder 3 benefícios).
+
+---
+
 ## [2.13.0] — 2026-12-20
 ### Novidades
 - **Dois Golens Oficiais (*Golem Clássico* T20 JdA & *Golem Desperto* Ameaças de Arton):** ao selecionar **Golem** no Wizard ou na Ficha com os dois livros ativos, um modal comparativo (`GolemConfigModal`) pergunta automaticamente qual versão usar para montar a ficha.

@@ -21,7 +21,7 @@ const ALINHAMENTOS: { codigo: string; nome: string; resumo: string }[] = [
 
 const MULT_LONGEVIDADE: Record<string, number> = {
     'Anão': 2, 'Qareen': 2,
-    'Dahllan': 5, 'Elfo': 5, 'Golem': 5, 'Golem Desperto': 5, 'Osteon': 5, 'Sílfide': 5,
+    'Dahllan': 5, 'Elfo': 5, 'Golem': 5, 'Golem Desperto': 5, 'Mashin': 5, 'Osteon': 5, 'Sílfide': 5,
 };
 
 export const TABELA_TAMANHO_TOOLTIP: Record<string, string> = {

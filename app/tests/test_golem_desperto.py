@@ -137,3 +137,54 @@ def test_auditoria_ameacas_zero_lacunas_e_exportacoes():
     wb = load_workbook(BytesIO(xlsx_bytes), read_only=True)
     assert len(wb.sheetnames) == 5
     wb.close()
+
+
+def test_mashin_isolado_e_chassi_maravilhas():
+    from src.dados_golem_desperto import MARAVILHAS_MECANICAS_DADOS
+    from src.models import Habilidade
+
+    assert len(MARAVILHAS_MECANICAS_DADOS) == 10
+
+    # 1. Raça isolada Mashin: base(2,2,2,1,1,1) + (For+1, Car-1) + 2 escolhas (Int, Sab)
+    f_m = _ficha_golem(raca="Mashin", escolhas=["inteligencia", "sabedoria"])
+    f_m = atualizar_ficha(f_m)
+    assert f_m.atributos.forca == 3
+    assert f_m.atributos.carisma == 0
+    assert f_m.atributos.inteligencia == 2
+    assert f_m.atributos.sabedoria == 2
+    assert f_m.cabecalho.origem == ""  # Propósito de Criação bloqueia origem
+    im_m = " | ".join(f_m.status.imunidades).lower()
+    assert "cansaço" in im_m and "metabólico" in im_m and "veneno" in im_m
+    assert any("visão no escuro" in s.lower() for s in f_m.status.sentidos)
+    nomes_m = {h.nome for h in f_m.habilidades}
+    assert "Maravilha Mecânica" in nomes_m
+    assert "Propósito de Criação" in nomes_m
+
+    # Sem escolher maravilha: mantém 2 perícias treináveis
+    ch_sem = next(h for h in f_m.habilidades if h.nome == "Mashin (Chassi)")
+    assert ch_sem.efeitos.get("pericia_escolha") == 2
+
+    # 2. Golem Desperto com chassi Mashin: injeta Maravilha Mecânica + reduz perícias para 1 ao escolher
+    f_gd = _ficha_golem(
+        raca="Golem Desperto",
+        cfg={"chassi": "mashin", "fonte_energia": "vapor", "tamanho": "grande"},
+        escolhas=["inteligencia", "sabedoria"],
+    )
+    f_gd.habilidades.append(
+        Habilidade(
+            nome="Maravilha Mecânica",
+            tipo="Racial",
+            descricao="Maravilha",
+            escolhas_aplicadas={"maravilha_1": "Pernas Aprimoradas"},
+        )
+    )
+    f_gd = atualizar_ficha(f_gd)
+    assert f_gd.descricao.tamanho.value == "Médio"  # Travado pelo Mashin
+    ch_gd = next(h for h in f_gd.habilidades if h.nome == "Chassi: Mashin")
+    assert ch_gd.efeitos.get("pericia_escolha") == 1  # Reduzido de 2 para 1
+    hab_pernas = next((h for h in f_gd.habilidades if h.nome == "Pernas Aprimoradas"), None)
+    assert hab_pernas is not None
+    assert hab_pernas.custo_pm == 2
+    assert "+6m" in hab_pernas.descricao
+    assert "habilidade_ativavel" in hab_pernas.efeitos
+

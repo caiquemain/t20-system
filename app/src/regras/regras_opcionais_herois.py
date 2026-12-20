@@ -31,6 +31,7 @@ _MULT_LONGEVIDADE_IDADES = {
     "Elfo": 5,
     "Golem": 5,
     "Golem Desperto": 5,
+    "Mashin": 5,
     "Osteon": 5,
     "Sílfide": 5,
 }

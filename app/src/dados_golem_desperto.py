@@ -259,6 +259,136 @@ TAMANHOS_GOLEM_DESPERTO: Dict[str, Dict[str, Any]] = {
     },
 }
 
+MARAVILHAS_MECANICAS_DADOS: Dict[str, Dict[str, Any]] = {
+    "Adaptação Elemental": {
+        "custo_pm": 2,
+        "descricao": (
+            "Quando sofre dano de ácido, eletricidade, fogo, frio, luz ou trevas, você pode gastar "
+            "2 PM para receber redução 10 contra esse tipo de dano até o fim da cena."
+        ),
+        "efeitos": {
+            "habilidade_ativavel": {
+                "custo": 2,
+                "acao": "Reação",
+                "duracao": "Cena",
+                "efeito": "Redução de dano 10 contra ácido, eletricidade, fogo, frio, luz ou trevas.",
+            },
+        },
+    },
+    "Arma Acoplada": {
+        "custo_pm": 0,
+        "descricao": (
+            "Você possui uma arma acoplada ao seu corpo. Ela fica recolhida em um compartimento e "
+            "não pode ser desarmada, e você conta como se tivesse Saque Rápido para usá-la. "
+            "Um personagem treinado em Ofício (artesão) pode substituir essa arma com 1 hora e T$ 100."
+        ),
+        "efeitos": {"arma_acoplada": True},
+    },
+    "Arma Elemental": {
+        "custo_pm": 2,
+        "descricao": (
+            "Você pode gastar uma ação de movimento e 2 PM para fazer uma arma que esteja empunhando "
+            "causar +1d6 pontos de dano do tipo de sua fonte elemental até o fim da cena. "
+            "Pré-requisito: Fonte de Energia (elemental)."
+        ),
+        "efeitos": {
+            "pre_requisito": "Fonte de Energia (elemental)",
+            "habilidade_ativavel": {
+                "custo": 2,
+                "acao": "Movimento",
+                "duracao": "Cena",
+                "efeito": "Arma empunhada causa +1d6 de dano do elemento da sua fonte elemental.",
+            },
+        },
+    },
+    "Auxílio de Mira": {
+        "custo_pm": 1,
+        "descricao": (
+            "Quando faz um ataque à distância, você pode pagar 1 PM para aumentar em +2 a margem "
+            "de ameaça desse ataque."
+        ),
+        "efeitos": {
+            "habilidade_ativavel": {
+                "custo": 1,
+                "acao": "Livre",
+                "duracao": "1 ataque",
+                "efeito": "+2 na margem de ameaça em ataque à distância.",
+            },
+        },
+    },
+    "Caminho da Perfeição": {
+        "custo_pm": 0,
+        "descricao": "Escolha uma de suas perícias treinadas. Você recebe +2 nessa perícia.",
+        "efeitos": {"bonus_pericia_treinada_escolha": 2},
+    },
+    "Canalizar Reparos": {
+        "custo_pm": 1,
+        "descricao": (
+            "Como uma ação completa, você pode gastar pontos de mana para recuperar pontos de vida, "
+            "à taxa de 5 PV por PM."
+        ),
+        "efeitos": {
+            "habilidade_ativavel": {
+                "custo": 1,
+                "acao": "Completa",
+                "duracao": "Instantânea",
+                "efeito": "Recupera 5 PV por PM gasto.",
+            },
+        },
+    },
+    "Canhão Energético": {
+        "custo_pm": 1,
+        "descricao": (
+            "Se sua arma acoplada for uma arma de fogo, você pode gastar uma ação de movimento e 1 PM "
+            "para energizá-la. Até o fim da cena, seu próximo ataque com ela causa +1 dado de dano do "
+            "mesmo tipo. Múltiplos usos são cumulativos (limitado por sua Constituição). "
+            "Pré-requisito: Arma Acoplada."
+        ),
+        "efeitos": {
+            "pre_requisito": "Arma Acoplada",
+            "habilidade_ativavel": {
+                "custo": 1,
+                "acao": "Movimento",
+                "duracao": "Cena",
+                "efeito": "Próximo ataque com arma de fogo acoplada causa +1 dado de dano.",
+            },
+        },
+    },
+    "Dínamo de Mana": {
+        "custo_pm": 0,
+        "descricao": (
+            "Escolha uma de suas habilidades com custo em PM. Você pode gastar uma ação de movimento "
+            "para canalizar seu mana: até o fim do seu turno, o custo do próximo uso da habilidade "
+            "escolhida é reduzido em –1 PM. Pode ser substituída com 1 hora e T$ 100 (Ofício artesão)."
+        ),
+        "efeitos": {"dinamo_mana_reducao_pm": 1},
+    },
+    "Pernas Aprimoradas": {
+        "custo_pm": 2,
+        "descricao": (
+            "Você pode gastar 2 PM para receber +6m em seu deslocamento e +5 em Atletismo até o fim da cena."
+        ),
+        "efeitos": {
+            "habilidade_ativavel": {
+                "custo": 2,
+                "acao": "Livre",
+                "duracao": "Cena",
+                "efeito": "+6m de deslocamento e +5 em Atletismo.",
+            },
+        },
+    },
+    "Reservatório Alquímico": {
+        "custo_pm": 0,
+        "descricao": (
+            "Você possui um reservatório em seu corpo que armazena até duas doses de preparados "
+            "alquímicos. Uma vez por rodada, pode usar um desses preparados ou consumi-lo para sua "
+            "fonte de energia (carregar exige ação completa e os itens). "
+            "Pré-requisito: Fonte de Energia (alquímica)."
+        ),
+        "efeitos": {"pre_requisito": "Fonte de Energia (alquímica)"},
+    },
+}
+
 
 def normalizar_golem_config(cfg: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Normaliza e valida uma configuração de Golem Desperto garantindo combinações permitidas."""

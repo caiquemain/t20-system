@@ -212,7 +212,7 @@ def calcular_atributos_finais(ficha: Personagem):
         # Velho  (70 anos; cumulativo): For/Des/Con -3, Int/Sab/Car +2
         _MULT_LONGEVIDADE = {
             "Anão": 2, "Qareen": 2, "Lâmia": 2, "Salamandra": 2,
-            "Dahllan": 5, "Elfo": 5, "Elfo-do-Gelo": 5, "Golem": 5, "Golem Desperto": 5, "Osteon": 5, "Sílfide": 5,
+            "Dahllan": 5, "Elfo": 5, "Elfo-do-Gelo": 5, "Golem": 5, "Golem Desperto": 5, "Mashin": 5, "Osteon": 5, "Sílfide": 5,
         }
         _MODS_FAIXA = {
             "Maduro": {"forca": -1, "destreza": -1, "constituicao": -1, "inteligencia": 1, "sabedoria": 1, "carisma": 1},

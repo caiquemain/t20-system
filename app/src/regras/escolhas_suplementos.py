@@ -228,9 +228,16 @@ def processar_escolhas_suplementos(ficha: Personagem) -> None:
 
         # ── AMEAÇAS: MARAVILHA MECÂNICA (MASHIN) ──
         elif hab.nome == "Maravilha Mecânica":
+            from ..dados_golem_desperto import MARAVILHAS_MECANICAS_DADOS
             m = str(esc.get("maravilha_1") or "").strip()
             if m:
-                _injetar(m, "Racial", f"Maravilha Mecânica do Mashin: {m}.", hab.nome, {})
+                info_m = MARAVILHAS_MECANICAS_DADOS.get(m)
+                desc_m = info_m["descricao"] if info_m else f"Maravilha Mecânica do Mashin: {m}."
+                ef_m = dict(info_m.get("efeitos") or {}) if info_m else {}
+                custo_m = int(info_m.get("custo_pm") or 0) if info_m else 0
+                _injetar(m, "Racial", desc_m, hab.nome, ef_m)
+                if custo_m > 0 and extras and extras[-1].nome == m:
+                    extras[-1].custo_pm = custo_m
 
         # ── AMEAÇAS: TERROR VIVO (KAIJIN) ──
         elif hab.nome == "Terror Vivo":
