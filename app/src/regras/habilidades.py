@@ -235,7 +235,12 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                                 if rd_dict:
                                     efeitos_hab["resistencia_rd"] = rd_dict
                             if ch_info.get("pericias_escolha"):
-                                efeitos_hab["pericia_escolha"] = int(ch_info["pericias_escolha"])
+                                marav_esc = (memoria_global.get("Maravilha Mecânica") or {}).get("maravilha_1")
+                                if marav_esc:
+                                    efeitos_hab["pericia_escolha"] = 1
+                                    escolhas_finais.pop("pericia_2", None)
+                                else:
+                                    efeitos_hab["pericia_escolha"] = int(ch_info["pericias_escolha"])
                         elif chave_hab == "Fonte_Energia_Golem_Desperto":
                             nome_real = f"Fonte de Energia: {ft_info['nome']}"
                             descricao_final = ft_info["descricao"]
@@ -257,6 +262,13 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                             efeitos_hab = {"tamanho": tm_info["tamanho_enum"]}
                             escolhas_finais["tamanho"] = tm_info["tamanho_enum"]
 
+                    # Regra oficial Mashin (p. 159): 2 perícias OU 1 perícia + 1 Maravilha Mecânica
+                    if chave_hab == "Chassi_Mashin":
+                        marav_esc = (memoria_global.get("Maravilha Mecânica") or {}).get("maravilha_1")
+                        if marav_esc:
+                            efeitos_hab["pericia_escolha"] = 1
+                            escolhas_finais.pop("pericia_2", None)
+
                     novas_habs.append(Habilidade(
                         nome=nome_real,
                         tipo="Racial",
@@ -266,6 +278,23 @@ def garantir_habilidades_iniciais(ficha: Personagem, memoria_global: Optional[Di
                         efeitos=efeitos_hab
                     ))
                     nomes_existentes.add(nome_real)
+
+                    # Se Golem Desperto usa chassi Mashin, injeta também Maravilha Mecânica
+                    if raca_nome == "Golem Desperto" and chave_hab == "Chassi_Golem_Desperto":
+                        from ..dados_golem_desperto import normalizar_golem_config as _norm_gd_m
+                        if _norm_gd_m(ficha.golem_config)["chassi"] == "mashin":
+                            d_mm = DADOS_HABILIDADES_RACIAIS.get("Maravilha_Mecanica_Mashin")
+                            if d_mm and d_mm["nome"] not in nomes_existentes:
+                                esc_mm = memoria_global.get(d_mm["nome"], memoria_global.get("Maravilha_Mecanica_Mashin", {})) or {}
+                                novas_habs.append(Habilidade(
+                                    nome=d_mm["nome"],
+                                    tipo="Racial",
+                                    descricao=d_mm.get("descricao", ""),
+                                    fonte=raca_nome,
+                                    escolhas_aplicadas=dict(esc_mm),
+                                    efeitos=dict(d_mm.get("efeitos", {})),
+                                ))
+                                nomes_existentes.add(d_mm["nome"])
 
     if bloquear_origem:
         if ficha.escolhas_origem:

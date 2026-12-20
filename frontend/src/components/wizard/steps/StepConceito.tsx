@@ -47,7 +47,7 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     };
 
     const racaLower = (ficha.cabecalho.raca || '').toLowerCase();
-    const ehGolem = racaLower === 'golem' || racaLower === 'golem desperto';
+    const ehGolem = racaLower === 'golem' || racaLower === 'golem desperto' || racaLower === 'mashin';
     const ehGolemDesperto = racaLower === 'golem desperto';
     const temAmeacasAtivo = suplementosAtivos.includes('Ameaças de Arton');
 

@@ -318,12 +318,18 @@ DADOS_RACAS = {
     },
     "Mashin": {
         "fonte": "Ameaças de Arton",
-        "attrs": {},
+        "attrs": {"for": 1, "car": -1},
         "escolhas": 2,
         "bonus_por_escolha": 1,
         "tamanho": TamanhoEnum.MEDIO,
         "deslocamento": 9,
-        "habilidades": ["Chassi_Mashin", "Maravilha_Mecanica_Mashin"],
+        "habilidades": [
+            "Chassi_Mashin",
+            "Criatura_Artificial_Golem",
+            "Fonte_Elemental_Golem",
+            "Proposito_Criacao_Golem",
+            "Maravilha_Mecanica_Mashin",
+        ],
     },
     "Meio-Orc": {
         "fonte": "Ameaças de Arton",

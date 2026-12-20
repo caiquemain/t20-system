@@ -25,6 +25,7 @@ const PLURAIS_CONHECIDOS: Record<string, string[]> = {
     meioorc: ['meiosorcs'],
     golem: ['golens'],
     golemdesperto: ['golens', 'golem'],
+    mashin: ['golens', 'golem'],
     sereia: ['sereias', 'sereiastritoes'],
     tritao: ['tritoes', 'sereiastritoes'],
     moreau: ['moreaus'],
