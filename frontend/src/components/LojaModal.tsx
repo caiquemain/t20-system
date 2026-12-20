@@ -11,6 +11,7 @@ import {
     motivoBloqueioEncanto,
     obterOpcoesSubEscolha,
 } from '../utils/encantosUtils';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 
 interface LojaModalProps {
     aberto: boolean;
@@ -115,7 +116,7 @@ export const LojaModal: React.FC<LojaModalProps> = ({
 }) => {
     const [aba, setAba] = useState<'comprar' | 'forja' | 'vender'>('comprar');
     const [busca, setBusca] = useState('');
-    const [categoria, setCategoria] = useState<'todos' | 'arma' | 'armadura' | 'geral'>('todos');
+    const [categoria, setCategoria] = useState<'todos' | 'arma' | 'armadura' | 'geral' | 'artefato'>('todos');
     const [multiplicador, setMultiplicador] = useState<number>(1);
     const [feedback, setFeedback] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
 
@@ -134,6 +135,7 @@ export const LojaModal: React.FC<LojaModalProps> = ({
     const armas = dadosEquipamentos?.armas || {};
     const armaduras = dadosEquipamentos?.armaduras || {};
     const gerais = dadosEquipamentos?.gerais || {};
+    const artefatos = dadosEquipamentos?.artefatos || {};
     const catalogoMelhorias = dadosEquipamentos?.melhorias || {};
     const catalogoMateriais = dadosEquipamentos?.materiais_especiais || {};
     const precoMelhorias = dadosEquipamentos?.preco_melhorias || {};
@@ -179,7 +181,7 @@ export const LojaModal: React.FC<LojaModalProps> = ({
 
     const catalogoCompra = useMemo(() => {
         const termo = busca.trim().toLowerCase();
-        const lista: { nome: string; d: any; tipoCat: 'arma' | 'armadura' | 'geral'; precoBase: number }[] = [];
+        const lista: { nome: string; d: any; tipoCat: 'arma' | 'armadura' | 'geral' | 'artefato'; precoBase: number }[] = [];
 
         if (categoria === 'todos' || categoria === 'arma') {
             Object.entries(armas).forEach(([nome, d]: [string, any]) => {
@@ -199,8 +201,33 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                 lista.push({ nome, d, tipoCat: 'geral', precoBase: parsePrecoCatalogo(d.preco) });
             });
         }
+        if (categoria === 'artefato') {
+            Object.entries(artefatos).forEach(([nome, d]: [string, any]) => {
+                if (!entidadePermitidaPorSuplementos(d?.fonte, ficha?.suplementos_ativos)) return;
+                if (termo && !nome.toLowerCase().includes(termo) && !String(d?.descricao || '').toLowerCase().includes(termo)) return;
+                lista.push({ nome, d, tipoCat: 'artefato', precoBase: 0 });
+            });
+        }
         return lista.sort((a, b) => a.nome.localeCompare(b.nome));
-    }, [armas, armaduras, gerais, busca, categoria]);
+    }, [armas, armaduras, gerais, artefatos, ficha?.suplementos_ativos, busca, categoria]);
+
+    const adicionarArtefato = (nome: string, d: any) => {
+        const novoItem: Item = {
+            nome,
+            qtd: 1,
+            espaco: 1,
+            descricao: d?.descricao || '',
+            tipo: 'Artefato',
+            equipado: false,
+            melhorias: [],
+            material_especial: null,
+        };
+        onUpdateInventario({
+            ...inventario,
+            equipamentos: [...equipamentos, novoItem],
+        });
+        mostrarAviso('ok', `Artefato adicionado ao inventário: ${nome} (sem custo em T$).`);
+    };
 
     const comprarItem = (nome: string, tipoCat: 'arma' | 'armadura' | 'geral', d: any, precoFinal: number) => {
         const novoDinheiro = debitarMoedas(dinheiro, precoFinal);
@@ -228,7 +255,11 @@ export const LojaModal: React.FC<LojaModalProps> = ({
         mostrarAviso('ok', `Comprado: ${nome} por ${formatarTibar(precoFinal)}.`);
     };
 
+    const ehArtefatoItem = (item: Item): boolean =>
+        item.tipo === 'Artefato' || Boolean(artefatos[item.nome]);
+
     const calcularValorVendaUnitario = (item: Item): number => {
+        if (ehArtefatoItem(item)) return 0;
         const cat = armas[item.nome] || armaduras[item.nome] || gerais[item.nome];
         const precoBase = parsePrecoCatalogo(cat?.preco);
         const mels = item.melhorias || [];
@@ -250,6 +281,10 @@ export const LojaModal: React.FC<LojaModalProps> = ({
     const venderItem = (idx: number) => {
         const item = equipamentos[idx];
         if (!item) return;
+        if (ehArtefatoItem(item)) {
+            mostrarAviso('erro', `${item.nome} é um Artefato e não possui valor comercial de venda.`);
+            return;
+        }
         const valorVenda = calcularValorVendaUnitario(item);
         const novos = [...equipamentos];
         if ((item.qtd || 1) > 1) {
@@ -408,8 +443,15 @@ export const LojaModal: React.FC<LojaModalProps> = ({
 
     if (!aberto) return null;
 
-    const iconeDe = (tipoCat: string, d: any): IconName =>
-        tipoCat === 'arma' ? 'espada' : tipoCat === 'armadura' ? 'armadura' : (ICONE_GERAL[d?.subcategoria] || 'mochila');
+    const iconeDe = (tipoCat: string, d: any): IconName => {
+        if (tipoCat === 'artefato') {
+            const sub = String(d?.subtipo || '').toLowerCase();
+            if (sub === 'arma') return 'espada';
+            if (sub === 'armadura' || sub === 'escudo') return 'armadura';
+            return 'efeito';
+        }
+        return tipoCat === 'arma' ? 'espada' : tipoCat === 'armadura' ? 'armadura' : (ICONE_GERAL[d?.subcategoria] || 'mochila');
+    };
 
     const tabBtnStyle = (ativa: boolean): React.CSSProperties => ({
         padding: '8px 14px',
@@ -537,20 +579,22 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                                 <option value="arma">Armas</option>
                                 <option value="armadura">Armaduras &amp; Escudos</option>
                                 <option value="geral">Itens Gerais</option>
+                                <option value="artefato">Artefatos</option>
                             </select>
                         </div>
 
                         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: 4 }}>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10 }}>
                                 {catalogoCompra.map(({ nome, d, tipoCat, precoBase }) => {
-                                    const precoFinal = Math.round(precoBase * multiplicador * 10) / 10;
-                                    const podePagar = totalTibarDisponivel >= precoFinal;
+                                    const ehArt = tipoCat === 'artefato';
+                                    const precoFinal = ehArt ? 0 : Math.round(precoBase * multiplicador * 10) / 10;
+                                    const podePagar = ehArt || totalTibarDisponivel >= precoFinal;
                                     return (
                                         <div
                                             key={nome}
                                             style={{
-                                                background: '#242428',
-                                                border: '1px solid #35353a',
+                                                background: ehArt ? 'rgba(156, 39, 176, 0.08)' : '#242428',
+                                                border: ehArt ? '1px solid #9c27b0' : '1px solid #35353a',
                                                 borderRadius: 6,
                                                 padding: 12,
                                                 display: 'flex',
@@ -561,40 +605,55 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                                         >
                                             <div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                                                    <T20Icon name={iconeDe(tipoCat, d)} size={16} color="#ccc" />
-                                                    <strong style={{ fontSize: '0.9rem', color: '#f5f5f5' }}>{nome}</strong>
+                                                    <T20Icon name={iconeDe(tipoCat, d)} size={16} color={ehArt ? '#ce93d8' : '#ccc'} />
+                                                    <strong style={{ fontSize: '0.9rem', color: ehArt ? '#f3e5f5' : '#f5f5f5' }}>{nome}</strong>
                                                 </div>
-                                                <div style={{ fontSize: '0.76rem', color: '#80deea', marginBottom: 3 }}>
-                                                    {tipoCat === 'arma'
-                                                        ? `${d.dano || 'Sem dano'} ${d.tipo || ''} · ${d.critico || ''}`
-                                                        : tipoCat === 'armadura'
-                                                            ? `+${d.bonus_defesa} Def · Pen ${d.penalidade_armadura}`
-                                                            : d.notas || d.subcategoria}
-                                                </div>
-                                                <div style={{ fontSize: '0.73rem', color: '#888' }}>
-                                                    {d.espacos ?? 1} esp.
-                                                </div>
+                                                {ehArt ? (
+                                                    <>
+                                                        <div style={{ fontSize: '0.72rem', color: '#ce93d8', marginBottom: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                                            <span>{d.subtipo || 'Artefato'}</span>
+                                                            <span>·</span>
+                                                            <span>{d.fonte || 'T20 JdA'}</span>
+                                                        </div>
+                                                        <div style={{ fontSize: '0.75rem', color: '#cfd8dc', lineHeight: 1.38 }}>
+                                                            {d.descricao}
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <div style={{ fontSize: '0.76rem', color: '#80deea', marginBottom: 3 }}>
+                                                            {tipoCat === 'arma'
+                                                                ? `${d.dano || 'Sem dano'} ${d.tipo || ''} · ${d.critico || ''}`
+                                                                : tipoCat === 'armadura'
+                                                                    ? `+${d.bonus_defesa} Def · Pen ${d.penalidade_armadura}`
+                                                                    : d.notas || d.subcategoria}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.73rem', color: '#888' }}>
+                                                            {d.espacos ?? 1} esp.
+                                                        </div>
+                                                    </>
+                                                )}
                                             </div>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #323238', paddingTop: 8 }}>
-                                                <span style={{ color: '#ffd700', fontWeight: 700, fontSize: '0.86rem' }}>
-                                                    {formatarTibar(precoFinal)}
+                                                <span style={{ color: ehArt ? '#ce93d8' : '#ffd700', fontWeight: 700, fontSize: ehArt ? '0.76rem' : '0.86rem' }}>
+                                                    {ehArt ? 'Sem preço (Artefato)' : formatarTibar(precoFinal)}
                                                 </span>
                                                 <button
                                                     type="button"
                                                     disabled={!podePagar}
-                                                    onClick={() => comprarItem(nome, tipoCat, d, precoFinal)}
+                                                    onClick={() => (ehArt ? adicionarArtefato(nome, d) : comprarItem(nome, tipoCat, d, precoFinal))}
                                                     style={{
                                                         padding: '5px 12px',
                                                         borderRadius: 4,
                                                         border: 'none',
-                                                        background: podePagar ? '#2e7d32' : '#333',
+                                                        background: ehArt ? '#7b1fa2' : podePagar ? '#2e7d32' : '#333',
                                                         color: podePagar ? '#fff' : '#777',
                                                         fontWeight: 700,
                                                         fontSize: '0.78rem',
                                                         cursor: podePagar ? 'pointer' : 'not-allowed',
                                                     }}
                                                 >
-                                                    Comprar
+                                                    {ehArt ? 'Adicionar Artefato' : 'Comprar'}
                                                 </button>
                                             </div>
                                         </div>
@@ -909,13 +968,14 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                             <p style={{ color: '#777', textAlign: 'center', padding: 30 }}>Nenhum item no inventário para vender.</p>
                         ) : (
                             equipamentos.map((item, idx) => {
+                                const ehArt = ehArtefatoItem(item);
                                 const valorVenda = calcularValorVendaUnitario(item);
                                 return (
                                     <div
                                         key={idx}
                                         style={{
                                             background: '#242428',
-                                            border: '1px solid #35353a',
+                                            border: ehArt ? '1px solid #9c27b0' : '1px solid #35353a',
                                             borderRadius: 6,
                                             padding: '10px 12px',
                                             display: 'flex',
@@ -928,31 +988,40 @@ export const LojaModal: React.FC<LojaModalProps> = ({
                                             <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f5f5f5' }}>
                                                 {item.nome} {item.qtd > 1 ? `×${item.qtd}` : ''}
                                             </div>
-                                            <div style={{ fontSize: '0.75rem', color: '#999' }}>
-                                                {item.material_especial ? `${item.material_especial} · ` : ''}
-                                                {(item.melhorias || []).filter((m) => m !== 'Material especial').join(', ') || 'Item comum'}
+                                            <div style={{ fontSize: '0.75rem', color: ehArt ? '#ce93d8' : '#999' }}>
+                                                {ehArt
+                                                    ? `${artefatos[item.nome]?.subtipo || 'Artefato'} · ${artefatos[item.nome]?.fonte || 'Artefato'}`
+                                                    : `${item.material_especial ? `${item.material_especial} · ` : ''}${(item.melhorias || []).filter((m) => m !== 'Material especial').join(', ') || 'Item comum'}`}
                                             </div>
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                            <span style={{ color: '#81c784', fontWeight: 700, fontSize: '0.88rem' }}>
-                                                +{formatarTibar(valorVenda)}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => venderItem(idx)}
-                                                style={{
-                                                    padding: '6px 12px',
-                                                    borderRadius: 4,
-                                                    border: '1px solid #66bb6a',
-                                                    background: 'rgba(76, 175, 80, 0.16)',
-                                                    color: '#a5d6a7',
-                                                    fontWeight: 700,
-                                                    fontSize: '0.8rem',
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                Vender 1 un.
-                                            </button>
+                                            {ehArt ? (
+                                                <span style={{ color: '#ce93d8', fontWeight: 600, fontSize: '0.8rem' }}>
+                                                    Artefato (sem valor de venda)
+                                                </span>
+                                            ) : (
+                                                <>
+                                                    <span style={{ color: '#81c784', fontWeight: 700, fontSize: '0.88rem' }}>
+                                                        +{formatarTibar(valorVenda)}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => venderItem(idx)}
+                                                        style={{
+                                                            padding: '6px 12px',
+                                                            borderRadius: 4,
+                                                            border: '1px solid #66bb6a',
+                                                            background: 'rgba(76, 175, 80, 0.16)',
+                                                            color: '#a5d6a7',
+                                                            fontWeight: 700,
+                                                            fontSize: '0.8rem',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        Vender 1 un.
+                                                    </button>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 );

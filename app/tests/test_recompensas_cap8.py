@@ -32,7 +32,8 @@ def test_catalogos_capitulo_8_completos():
     assert len(ARMADURAS_ESCUDOS_ESPECIFICOS) == 13
     assert len(POCOES_MAGICAS) == 38
     assert len(ACESSORIOS_MAGICOS) == 65
-    assert len(ARTEFATOS) == 4
+    assert sum(1 for a in ARTEFATOS.values() if a.get("fonte") == "T20 JdA") == 4
+    assert len(ARTEFATOS) == 20
     assert len(BARALHO_DO_CAOS_CARTAS) == 22
 
 
