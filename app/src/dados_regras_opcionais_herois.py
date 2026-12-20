@@ -20,7 +20,7 @@ LISTA_REGRAS_OPCIONAIS: Dict[str, Dict[str, Any]] = {
         "categoria": "Criação",
         "pagina": 281,
         "automatizada": True,
-        "descricao": "Aplica os modificadores de atributo raciais livremente (máximo +1 por atributo).",
+        "descricao": "Permite aplicar cada modificador de atributo da raça em qualquer atributo, sem repetir o mesmo atributo (ex.: Anão distribui +2, +1 e –1 livremente; Aggelus distribui +2 e +1).",
         "fonte": FONTE_HEROIS,
     },
     "devocoes_abertas": {

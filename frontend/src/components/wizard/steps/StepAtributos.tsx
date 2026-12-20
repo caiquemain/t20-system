@@ -1,5 +1,7 @@
 import { PONTOS_INICIAIS, MIN_ATTR, MAX_ATTR, TABELA_CUSTO, MAPA_ATTR_KEY } from '../../../utils/atributosRules';
 import { T20Icon } from '../../T20Icon';
+import { RacasAbertasConfig } from '../../RacasAbertasConfig';
+import { REGRA_RACAS_ABERTAS, calcularSlotsRaca } from '../../../utils/racasAbertas';
 import type { WizardStepProps } from '../../../types/wizard';
 
 const MAPA_ATTR: Record<string, string> = {
@@ -12,6 +14,9 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
     const infoRaca = dadosRacas?.[racaNome] || { attrs: {}, escolhas: 0 };
     const qtdEscolhas = infoRaca.escolhas || 0;
     const escolhasAtuais: string[] = ficha.escolhas_atributos_raciais || [];
+    const usaRacasAbertas = (ficha.regras_opcionais_ativas || []).includes(REGRA_RACAS_ABERTAS);
+    const { slots: slotsRacaAberta } = calcularSlotsRaca(racaNome, dadosRacas, ficha.golem_config);
+    const modoRacaAberta = usaRacasAbertas && slotsRacaAberta.length > 0;
 
     const pontosGastos = Object.values(ficha.atributos_base as Record<string, number>)
         .reduce((acc, v) => acc + (TABELA_CUSTO[String(v)] ?? 0), 0);
@@ -71,7 +76,7 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
                 display: 'inline-flex', alignItems: 'center', gap: 12,
                 background: pontosRestantes < 0 ? 'rgba(211,47,47,0.15)' : '#1a1a1a',
                 border: `1px solid ${pontosRestantes < 0 ? '#d32f2f' : '#444'}`,
-                borderRadius: 8, padding: '10px 20px', marginBottom: 24
+                borderRadius: 8, padding: '10px 20px', marginBottom: 20
             }}>
                 <span style={{ color: '#888' }}>Pontos de Atributo:</span>
                 <span style={{ color: pontosRestantes < 0 ? '#ff5252' : '#4caf50', fontSize: '1.3rem', fontWeight: 'bold' }}>
@@ -79,7 +84,9 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
                 </span>
             </div>
 
-            {qtdEscolhas > 0 && racaNome && (
+            <RacasAbertasConfig ficha={ficha} dadosRacas={dadosRacas} onUpdate={updateFicha} />
+
+            {!modoRacaAberta && qtdEscolhas > 0 && racaNome && (
                 <div style={{
                     background: 'rgba(255,215,0,0.08)', border: '1px solid #5a4a1a',
                     borderRadius: 8, padding: '10px 16px', marginBottom: 24, color: '#ffd700', fontSize: '0.9rem',
@@ -99,11 +106,13 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
                     const base = ficha.atributos_base[key] ?? 0;
                     const total = ficha.atributos[key] ?? 0;
                     const shortKey = MAPA_ATTR_KEY[key];
-                    const racialFixo = infoRaca.attrs?.[shortKey] || 0;
-                    const isEscolhido = escolhasAtuais.includes(key);
+                    const racialFixo = modoRacaAberta
+                        ? (ficha.atributos_raciais_abertos?.[key] ?? ficha.modificadores_raciais?.[key] ?? 0)
+                        : (infoRaca.attrs?.[shortKey] || 0);
+                    const isEscolhido = !modoRacaAberta && escolhasAtuais.includes(key);
                     const racialTotal = racialFixo + (isEscolhido ? 1 : 0);
                     const outros = total - base - racialTotal;
-                    const podeEscolher = qtdEscolhas > 0 && !excetoSet.has(shortKey);
+                    const podeEscolher = !modoRacaAberta && qtdEscolhas > 0 && !excetoSet.has(shortKey);
                     const escolhasCheias = escolhasAtuais.length >= qtdEscolhas;
 
                     const custoProx = (TABELA_CUSTO[String(base + 1)] ?? 0) - (TABELA_CUSTO[String(base)] ?? 0);
@@ -121,7 +130,11 @@ export function StepAtributos({ ficha, updateFicha, dadosRacas }: WizardStepProp
 
                             <div style={{ fontSize: '0.75rem', color: '#888', marginBottom: 12, minHeight: 16 }}>
                                 Base {base}
-                                {racialFixo !== 0 && <span style={{ color: '#4caf50' }}> • Raça {racialFixo > 0 ? `+${racialFixo}` : racialFixo}</span>}
+                                {racialFixo !== 0 && (
+                                    <span style={{ color: racialFixo > 0 ? '#4caf50' : '#ef5350' }}>
+                                        {' '}• {modoRacaAberta ? 'Raça Aberta' : 'Raça'} {racialFixo > 0 ? `+${racialFixo}` : racialFixo}
+                                    </span>
+                                )}
                                 {isEscolhido && <span style={{ color: '#4caf50' }}> • Escolha +1</span>}
                                 {outros !== 0 && <span style={{ color: '#2196f3' }}> • Outros {outros > 0 ? `+${outros}` : outros}</span>}
                             </div>

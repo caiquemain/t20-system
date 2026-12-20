@@ -1,4 +1,6 @@
 import logging
+from collections import Counter
+from typing import Dict, List, Tuple
 from ..models import Personagem, TamanhoEnum, StatCalculado
 from ..dados_racas import DADOS_RACAS
 from .utils import calcular_modificador
@@ -9,6 +11,82 @@ MAPA_ATRIBUTOS = {
     'for': 'forca', 'des': 'destreza', 'con': 'constituicao',
     'int': 'inteligencia', 'sab': 'sabedoria', 'car': 'carisma'
 }
+
+ATRIBUTOS_VALIDOS = set(MAPA_ATRIBUTOS.values())
+
+
+def _normalizar_chave_atributo(attr) -> str:
+    if not attr:
+        return ""
+    short_key = str(attr).lower()[:3]
+    return MAPA_ATRIBUTOS.get(short_key, str(attr).lower())
+
+
+def obter_slots_raciais(ficha: Personagem) -> Tuple[List[int], Dict[str, int]]:
+    """Retorna (slots_ordenados, padrao_fixo) para a regra opcional Raças Abertas.
+
+    Unifica os modificadores fixos da raça (ou o líquido de base + chassi + tamanho
+    para Golem Desperto, filtrando zeros) com as escolhas variáveis (ex.: +1xN).
+    """
+    raca_nome = ficha.cabecalho.raca
+    dados_raca = DADOS_RACAS.get(raca_nome)
+    if not dados_raca:
+        return ([], {})
+
+    liquido: Dict[str, int] = {}
+    for attr, val in (dados_raca.get("attrs") or {}).items():
+        full_key = _normalizar_chave_atributo(attr)
+        if full_key in ATRIBUTOS_VALIDOS and val:
+            liquido[full_key] = liquido.get(full_key, 0) + int(val)
+
+    if raca_nome == "Golem Desperto":
+        from ..dados_golem_desperto import (
+            CHASSIS_GOLEM_DESPERTO,
+            TAMANHOS_GOLEM_DESPERTO,
+            normalizar_golem_config,
+        )
+        cfg = normalizar_golem_config(ficha.golem_config)
+        chassi_info = CHASSIS_GOLEM_DESPERTO[cfg["chassi"]]
+        tam_info = TAMANHOS_GOLEM_DESPERTO[cfg["tamanho"]]
+        for attr, val in (chassi_info.get("attrs") or {}).items():
+            full_key = _normalizar_chave_atributo(attr)
+            if full_key in ATRIBUTOS_VALIDOS and val:
+                liquido[full_key] = liquido.get(full_key, 0) + int(val)
+        for attr, val in (tam_info.get("attrs") or {}).items():
+            full_key = _normalizar_chave_atributo(attr)
+            if full_key in ATRIBUTOS_VALIDOS and val:
+                liquido[full_key] = liquido.get(full_key, 0) + int(val)
+        qtd_escolhas = int(chassi_info.get("escolhas_attrs") or 0)
+    else:
+        qtd_escolhas = int(dados_raca.get("escolhas") or 0)
+
+    padrao_fixo = {k: v for k, v in liquido.items() if v != 0}
+    bonus_escolha = int(dados_raca.get("bonus_por_escolha", 1))
+    slots = sorted(
+        list(padrao_fixo.values()) + ([bonus_escolha] * max(0, qtd_escolhas)),
+        reverse=True,
+    )
+    return (slots, padrao_fixo)
+
+
+def validar_atributos_raciais_abertos(ficha: Personagem, slots: List[int]) -> Dict[str, int]:
+    """Valida o mapa de Raças Abertas contra o multiconjunto de slots permitidos."""
+    restantes = Counter(slots)
+    validado: Dict[str, int] = {}
+    for attr_raw, val_raw in (getattr(ficha, "atributos_raciais_abertos", None) or {}).items():
+        full_key = _normalizar_chave_atributo(attr_raw)
+        if full_key not in ATRIBUTOS_VALIDOS or full_key in validado:
+            continue
+        try:
+            val = int(val_raw)
+        except (TypeError, ValueError):
+            continue
+        if val == 0 or restantes[val] <= 0:
+            continue
+        validado[full_key] = val
+        restantes[val] -= 1
+    return validado
+
 
 def _inicializar_atributos_calc(ficha: Personagem):
     """Copia os atributos base para a pilha de cálculo e reseta os totais."""
@@ -34,26 +112,9 @@ def aplicar_bonus_atributos_raciais(ficha: Personagem):
     raca_nome = ficha.cabecalho.raca
     dados_raca = DADOS_RACAS.get(raca_nome)
     ficha.modificadores_raciais = {}
+    usa_racas_abertas = "racas_abertas" in (getattr(ficha, "regras_opcionais_ativas", None) or [])
 
     if dados_raca:
-        # A. Atributos Fixos da Raça
-        if "attrs" in dados_raca:
-            for attr, val in dados_raca["attrs"].items():
-                if not attr: continue
-                short_key = str(attr).lower()[:3]
-                full_key = MAPA_ATRIBUTOS.get(short_key, short_key)
-                
-                if full_key in ficha.atributos_calc:
-                    ficha.atributos_calc[full_key].adicionar_bonus(
-                        fonte=f"Raça: {raca_nome}",
-                        categoria="Racial",
-                        valor=int(val)
-                    )
-                    ficha.modificadores_raciais[full_key] = int(val)
-
-        # B. Escolhas Variáveis: agora em aplicar_escolhas_atributos_raciais
-        #    (roda DEPOIS de calcular_atributos_finais, senão o rebuild apaga)
-
         # C. Tamanho e Deslocamento
         tamanho = dados_raca.get("tamanho", TamanhoEnum.MEDIO)
         ficha.descricao.tamanho = tamanho
@@ -61,7 +122,9 @@ def aplicar_bonus_atributos_raciais(ficha: Personagem):
             ficha.status.deslocamento = dados_raca["deslocamento"]
 
         # D. Golem Desperto (Ameaças de Arton p. 134–135 / Mashin p. 160):
-        #    soma modificadores de Chassi + Tamanho ao base (For +1, Car -1).
+        #    normaliza configuração e aplica tamanho/deslocamento sempre.
+        chassi_info = None
+        tam_info = None
         if raca_nome == "Golem Desperto":
             from ..dados_golem_desperto import (
                 CHASSIS_GOLEM_DESPERTO,
@@ -72,31 +135,66 @@ def aplicar_bonus_atributos_raciais(ficha: Personagem):
             ficha.golem_config = cfg
             chassi_info = CHASSIS_GOLEM_DESPERTO[cfg["chassi"]]
             tam_info = TAMANHOS_GOLEM_DESPERTO[cfg["tamanho"]]
-
-            for attr, val in (chassi_info.get("attrs") or {}).items():
-                short_key = str(attr).lower()[:3]
-                full_key = MAPA_ATRIBUTOS.get(short_key, short_key)
-                if full_key in ficha.atributos_calc and val:
-                    ficha.atributos_calc[full_key].adicionar_bonus(
-                        fonte=f"Chassi: {chassi_info['nome']}",
-                        categoria="Racial",
-                        valor=int(val),
-                    )
-                    ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
-
-            for attr, val in (tam_info.get("attrs") or {}).items():
-                short_key = str(attr).lower()[:3]
-                full_key = MAPA_ATRIBUTOS.get(short_key, short_key)
-                if full_key in ficha.atributos_calc and val:
-                    ficha.atributos_calc[full_key].adicionar_bonus(
-                        fonte=f"Tamanho: {tam_info['nome']}",
-                        categoria="Racial",
-                        valor=int(val),
-                    )
-                    ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
-
             ficha.descricao.tamanho = TamanhoEnum(tam_info["tamanho_enum"])
             ficha.status.deslocamento = float(chassi_info.get("deslocamento", 9))
+
+        # A. Atributos Raciais (Raças Abertas vs Padrão)
+        if usa_racas_abertas:
+            slots, padrao_fixo = obter_slots_raciais(ficha)
+            if slots:
+                mapa_aberto_raw = getattr(ficha, "atributos_raciais_abertos", None)
+                if mapa_aberto_raw:
+                    aplicar_map = validar_atributos_raciais_abertos(ficha, slots)
+                    fonte_label = f"Raça Aberta: {raca_nome}"
+                else:
+                    # Fallback seguro quando a regra está ligada sem distribuição explícita
+                    aplicar_map = padrao_fixo
+                    fonte_label = f"Raça: {raca_nome}"
+                for full_key, val in aplicar_map.items():
+                    if full_key in ficha.atributos_calc:
+                        ficha.atributos_calc[full_key].adicionar_bonus(
+                            fonte=fonte_label,
+                            categoria="Racial",
+                            valor=int(val),
+                        )
+                        ficha.modificadores_raciais[full_key] = int(val)
+        else:
+            if "attrs" in dados_raca:
+                for attr, val in dados_raca["attrs"].items():
+                    if not attr:
+                        continue
+                    full_key = _normalizar_chave_atributo(attr)
+                    if full_key in ficha.atributos_calc:
+                        ficha.atributos_calc[full_key].adicionar_bonus(
+                            fonte=f"Raça: {raca_nome}",
+                            categoria="Racial",
+                            valor=int(val)
+                        )
+                        ficha.modificadores_raciais[full_key] = int(val)
+
+            if chassi_info and tam_info:
+                for attr, val in (chassi_info.get("attrs") or {}).items():
+                    full_key = _normalizar_chave_atributo(attr)
+                    if full_key in ficha.atributos_calc and val:
+                        ficha.atributos_calc[full_key].adicionar_bonus(
+                            fonte=f"Chassi: {chassi_info['nome']}",
+                            categoria="Racial",
+                            valor=int(val),
+                        )
+                        ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
+
+                for attr, val in (tam_info.get("attrs") or {}).items():
+                    full_key = _normalizar_chave_atributo(attr)
+                    if full_key in ficha.atributos_calc and val:
+                        ficha.atributos_calc[full_key].adicionar_bonus(
+                            fonte=f"Tamanho: {tam_info['nome']}",
+                            categoria="Racial",
+                            valor=int(val),
+                        )
+                        ficha.modificadores_raciais[full_key] = ficha.modificadores_raciais.get(full_key, 0) + int(val)
+
+        # B. Escolhas Variáveis: agora em aplicar_escolhas_atributos_raciais
+        #    (roda DEPOIS de calcular_atributos_finais, senão o rebuild apaga)
 
         # E. Suraggel Variante — Herança de Al-Gazara (Deuses de Arton, p. 36):
         #    +1 em um atributo aleatório definido em suraggel_config.escolhas.atributo.
@@ -364,6 +462,9 @@ def aplicar_escolhas_atributos_raciais(ficha: Personagem):
     Deve rodar DEPOIS de calcular_atributos_finais: o rebuild do
     atributos_calc apagava bônus aplicados antes dele.
     """
+    usa_racas_abertas = "racas_abertas" in (getattr(ficha, "regras_opcionais_ativas", None) or [])
+    if usa_racas_abertas and getattr(ficha, "atributos_raciais_abertos", None):
+        return
     raca_nome = ficha.cabecalho.raca
     dados_raca = DADOS_RACAS.get(raca_nome) or {}
     max_escolhas = int(dados_raca.get("escolhas") or 0)
