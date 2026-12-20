@@ -316,14 +316,32 @@ def _d20_nimb_para_mod(valor: int) -> int:
     return 5
 
 
+def contar_lesoes_ativas(ficha: Personagem) -> int:
+    """Retorna o número de lesões ativas se a regra opcional 'lesoes' estiver ligada."""
+    if not regra_opcional_ativa(ficha, "lesoes"):
+        return 0
+    try:
+        return max(0, int(getattr(ficha, "lesoes_atuais", 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
 def gerar_atributos_metodo(
     metodo: str,
     seed: Optional[int] = None,
     pontos: int = 10,
 ) -> Dict[str, Any]:
-    """Gera conjunto de 6 atributos segundo um dos 6 métodos oficiais (p. 280–281)."""
+    """Gera conjunto de 6 atributos segundo os métodos oficiais (JdA p. 17 & Heróis p. 280–281)."""
     rng = random.Random(seed)
     m = (metodo or "").strip().lower()
+
+    if m in ("heroica", "heróica"):
+        rolagens = []
+        for _ in range(6):
+            dados = sorted(rng.randint(1, 6) for _ in range(4))
+            rolagens.append(sum(dados[1:]))
+        mods = sorted([_valor_3d6_para_mod(r) for r in rolagens], reverse=True)
+        return {"metodo": "Heroica", "rolagens": rolagens, "valores": mods}
 
     if m == "khalmyr":
         return {"metodo": "Khalmyr", "valores": [3, 3, 2, 1, 0, -1]}

@@ -273,7 +273,131 @@ export const RegrasOpcionaisPanel: React.FC<Props> = ({ ficha, dadosRacas, onUpd
                     />
                     <span><strong>Custo de Vida</strong> (T$ 10–200/mês)</span>
                 </label>
+                <label
+                    title="Permite usar Destreza no ataque e dano com armas leves, ágeis e de arremesso sem exigir Acuidade com Arma (Heróis de Arton, p. 296)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes('armas_leves_e_ageis')}
+                        onChange={() => toggleRegra('armas_leves_e_ageis')}
+                    />
+                    <span><strong>Armas Leves e Ágeis</strong> (DES sem Acuidade)</span>
+                </label>
+                <label
+                    title="Azagaia (corpo a corpo), bordão e lança também contam como armas ágeis (Heróis de Arton, p. 304)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes('mais_armas_ageis')}
+                        onChange={() => toggleRegra('mais_armas_ageis')}
+                    />
+                    <span><strong>Mais Armas Ágeis</strong></span>
+                </label>
+                <label
+                    title="Redução de dano de armadura e escudo se acumulam por tipo (Heróis de Arton, p. 304)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes('rd_combinada')}
+                        onChange={() => toggleRegra('rd_combinada')}
+                    />
+                    <span><strong>RD Combinada</strong> (armadura + escudo)</span>
+                </label>
+                <label
+                    title="No crítico com arma Lancinante, o bônus fixo +10 de Dilacerante é multiplicado pelo multiplicador de crítico (Heróis de Arton, p. 304)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes('lancinante_revisado')}
+                        onChange={() => toggleRegra('lancinante_revisado')}
+                    />
+                    <span><strong>Lancinante Revisado</strong> (Dilacerante ×crit)</span>
+                </label>
+                <label
+                    title="Ativa Devoção Ampla com acesso expandido a poderes concedidos (Deuses de Arton)."
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#16161c', border: '1px solid #333', borderRadius: 4, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={regrasAtivas.includes('devocao_ampla')}
+                        onChange={() => toggleRegra('devocao_ampla')}
+                    />
+                    <span><strong>Devoção Ampla</strong> (Deuses de Arton)</span>
+                </label>
             </div>
+
+            {(regrasAtivas.includes('lesoes') || regrasAtivas.includes('custo_de_vida')) && (
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14, padding: '10px 12px', background: '#121218', border: '1px solid #2a2a36', borderRadius: 6 }}>
+                    {regrasAtivas.includes('lesoes') && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem' }}>
+                            <T20Icon name="alerta" size={14} color="#ef9a9a" />
+                            <span>Lesões atuais:</span>
+                            <button
+                                type="button"
+                                onClick={() => onUpdate({ lesoes_atuais: Math.max(0, Number(ficha.lesoes_atuais || 0) - 1) })}
+                                style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #444', background: '#1e1e26', color: '#fff', cursor: 'pointer' }}
+                            >−</button>
+                            <strong style={{ minWidth: 16, textAlign: 'center', color: Number(ficha.lesoes_atuais || 0) > 0 ? '#ef5350' : '#eee' }}>
+                                {Number(ficha.lesoes_atuais || 0)}
+                            </strong>
+                            <button
+                                type="button"
+                                onClick={() => onUpdate({ lesoes_atuais: Number(ficha.lesoes_atuais || 0) + 1 })}
+                                style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #444', background: '#1e1e26', color: '#fff', cursor: 'pointer' }}
+                            >+</button>
+                            {Number(ficha.lesoes_atuais || 0) > 0 && (
+                                <span style={{ color: '#ef5350' }}>(–{Number(ficha.lesoes_atuais || 0) * 2} em perícias)</span>
+                            )}
+                        </div>
+                    )}
+                    {regrasAtivas.includes('custo_de_vida') && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem' }}>
+                            <span>Padrão de Vida:</span>
+                            <select
+                                value={ficha.custo_de_vida_nivel || ''}
+                                onChange={e => onUpdate({ custo_de_vida_nivel: (e.target.value || null) as any })}
+                                style={{ background: '#1a1a22', border: '1px solid #444', color: '#eee', borderRadius: 4, padding: '4px 8px', fontSize: '0.8rem' }}
+                            >
+                                <option value="">Não definido</option>
+                                <option value="pobre">Pobre (T$ 10/mês — Ruim)</option>
+                                <option value="medio">Médio (T$ 50/mês — Normal)</option>
+                                <option value="rico">Rico (T$ 100/mês — Confortável)</option>
+                                <option value="luxuoso">Luxuoso (T$ 200/mês — Luxuosa)</option>
+                            </select>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {catalogo?.estilos_de_jogo && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Presets (Estilo de Jogo, p. 328):</span>
+                    {Object.entries(catalogo.estilos_de_jogo).map(([nome, est]: [string, any]) => {
+                        const sugeridas: string[] = est?.regras_sugeridas || [];
+                        return (
+                            <button
+                                key={nome}
+                                type="button"
+                                title={`${est?.descricao || ''}\nRegras: ${sugeridas.join(', ')}`}
+                                onClick={() => {
+                                    const uniao = Array.from(new Set([...regrasAtivas, ...sugeridas]));
+                                    onUpdate({ regras_opcionais_ativas: uniao });
+                                }}
+                                style={{
+                                    background: '#1e1e28', color: '#cbd5e1', border: '1px solid #3f3f52',
+                                    borderRadius: 5, padding: '4px 10px', fontSize: '0.76rem', cursor: 'pointer', fontWeight: 600,
+                                }}
+                            >
+                                + {nome}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 14 }}>
                 <div>

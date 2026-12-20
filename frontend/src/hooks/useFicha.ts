@@ -19,6 +19,9 @@ const FICHA_VAZIA: Personagem = {
     modificadores_raciais: {}, modificadores_envelhecimento: {}, modificadores_outros: {},
     escolhas_atributos_raciais: [],
     atributos_raciais_abertos: {},
+    metodo_atributos: 'compra_10',
+    lesoes_atuais: 0,
+    custo_de_vida_nivel: null,
     escolhas_origem: [],
     status: {
         pv: { atual: 0, maximo: 0, temporario: 0 },

@@ -776,8 +776,14 @@ def inicializar_pericias(ficha: Personagem):
                 total_automatico -= 5
                 fontes_bonus.append("Armadura de engenhoqueiro goblin (-5)")
 
+        from .regras_opcionais_herois import contar_lesoes_ativas
+        n_lesoes = contar_lesoes_ativas(ficha)
+        penalidade_lesoes = -2 * n_lesoes if n_lesoes > 0 else 0
+        if penalidade_lesoes != 0:
+            fontes_bonus.append(f"Lesões ({n_lesoes}× –2)")
+
         total_final = bonus_nivel_efetivo + mod_attr + bonus_treino + \
-            info_antiga.outros + total_automatico + penalidade_aplicada + engenhosidade_bonus
+            info_antiga.outros + total_automatico + penalidade_aplicada + engenhosidade_bonus + penalidade_lesoes
 
         # Bônus condicionais INATIVOS: linha informativa com total situacional
         for item in itens_cond:
@@ -809,6 +815,8 @@ def inicializar_pericias(ficha: Personagem):
             calc.adicionar_bonus("Bônus Geral", "Racial", bonus_attr_geral)
         if penalidade_aplicada != 0:
             calc.adicionar_bonus("Penalidade (Armadura/Tamanho)", "Penalidade", penalidade_aplicada)
+        if penalidade_lesoes != 0:
+            calc.adicionar_bonus(f"Lesões ({n_lesoes}× –2)", "Penalidade", penalidade_lesoes)
         if engenhosidade_bonus != 0:
             calc.adicionar_bonus("Engenhosidade", "Poder", engenhosidade_bonus)
         for item in itens_cond:

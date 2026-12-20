@@ -416,6 +416,9 @@ class Personagem(BaseModel):
 
     suplementos_ativos: List[str] = Field(default_factory=lambda: list(_LIVROS_PADRAO))
     regras_opcionais_ativas: List[str] = Field(default_factory=list)
+    metodo_atributos: str = "compra_10"
+    lesoes_atuais: int = 0
+    custo_de_vida_nivel: Optional[str] = None
     distincoes: List[DistincaoPersonagem] = Field(default_factory=list)
     complicacoes: List[ComplicacaoPersonagem] = Field(default_factory=list)
     papel_grupo: Optional[str] = None

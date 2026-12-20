@@ -250,10 +250,26 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         # Esgrimista (Bucaneiro, T20 p.48): soma Inteligência no dano com armas corpo a corpo
         # leves ou ágeis (limitado pelo nível).
+        from .regras_opcionais_herois import arma_e_agil_com_regra_opcional, regra_opcional_ativa
+        agil_regra = (
+            cat.get("proposito") == "Corpo a Corpo"
+            and arma_e_agil_com_regra_opcional(ficha, item.nome)
+        )
+        if agil_regra:
+            especial.append("Ágil (Mais Armas Ágeis)")
+        eh_arremesso = (
+            cat.get("mecanica") == "Arremesso"
+            or "arremesso" in [str(h).lower() for h in (cat.get("habilidades") or [])]
+        )
         eh_leve_ou_agil = (
             cat.get("proposito") == "Corpo a Corpo"
-            and (cat.get("empunhadura") == "Leve" or "ágil" in (cat.get("habilidades") or []))
+            and (
+                cat.get("empunhadura") == "Leve"
+                or "ágil" in (cat.get("habilidades") or [])
+                or agil_regra
+            )
         )
+        usa_armas_leves_ageis = regra_opcional_ativa(ficha, "armas_leves_e_ageis")
         if eh_leve_ou_agil:
             for hab in ficha.habilidades:
                 d_extra = (hab.efeitos or {}).get("dano_soma_atributo_extra")
@@ -406,12 +422,18 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 attr_arma_magica = raw_am[:3]
 
         if teste == "Luta":
-            if cat.get("destreza_no_ataque") or (tem_acuidade and eh_leve_ou_agil):
+            if (
+                cat.get("destreza_no_ataque")
+                or (tem_acuidade and eh_leve_ou_agil)
+                or (usa_armas_leves_ageis and (eh_leve_ou_agil or eh_arremesso))
+            ):
                 if "des" not in opcoes_attr:
                     opcoes_attr.append("des")
             if tem_armeiro and "int" not in opcoes_attr:
                 opcoes_attr.append("int")
         elif teste == "Pontaria":
+            if usa_armas_leves_ageis and eh_arremesso:
+                especial.append("Armas Leves e Ágeis (DES no dano)")
             if tem_balistica and "int" not in opcoes_attr:
                 opcoes_attr.append("int")
             if tem_ayrelynn and categoria_arma == "Fogo" and "sab" not in opcoes_attr:
@@ -434,8 +456,15 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         origem_troca_attr = ""
         if attr_usado != attr_base_teste:
             if teste == "Luta" and attr_usado == "des":
-                origem_troca_attr = "Acuidade com Arma" if (tem_acuidade and eh_leve_ou_agil) else item.nome
-                especial.append("Acuidade com Arma (DES ataque/dano)" if tem_acuidade and eh_leve_ou_agil else f"{item.nome} (DES no ataque)")
+                if usa_armas_leves_ageis and (eh_leve_ou_agil or eh_arremesso) and not (tem_acuidade and eh_leve_ou_agil):
+                    origem_troca_attr = "Armas Leves e Ágeis"
+                    especial.append("Armas Leves e Ágeis (DES ataque/dano)")
+                elif tem_acuidade and eh_leve_ou_agil:
+                    origem_troca_attr = "Acuidade com Arma"
+                    especial.append("Acuidade com Arma (DES ataque/dano)")
+                else:
+                    origem_troca_attr = item.nome
+                    especial.append(f"{item.nome} (DES no ataque)")
             elif attr_arma_magica and attr_usado == attr_arma_magica and not (
                 (attr_usado == "int" and ((teste == "Luta" and tem_armeiro) or (teste == "Pontaria" and tem_balistica)))
                 or (attr_usado == "sab" and teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
@@ -660,8 +689,18 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             critico_fontes_arma.append(f"Total: {critico_final}")
 
         if "Lancinante" in encs_set:
-            critico_fontes_arma.append("Encanto (Lancinante): crítico multiplica bônus numéricos")
-            especial.append("Lancinante (crítico multiplica bônus numéricos)")
+            if regra_opcional_ativa(ficha, "lancinante_revisado"):
+                import re as _re_lanc
+                m_mult = _re_lanc.search(r"x(\d+)", str(critico_final))
+                mult_crit = int(m_mult.group(1)) if m_mult else 2
+                bonus_lanc = 10 * mult_crit
+                critico_fontes_arma.append(
+                    f"Encanto (Lancinante Revisado): +{bonus_lanc} dano em críticos (Dilacerante x{mult_crit})"
+                )
+                especial.append(f"Lancinante Revisado (+{bonus_lanc} dano em críticos)")
+            else:
+                critico_fontes_arma.append("Encanto (Lancinante): crítico multiplica bônus numéricos")
+                especial.append("Lancinante (crítico multiplica bônus numéricos)")
         elif "Dilacerante" in encs_set:
             critico_fontes_arma.append("Encanto (Dilacerante): +10 dano em críticos")
             especial.append("Dilacerante (+10 dano em críticos)")
