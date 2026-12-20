@@ -443,7 +443,7 @@ DADOS_MATERIAIS_ESPECIAIS = {
         },
     },
     "Matéria Vermelha": {
-        "precos": {"Arma": 1500, "Armadura Leve": 6000, "Armadura Pesada": 18000, "Escudo": 6000, "Esotérico": 1500},
+        "precos": {"Arma": 1500, "Armadura Leve": 6000, "Armadura Pesada": 18000, "Escudo": 6000, "Esotérico": 3000},
         "efeitos": {
             "Arma": "+1d6 dano extra (perde 1 PV ao acertar; lefou/lefeu imunes). –2 perícias de Carisma (exceto Intimidação).",
             "Armadura/Escudo": "Chance de falha 10% (leve/escudo) ou 25% (pesada), cumulativas. –2 perícias de Carisma (exceto Intimidação).",
@@ -451,7 +451,7 @@ DADOS_MATERIAIS_ESPECIAIS = {
         },
     },
     "Mitral": {
-        "precos": {"Arma": 1500, "Armadura Leve": 3000, "Armadura Pesada": 12000, "Escudo": 1500, "Esotérico": 3000},
+        "precos": {"Arma": 1500, "Armadura Leve": 1500, "Armadura Pesada": 12000, "Escudo": 1500, "Esotérico": 3000},
         "efeitos": {
             "Arma": "–1 espaço (mín 1) e +1 na margem de ameaça.",
             "Armadura/Escudo": "–1 espaço (mín 1), –2 penalidade de armadura; pesada permite até +2 Des na Defesa.",
