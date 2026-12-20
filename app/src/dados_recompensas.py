@@ -275,23 +275,132 @@ BARALHO_DO_CAOS_CARTAS = [
     {"d100": "99-100", "carta": "Curinga", "efeito": "Ganhe 10.000 XP ou saque mais duas cartas."},
 ]
 
-# Artefatos (T20 JdA p.346–348 — 4 artefatos)
+# Artefatos (T20 JdA: 4 + Ameaças de Arton: 2 + Deuses de Arton: 6 + Heróis de Arton: 8 = 20 artefatos)
 ARTEFATOS = {
+    # ── T20 JdA (p. 346–348) ──
     "A Espada-Deus": {
         "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "T20 JdA",
         "descricao": "Espada longa atroz precisa pungente ameaçadora magnífica veloz (dano básico 2d12), indestrutível; ignora RD e acerta críticos mesmo em imunes. Exige 15+ níveis em classes com Luta inicial.",
     },
     "A Joia da Alma": {
         "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "T20 JdA",
         "descricao": "Gema indestrutível de 20 faces; +3 Inteligência (após 1 dia) e magos lançam magias arcanas por 0 PM (aprimoramentos ainda pagos). Exige Vontade CD 25 (+1/dia) para não enlouquecer.",
     },
     "O Baralho do Caos": {
         "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "T20 JdA",
         "descricao": "+10 em Jogatina (ou –10 se abusar da sorte). Dizer 'Eu aposto tudo' permite sacar 1 a 4 cartas da tabela de 22 cartas (Jogatina CD 30 ignora 1 carta).",
         "cartas": BARALHO_DO_CAOS_CARTAS,
     },
     "O Olho de Sszzaas": {
         "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "T20 JdA",
         "descricao": "Cajado com gema; lança qualquer magia conhecida ou ouvida falar por 0 PM (aprimoramentos pagos), exigindo Misticismo CD 20 + custo em PM (falha entrega controle a Sszzaas). Conhecimento CD 30 reconhece.",
     },
+    # ── Ameaças de Arton (p. 402–403) ──
+    "Amuleto do Abutre": {
+        "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "Ameaças de Arton",
+        "descricao": "Filactério de Ferren Asloth. Concede +50 PM (após 1 dia de uso), +5 na CD de magias arcanas e Conhecimento Sequestrado (CD Int). Exige Vontade CD 20 (+1/dia) para resistir à influência do lich.",
+    },
+    "Rompedor da Realidade": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Ameaças de Arton",
+        "descricao": "Machado de guerra gigante atroz pungente anticriatura (não lefeu) magnífico de matéria vermelha; ignora redução de dano, fortificação e imunidade a acerto crítico.",
+    },
+    # ── Deuses de Arton 1.1 (p. 247–249) ──
+    "A Armadura Risonha": {
+        "tipo": "Artefato",
+        "subtipo": "Armadura",
+        "fonte": "Deuses de Arton",
+        "descricao": "Armadura completa guardiã reluzente que não restringe os movimentos do usuário: ele é considerado sem armadura e sob efeito de Libertação. Em alcance curto, qualquer criatura deve rolar 2d20 e usar o pior resultado em testes; devotos de Nimb, Hyninn e outras criaturas especialmente caóticas usam o melhor resultado. Pode ser acompanhada de um escudo pesado guardião refletor (o encanto refletor não consome PM, mas continua limitado a 1x/rodada).",
+    },
+    "O Cálice dos Deuses": {
+        "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "Deuses de Arton",
+        "descricao": "Beber o licor abençoado do cálice concede por 24 horas (cumulativo com outros itens e impossível de encerrar ou suprimir): +5 em todos os testes e rolagens de dano, 50 PV temporários, 20 PM temporários e imunidade a medo. Efeito colateral: tomado por confiança desmedida, o personagem não pode usar Furtividade, preparar ações ou escolher 10 ou 20 em testes.",
+    },
+    "Holy Avenger": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Deuses de Arton",
+        "descricao": "Espada bastarda que fornece +10 em testes de ataque e causa +4d12 pontos de dano de essência. O usuário recebe +5 em testes de resistência e pode gastar uma ação padrão para lançar Dissipar Magia (efeito básico, usando Luta no lugar de Misticismo). Ao atacar com a espada, pode gastar 20 PM: se acertar, o alvo é completamente destruído sem direito a teste de resistência (inclusive um deus maior em seu próprio reino divino).",
+    },
+    "Rhumnam, a Espada-Pistola": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Deuses de Arton",
+        "descricao": "Espada-calibre aumentada pungente defensora magnífica (no modo corpo a corpo possui energética; no modo pistola, caçadora). Arma inteligente (nível 20; Ego 40, Int 3, Sab 5, Car 4, 31 PM; Conhecimento +19, Intuição +21, Percepção +21; Compreensão, Círculo da Justiça e Visão Mística CD 25 Sab; fala todos os idiomas e tem percepção às cegas médio). Nas mãos de um portador digno, torna-o imune a magias arcanas e causa dano dobrado contra alvos malignos ou culpados de crimes graves (não causa dano a inocentes). Para um portador indigno, reduz-se a uma espada-calibre aumentada mundana e causa pesadelos (Sonho, Vontade CD 49).",
+    },
+    "A Toga do Reitor": {
+        "tipo": "Artefato",
+        "subtipo": "Vestuário",
+        "fonte": "Deuses de Arton",
+        "descricao": "Robe místico aprimorado que fornece +10 na Defesa, +5 em testes de resistência e RD 20 contra ácido, eletricidade, essência, fogo, frio, luz, psíquico e trevas. Sempre que o usuário é alvo de uma magia de até 3º círculo, ignora seus efeitos e recebe PM temporários iguais ao custo dela. Ao lançar qualquer magia, recebe +5 PM para gastar em aprimoramentos nela. Seus poderes funcionam apenas se o usuário for treinado em Conhecimento e Misticismo e puder lançar magias arcanas de 4º círculo ou superior.",
+    },
+    "A Coroa da União Púrpura": {
+        "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "Deuses de Arton",
+        "descricao": "Concede a habilidade Fúria do bárbaro (se já a possuir, reduz o custo em –1 PM e aumenta os bônus em +2), treinamento em Diplomacia, Enganação e Intimidação, o poder Comandar (+2 adicional no bônus) e melhora em uma categoria a atitude de membros dos Ermos Púrpuras. Com uma ação de movimento e 2 PM, invoca 2d6+1 capangas guerreiros púrpuras (alcance curto, Desl 12m, Defesa 17, 1 PV, falham automaticamente em TR/testes opostos; ação livre para mover ou movimento para causar 1d8+5 de perfuração cada). Trair os princípios da Coroa remove todos os benefícios e piora a atitude dos Ermos Púrpuras em uma categoria.",
+    },
+    # ── Heróis de Arton v1.1 (Arsenal dos Heróis) ──
+    "A Armadura de Crânio Negro": {
+        "tipo": "Artefato",
+        "subtipo": "Armadura",
+        "fonte": "Heróis de Arton",
+        "descricao": "Armadura completa fortificada guardiã macabra cujas placas deslizam para proteger e acompanhar os movimentos do usuário: conta como uma armadura leve com penalidade de armadura 0. Efeito colateral: no início de cada combate, o usuário deve fazer um teste de Vontade (CD 25) ou fica atordoado por 1 rodada devido às memórias do Esquadrão do Inferno.",
+    },
+    "O Escudo Impérvio": {
+        "tipo": "Artefato",
+        "subtipo": "Escudo",
+        "fonte": "Heróis de Arton",
+        "descricao": "Escudo pesado que fornece +8 na Defesa, +5 em testes de resistência e redução de dano 30.",
+    },
+    "O Kailash": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Heróis de Arton",
+        "descricao": "Boleadeira precisa de arremesso dilacerante flamejante magnífica com três habilidades: Captura (+5 no teste de manobra ao agarrar à distância; contra alvo Pequeno ou menor, pode agarrar criaturas desses tamanhos adjacentes com um único teste), Arrastar (ação de movimento para novo teste de agarrar e arrastar alvos agarrados em até 9m) e Nova Arma (transforma-se em maça-estrela anticriatura [mortos-vivos], picareta anticriatura [gigantes] ou lança anticriatura [dragões], mantendo seus demais encantos e poderes).",
+    },
+    "Lorde Enxame": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Heróis de Arton",
+        "descricao": "Espada longa certeira cruel anticriatura (humanoides) magnífica venenosa. O usuário pode lançar Legião (CD Car) apenas em criaturas de natureza insetoide (inclui alguns kaiju). Arma inteligente (nível 20; Ego 39, Int 5, Sab 2, Car 4, 31 PM; Conhecimento +21, Enganação +20, Percepção +18; Compreensão, Enxame de Pestes e Visão Mística CD 25 Int; fala e tem percepção às cegas médio).",
+    },
+    "O Monóculo da Verdade": {
+        "tipo": "Artefato",
+        "subtipo": "Acessório",
+        "fonte": "Heróis de Arton",
+        "descricao": "Fornece +10 PM (apenas após um dia de uso) e +10 em Iniciativa, Intuição e Percepção. Além disso, o usuário pode lançar Orientação e Visão da Verdade e aplicar aprimoramentos como se tivesse acesso aos mesmos círculos de magia de um clérigo de seu nível.",
+    },
+    "Slash Calliber": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Heróis de Arton",
+        "descricao": "Espada longa certeira cruel elétrica formidável. Permite lançar Relâmpago (se já puder lançar essa magia, o custo diminui em –1 PM). Arma inteligente (nível 20; Ego 31, Int 1, Sab –1, Car 5, 25 PM; Enganação +21, Intimidação +21, Intuição +18, Percepção +18; Compreensão e Relâmpago CD 25 Car; fala e tem visão no escuro).",
+    },
+    "A Vingança de Khinlanas": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Heróis de Arton",
+        "descricao": "Arco longo atroz preciso pungente magnífico. Se o portador for elfo e/ou devoto de Glórienn, recebe bônus adicional cumulativo de +1 em testes de ataque e rolagens de dano (+2 se for ambos). Além disso, soma seu Carisma às rolagens de dano.",
+    },
+    "Wakizashi da Morte": {
+        "tipo": "Artefato",
+        "subtipo": "Arma",
+        "fonte": "Heróis de Arton",
+        "descricao": "Espada curta formidável. Qualquer criatura inteligente (Int –3 ou maior) que veja seu reflexo na lâmina enxerga o momento da própria morte e recebe +2 na Defesa e em testes de resistência. Quando o evento profetizado se aproxima, passa a sofrer –10 na Defesa e em testes de resistência, e qualquer ataque que a acerte é um crítico automático (para mortes fora de combate, os efeitos são adaptados, como +5 em Fortitude contra doença seguida de falha automática no encontro fatal).",
+    },
 }
+

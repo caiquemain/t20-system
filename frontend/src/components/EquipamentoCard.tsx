@@ -102,6 +102,7 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
     const armas = dadosEquipamentos?.armas || {};
     const armaduras = dadosEquipamentos?.armaduras || {};
     const gerais = dadosEquipamentos?.gerais || {};
+    const artefatos = dadosEquipamentos?.artefatos || {};
     const catalogoMelhorias = dadosEquipamentos?.melhorias || {};
     const catalogoMateriais = dadosEquipamentos?.materiais_especiais || {};
     const precoMelhorias = dadosEquipamentos?.preco_melhorias || {};
@@ -753,12 +754,32 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
                                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#444'; }}
                                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'transparent'; }}
                                 >
-                                    <T20Icon name={iconName} size={15} color="#bbb" />
+                                    <T20Icon name={artefatos[item.nome] ? 'efeito' : iconName} size={15} color={artefatos[item.nome] ? '#ce93d8' : '#bbb'} />
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                                            <strong style={{ fontSize: '0.86rem', color: '#eee' }}>
+                                            <strong style={{ fontSize: '0.86rem', color: artefatos[item.nome] ? '#f3e5f5' : '#eee' }}>
                                                 {item.nome}{item.qtd > 1 ? ` ×${item.qtd}` : ''}
                                             </strong>
+                                            {artefatos[item.nome] && (
+                                                <span
+                                                    onMouseEnter={(e) => {
+                                                        const art = artefatos[item.nome];
+                                                        mostrarTooltipChip(
+                                                            e,
+                                                            item.nome,
+                                                            [
+                                                                `${art.subtipo || 'Artefato'} · ${art.fonte || 'T20 JdA'}`,
+                                                                art.descricao || item.descricao || '',
+                                                            ],
+                                                            '#ce93d8',
+                                                        );
+                                                    }}
+                                                    onMouseLeave={() => setTt(null)}
+                                                    style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.28)', border: '1px solid #ce93d8', color: '#f3e5f5', cursor: 'help' }}
+                                                >
+                                                    Artefato
+                                                </span>
+                                            )}
                                             {item.equipado && (
                                                 <span style={{ fontSize: '0.64rem', padding: '1px 5px', borderRadius: 3, background: badge.cor, color: 'white' }}>
                                                     {badge.label}
@@ -925,10 +946,30 @@ export const EquipamentoCard: React.FC<EquipamentoCardProps> = ({
 
                                     return (
                                         <div key={i} style={{ background: '#242428', border: '1px solid #35353a', padding: '10px 12px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 10 }}>
-                                            <T20Icon name={iconName} size={18} color="#ccc" />
+                                            <T20Icon name={artefatos[item.nome] ? 'efeito' : iconName} size={18} color={artefatos[item.nome] ? '#ce93d8' : '#ccc'} />
                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                                    <strong style={{ fontSize: '0.93rem' }}>{item.nome}</strong>
+                                                    <strong style={{ fontSize: '0.93rem', color: artefatos[item.nome] ? '#f3e5f5' : undefined }}>{item.nome}</strong>
+                                                    {artefatos[item.nome] && (
+                                                        <span
+                                                            onMouseEnter={(e) => {
+                                                                const art = artefatos[item.nome];
+                                                                mostrarTooltipChip(
+                                                                    e,
+                                                                    item.nome,
+                                                                    [
+                                                                        `${art.subtipo || 'Artefato'} · ${art.fonte || 'T20 JdA'}`,
+                                                                        art.descricao || item.descricao || '',
+                                                                    ],
+                                                                    '#ce93d8',
+                                                                );
+                                                            }}
+                                                            onMouseLeave={() => setTt(null)}
+                                                            style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: 'rgba(156, 39, 176, 0.28)', border: '1px solid #ce93d8', color: '#f3e5f5', cursor: 'help' }}
+                                                        >
+                                                            Artefato · {artefatos[item.nome].fonte}
+                                                        </span>
+                                                    )}
                                                     <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 3, background: badge.cor, color: 'white' }}>
                                                         {badge.label}
                                                     </span>

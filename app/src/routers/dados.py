@@ -208,6 +208,7 @@ async def get_equipamentos():
     from src.dados_equipamentos_herois import DADOS_ITENS_MAGICOS_HEROIS
     from src.dados_equipamentos_deuses import DADOS_ITENS_LITURGICOS_DEUSES
     from src.dados_recompensas import (
+        ARTEFATOS,
         ENCANTOS_ARMADURAS_ESCUDOS,
         ENCANTOS_ARMAS,
         PRECO_ENCANTOS,
@@ -323,12 +324,23 @@ async def get_equipamentos():
         "gerais": DADOS_GERAIS,
         "itens_magicos_herois": DADOS_ITENS_MAGICOS_HEROIS,
         "itens_liturgicos_deuses": DADOS_ITENS_LITURGICOS_DEUSES,
+        "artefatos": ARTEFATOS,
         "melhorias": _norm_melhorias(DADOS_MELHORIAS),
         "materiais_especiais": DADOS_MATERIAIS_ESPECIAIS,
         "preco_melhorias": PRECO_MELHORIAS,
         "encantos": encantos_unificados,
         "preco_encantos": PRECO_ENCANTOS,
         "dinheiro_inicial": DINHEIRO_INICIAL_POR_NIVEL,
+    }
+
+
+@router.get("/dados/artefatos", tags=["Dados Estáticos"])
+def get_dados_artefatos():
+    """Catálogo oficial de Artefatos (T20 JdA, Ameaças, Deuses e Heróis de Arton — 20 artefatos)."""
+    from src.dados_recompensas import ARTEFATOS
+    return {
+        "total": len(ARTEFATOS),
+        "artefatos": ARTEFATOS,
     }
 
 
@@ -369,8 +381,9 @@ def get_dados_distincoes():
 
 @router.get("/dados/itens-magicos-herois", tags=["Dados Estáticos"])
 def get_itens_magicos_herois():
-    """Encantos, Itens Mágicos Específicos, Itens Inteligentes e Amaldiçoados — Heróis de Arton (Cap. 3)."""
+    """Encantos, Itens Mágicos Específicos, Artefatos, Itens Inteligentes e Amaldiçoados — Heróis de Arton (Cap. 3)."""
     from src.dados_equipamentos_herois import DADOS_ITENS_MAGICOS_HEROIS
+    from src.dados_recompensas import ARTEFATOS
     from src.dados_itens_magicos_herois import (
         DADOS_ENCANTOS_ACESSORIOS_HEROIS,
         DADOS_ENCANTOS_ARMADURAS_HEROIS,
@@ -387,6 +400,7 @@ def get_itens_magicos_herois():
             "acessorios": DADOS_ENCANTOS_ACESSORIOS_HEROIS,
         },
         "itens_especificos": DADOS_ITENS_MAGICOS_HEROIS,
+        "artefatos": {k: v for k, v in ARTEFATOS.items() if v.get("fonte") == "Heróis de Arton"},
         "itens_inteligentes": REGRAS_ITENS_INTELIGENTES_HEROIS,
         "itens_amaldicoados": REGRAS_ITENS_AMALDICOADOS_HEROIS,
     }

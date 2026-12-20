@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.16.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 2: Catálogo Completo de 20 Artefatos Oficiais',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: '6 Artefatos Divinos de Deuses de Arton 1.1',
+                detalhe: 'Adicionados A Armadura Risonha, O Cálice dos Deuses, Holy Avenger, Rhumnam (a Espada-Pistola), A Toga do Reitor e A Coroa da União Púrpura ao catálogo oficial.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '8 Artefatos de Heróis de Arton v1.1 + 2 de Ameaças de Arton',
+                detalhe: 'Adicionados A Armadura de Crânio Negro, O Escudo Impérvio, O Kailash, Lorde Enxame, O Monóculo da Verdade, Slash Calliber, A Vingança de Khinlanas e Wakizashi da Morte, além de consolidar Amuleto do Abutre e Rompedor da Realidade (total: 20 artefatos).',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'API /dados/artefatos e integração no Mercado & Inventário',
+                detalhe: 'Novo endpoint /dados/artefatos, categoria "Artefatos" no Mercado (adição sem custo em T$ e bloqueio de venda) respeitando os suplementos ativos, e badge/tooltip dedicado no inventário.',
+            },
+        ],
+    },
+    {
         versao: 'v2.15.0',
         data: '20/12/2026',
         destaque: 'Pente-Fino Lote 1: Raças de Heróis, 60/60 Deuses Menores & Devoção Oficial',
