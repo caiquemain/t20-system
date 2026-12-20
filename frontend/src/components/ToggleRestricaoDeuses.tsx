@@ -84,6 +84,25 @@ export function obterDeusHerancaSuraggel(ficha?: {
     return DEUS_POR_HERANCA_SURAGGEL[hid] || null;
 }
 
+/** Raças livres para escolher qualquer divindade (Deuses de Arton 1.1, p. 32). */
+const RACAS_DEVOCAO_LIVRE = new Set(['humano', 'meioelfo', 'meioorc', 'minauro', 'finntroll']);
+
+export function racaTemDevocaoLivre(raca: string): boolean {
+    const r = norm(raca);
+    if (!r) return false;
+    return RACAS_DEVOCAO_LIVRE.has(r) || r.startsWith('moreau');
+}
+
+/** Retorna o nome do deus maior escolhido na Linhagem Abençoada do Feiticeiro (ou null). */
+export function obterDeusLinhagemAbencoada(ficha?: {
+    habilidades?: Array<{ nome?: string; escolhas_aplicadas?: Record<string, any> }>;
+} | null): string | null {
+    if (!ficha?.habilidades) return null;
+    const hab = ficha.habilidades.find(h => norm(h?.nome || '') === 'linhagemabencoada');
+    const deus = (hab?.escolhas_aplicadas?.deus_linhagem || '').toString().trim();
+    return deus || null;
+}
+
 /** Verifica se a divindade (Maior ou Menor) aceita a raça/classe conforme T20 + Guia de Deuses Menores + Deuses de Arton. */
 export function deusPermitidoParaPersonagem(
     nomeDeus: string,
@@ -92,13 +111,12 @@ export function deusPermitidoParaPersonagem(
     classe: string,
     deusesLivres: boolean,
     deusHerancaPlanar?: string | null,
+    deusLinhagemAbencoada?: string | null,
 ): boolean {
     if (!dados) return false;
     if (deusHerancaPlanar && norm(nomeDeus) === norm(deusHerancaPlanar)) return true;
-    if (deusesLivres || raca === 'Humano' || classe === 'Clérigo') return true;
-    const ehMenor = Boolean(dados.eh_deus_menor || dados.fonte === FONTE_DEUSES_MENORES);
-    // Guia de Deuses Menores (p. 4): todos os deuses menores podem ter clérigos e frades.
-    if (ehMenor && classe === 'Frade') return true;
+    if (deusLinhagemAbencoada && norm(nomeDeus) === norm(deusLinhagemAbencoada)) return true;
+    if (deusesLivres || racaTemDevocaoLivre(raca) || classe === 'Clérigo' || classe === 'Frade') return true;
     const permitidos: string[] = dados.devotos || [];
     for (const p of permitidos) {
         const pl = (p || '').trim().toLowerCase();

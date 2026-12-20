@@ -143,6 +143,7 @@ DADOS_RACAS = {
 
     # -- Heróis de Arton (p. 8–15) ---
     "Duende": {
+        "fonte": "Heróis de Arton",
         "attrs": {},
         "escolhas": 0,
         "tamanho": TamanhoEnum.MEDIO,
@@ -157,6 +158,7 @@ DADOS_RACAS = {
         ]
     },
     "Eiradaan": {
+        "fonte": "Heróis de Arton",
         "attrs": {"sab": 2, "car": 1, "for": -1},
         "escolhas": 0,
         "tamanho": TamanhoEnum.MEDIO,
@@ -171,6 +173,7 @@ DADOS_RACAS = {
         ]
     },
     "Galokk": {
+        "fonte": "Heróis de Arton",
         "attrs": {"for": 1, "con": 1, "car": -1},
         "escolhas": 1,
         "tamanho": TamanhoEnum.GRANDE,
@@ -179,6 +182,7 @@ DADOS_RACAS = {
         "habilidades": ["Forca_Titas_Galokk", "Meio_Gigante_Galokk", "Infancia_Pequenos_Galokk"]
     },
     "Meio-Elfo": {
+        "fonte": "Heróis de Arton",
         "attrs": {"int": 1},
         "escolhas": 2,
         "escolhas_exceto": ["con"],
@@ -192,6 +196,7 @@ DADOS_RACAS = {
         ]
     },
     "Sátiro": {
+        "fonte": "Heróis de Arton",
         "attrs": {"car": 2, "des": 1, "sab": -1},
         "escolhas": 0,
         "tamanho": TamanhoEnum.MEDIO,

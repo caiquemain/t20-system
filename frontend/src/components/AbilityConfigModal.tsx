@@ -41,6 +41,8 @@ interface AbilityConfigModalProps {
     setLinhagemEmEdicao: (v: string) => void;
     tipoDanoEmEdicao: string;
     setTipoDanoEmEdicao: (v: string) => void;
+    deusLinhagemEmEdicao?: string;
+    setDeusLinhagemEmEdicao?: (v: string) => void;
     setPoderesEscolhasEmEdicao: React.Dispatch<React.SetStateAction<Record<string, Record<string, any>>>>;
     abrirSeletor: (tipo: string, titulo: string, listaRestrita?: string[], categoriaFixa?: string, onConfirm?: (val: string) => void, itensBloqueados?: string[]) => void;
 }
@@ -54,7 +56,8 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
     devocaoEmEdicao = [], setDevocaoEmEdicao, fundamentalistaEmEdicao = false, setFundamentalistaEmEdicao,
     abrirSeletor,
     poderesEscolhasEmEdicao = {}, setPoderesEscolhasEmEdicao,
-    linhagemEmEdicao, setLinhagemEmEdicao, tipoDanoEmEdicao, setTipoDanoEmEdicao
+    linhagemEmEdicao, setLinhagemEmEdicao, tipoDanoEmEdicao, setTipoDanoEmEdicao,
+    deusLinhagemEmEdicao = "", setDeusLinhagemEmEdicao
 }) => {
     useEscapeKey(isOpen, onClose);
     useEffect(() => {
@@ -236,9 +239,31 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
                          ))}
                      </div>
                      {linhagemEmEdicao === "Abençoada" && (
-                         <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: '#f3d5ff' }}>
-                             <strong>Deuses de Arton:</strong> Escolha um deus maior (Básica: +1 magia divina de 1º círculo e 1 poder concedido no 2º nv sem precisar ser devoto; Aprimorada: –1 PM em magias divinas de círculo ≤ Sab e 2º–3º círculos; Superior: +1 Sab e 4º–5º círculos).
-                         </p>
+                         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                             <p style={{ margin: 0, fontSize: '0.78rem', color: '#f3d5ff' }}>
+                                 <strong>Deuses de Arton (pp. 32–33):</strong> Escolha um deus maior (libera devoção automaticamente a ele). Básica: +1 magia divina de 1º círculo e 1 poder concedido no 2º nv sem precisar ser devoto; Aprimorada: –1 PM em magias divinas de círculo ≤ Sab e 2º–3º círculos; Superior: +1 Sab e 4º–5º círculos.
+                             </p>
+                             {setDeusLinhagemEmEdicao && (
+                                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                                     <label style={{ fontSize: '0.8rem', color: '#aaa', whiteSpace: 'nowrap' }}>Deus Maior:</label>
+                                     <select
+                                         className="input-dark"
+                                         value={deusLinhagemEmEdicao}
+                                         onChange={e => setDeusLinhagemEmEdicao(e.target.value)}
+                                         style={{ flex: 1 }}
+                                     >
+                                         <option value="">Selecionar Deus Maior...</option>
+                                         {Object.entries(dadosDeuses || {})
+                                             .filter(([, info]: [string, any]) => !info?.eh_deus_menor && info?.fonte !== 'Guia de Deuses Menores')
+                                             .map(([nome]) => nome)
+                                             .sort()
+                                             .map(nome => (
+                                                 <option key={nome} value={nome}>{nome}</option>
+                                             ))}
+                                     </select>
+                                 </div>
+                             )}
+                         </div>
                      )}
                      {linhagemEmEdicao === "Dracônica" && (
                          <div style={{ marginTop: 10, display: 'flex', gap: 10, alignItems: 'center' }}>

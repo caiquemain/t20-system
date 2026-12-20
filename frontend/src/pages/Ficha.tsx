@@ -1,5 +1,5 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel } from '../components/ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel, obterDeusLinhagemAbencoada } from '../components/ToggleRestricaoDeuses';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
@@ -88,7 +88,7 @@ function Ficha() {
         subclasseEmEdicao, setSubclasseEmEdicao,
         devocaoEmEdicao, setDevocaoEmEdicao,
         fundamentalistaEmEdicao, setFundamentalistaEmEdicao,
-        linhagemEmEdicao, setLinhagemEmEdicao, tipoDanoEmEdicao, setTipoDanoEmEdicao, poderesEscolhasEmEdicao, setPoderesEscolhasEmEdicao,
+        linhagemEmEdicao, setLinhagemEmEdicao, tipoDanoEmEdicao, setTipoDanoEmEdicao, deusLinhagemEmEdicao, setDeusLinhagemEmEdicao, poderesEscolhasEmEdicao, setPoderesEscolhasEmEdicao,
         dadosEscolhas,
         updateFicha, handleAtributoBaseChange, montarHabilidadesParaPanel, handleSaveEscolhas
     } = useFicha(id);
@@ -545,12 +545,13 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         updateFicha({ suplementos_ativos: ativo ? [...semFlag, FONTE_DEUSES_MENORES] : semFlag }, true);
     };
     const deusHerancaPlanar = obterDeusHerancaSuraggel(ficha);
+    const deusLinhagemAbencoada = obterDeusLinhagemAbencoada(ficha);
     const getDeusesPermitidos = () => {
         if (!ficha) return [];
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome || '';
         return listaDeuses.filter(nomeDeus =>
-            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar)
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar, deusLinhagemAbencoada)
         );
     };
     const deusesDisponiveis = getDeusesPermitidos();
@@ -656,6 +657,8 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
              setPoderesEscolhasEmEdicao={setPoderesEscolhasEmEdicao}
              linhagemEmEdicao={linhagemEmEdicao}
              setLinhagemEmEdicao={setLinhagemEmEdicao}
+             deusLinhagemEmEdicao={deusLinhagemEmEdicao}
+             setDeusLinhagemEmEdicao={setDeusLinhagemEmEdicao}
              tipoDanoEmEdicao={tipoDanoEmEdicao}
              setTipoDanoEmEdicao={setTipoDanoEmEdicao}
                 abrirSeletor={abrirSeletor}
@@ -1521,11 +1524,15 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         const info = (dadosDeuses as any)?.[d];
                         const resumoBase = formatarResumoDeus(info);
                         const liberadoHeranca = Boolean(deusHerancaPlanar && d.toLowerCase() === deusHerancaPlanar.toLowerCase());
+                        const liberadoLinhagem = Boolean(deusLinhagemAbencoada && d.toLowerCase() === deusLinhagemAbencoada.toLowerCase());
+                        const tagsLiberacao: string[] = [];
+                        if (liberadoHeranca) tagsLiberacao.push('Liberado pela Herança Planar');
+                        if (liberadoLinhagem) tagsLiberacao.push('Liberado pela Linhagem Abençoada');
                         return {
                             nome: d,
                             icone: 'deus',
-                            bonus: liberadoHeranca
-                                ? `${resumoBase ? `${resumoBase} • ` : ''}Liberado pela Herança Planar`
+                            bonus: tagsLiberacao.length > 0
+                                ? `${resumoBase ? `${resumoBase} • ` : ''}${tagsLiberacao.join(' • ')}`
                                 : resumoBase,
                             descricao: info?.crencas || info?.descricao,
                             tooltip: formatarTooltipDeus(d, info),
