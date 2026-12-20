@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel } from '../../ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel, obterDeusLinhagemAbencoada } from '../../ToggleRestricaoDeuses';
 import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
@@ -43,11 +43,12 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     };
 
     const deusHerancaPlanar = obterDeusHerancaSuraggel({ ...ficha, suplementos_ativos: suplementosAtivos });
+    const deusLinhagemAbencoada = obterDeusLinhagemAbencoada(ficha);
     const getDeusesPermitidos = () => {
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome || '';
         const base = listaDeuses.filter(nomeDeus =>
-            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar)
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar, deusLinhagemAbencoada)
         );
         return base.filter(d => entidadePermitidaPorSuplementos(dadosDeuses[d]?.fonte, suplementosAtivos));
     };
@@ -324,6 +325,9 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         const tags: string[] = [];
                         if (deusHerancaPlanar && d.toLowerCase() === deusHerancaPlanar.toLowerCase()) {
                             tags.push('Liberado pela Herança Planar');
+                        }
+                        if (deusLinhagemAbencoada && d.toLowerCase() === deusLinhagemAbencoada.toLowerCase()) {
+                            tags.push('Liberado pela Linhagem Abençoada');
                         }
                         if (info?.titulo) tags.push(info.titulo);
                         if (info?.energia) tags.push(`Energia: ${info.energia}`);

@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.15.0',
+        data: '20/12/2026',
+        destaque: 'Pente-Fino Lote 1: Raças de Heróis, 60/60 Deuses Menores & Devoção Oficial',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Filtro de livro corrigido para as 5 raças de Heróis de Arton',
+                detalhe: 'Duende, Eiradaan, Galokk, Meio-Elfo e Sátiro agora possuem fonte oficial "Heróis de Arton" e respeitam corretamente a ativação/desativação do suplemento.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '60/60 Poderes Concedidos no Guia de Deuses Menores v1.1',
+                detalhe: 'Adicionados e limpos os 6 poderes que faltavam: Poder da Amizade (Artaphan), Selo Impedidor (Dahriol), Alcançar os Céus (Hydora), Sombras Venenosas (Mzzileyn), Ego (Sckhar) e Véu de Toris (Toris), além de padronizar Conjurar Cristal e Domínio do Medo.',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Exceções oficiais de devoção (Deuses de Arton 1.1, p. 32)',
+                detalhe: 'Humano, Meio-Elfo, Meio-Orc, Minauro, Moreau e Finntroll agora são livres para qualquer divindade; Clérigo e Frade são livres para Deuses Maiores e Menores; Feiticeiro de Linhagem Abençoada agora escolhe seu Deus Maior e tem devoção liberada automaticamente.',
+            },
+        ],
+    },
+    {
         versao: 'v2.14.1',
         data: '20/12/2026',
         destaque: 'Correções no Golem & Golem Desperto (Origem, Chassi & Fonte de Energia)',

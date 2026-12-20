@@ -21,6 +21,6 @@ def test_fonte_do_livro_nas_racas_canonicas():
         assert DADOS_RACAS[raca].get("fonte") == "T20 JdA", raca
 
 
-def test_racas_de_teste_sem_fonte():
-    assert "fonte" not in DADOS_RACAS["Duende"]
-    assert "fonte" not in DADOS_RACAS["Sátiro"]
+def test_racas_de_herois_com_fonte():
+    assert DADOS_RACAS["Duende"].get("fonte") == "Heróis de Arton"
+    assert DADOS_RACAS["Sátiro"].get("fonte") == "Heróis de Arton"

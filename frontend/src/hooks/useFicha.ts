@@ -69,6 +69,7 @@ export const useFicha = (id: string | undefined) => {
     const [poderesEscolhasEmEdicao, setPoderesEscolhasEmEdicao] = useState<Record<string, Record<string, any>>>({});
     const [linhagemEmEdicao, setLinhagemEmEdicao] = useState<string>("");
     const [tipoDanoEmEdicao, setTipoDanoEmEdicao] = useState<string>("");
+    const [deusLinhagemEmEdicao, setDeusLinhagemEmEdicao] = useState<string>("");
 
     const fichaRef = useRef<Personagem | null>(null);
     const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -246,6 +247,7 @@ export const useFicha = (id: string | undefined) => {
         const linhagemHab = ficha.habilidades.find(h => (h.nome || "").startsWith("Linhagem"));
         setLinhagemEmEdicao(linhagemHab ? linhagemHab.nome.replace("Linhagem ", "") : "");
         setTipoDanoEmEdicao(linhagemHab?.escolhas_aplicadas?.tipo_dano || "");
+        setDeusLinhagemEmEdicao(linhagemHab?.escolhas_aplicadas?.deus_linhagem || "");
         const deus = ficha.cabecalho.deus;
         const infoDeus = dadosDeuses[deus];
         setFundamentalistaEmEdicao(Boolean(ficha.cabecalho.fundamentalista));
@@ -392,7 +394,11 @@ export const useFicha = (id: string | undefined) => {
                 tipo: "Habilidade de Classe",
                 descricao: `Linhagem sobrenatural do feiticeiro (${linhagemEmEdicao}).`,
                 fonte: "Feiticeiro",
-                escolhas_aplicadas: linhagemEmEdicao === "Dracônica" && tipoDanoEmEdicao ? { tipo_dano: tipoDanoEmEdicao } : {}
+                escolhas_aplicadas: linhagemEmEdicao === "Dracônica" && tipoDanoEmEdicao
+                    ? { tipo_dano: tipoDanoEmEdicao }
+                    : linhagemEmEdicao === "Abençoada" && deusLinhagemEmEdicao
+                        ? { deus_linhagem: deusLinhagemEmEdicao }
+                        : {}
             } as Habilidade);
         }
         habilidadesFinais.push(...novosPoderesClasse);
@@ -455,6 +461,8 @@ export const useFicha = (id: string | undefined) => {
     setLinhagemEmEdicao,
     tipoDanoEmEdicao,
     setTipoDanoEmEdicao,
+    deusLinhagemEmEdicao,
+    setDeusLinhagemEmEdicao,
     updateFicha, handleAtributoBaseChange, montarHabilidadesParaPanel, handleSaveEscolhas,
     };
 };
