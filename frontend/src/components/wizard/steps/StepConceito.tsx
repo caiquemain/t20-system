@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem } from '../../ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel } from '../../ToggleRestricaoDeuses';
 import { SelectionModal } from '../SelectionModal';
 import { T20Icon } from '../../T20Icon';
 import { formatarTooltipDeus } from '../../../utils/deusTooltip';
 import { formatarTooltipOrigem } from '../../../utils/origemTooltip';
 import { SeletorSuplementos } from '../../SeletorSuplementos';
 import { GolemConfigModal } from '../../GolemConfigModal';
+import { SuraggelConfigModal } from '../../SuraggelConfigModal';
 import {
     TODOS_SUPLEMENTOS_IDS,
     entidadePermitidaPorSuplementos,
@@ -19,6 +20,10 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     const [golemModal, setGolemModal] = useState<{ aberto: boolean; passo: 'versao' | 'configurar' }>({
         aberto: false,
         passo: 'versao',
+    });
+    const [suraggelModal, setSuraggelModal] = useState<{ aberto: boolean; raca: string }>({
+        aberto: false,
+        raca: 'Suraggel (Aggelus)',
     });
 
     const suplementosAtivos = (ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0)
@@ -37,11 +42,12 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
         updateFicha({ suplementos_ativos: ativo ? [...semFlag, FONTE_DEUSES_MENORES] : semFlag }, true);
     };
 
+    const deusHerancaPlanar = obterDeusHerancaSuraggel({ ...ficha, suplementos_ativos: suplementosAtivos });
     const getDeusesPermitidos = () => {
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome || '';
         const base = listaDeuses.filter(nomeDeus =>
-            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres)
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar)
         );
         return base.filter(d => entidadePermitidaPorSuplementos(dadosDeuses[d]?.fonte, suplementosAtivos));
     };
@@ -49,7 +55,9 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
     const racaLower = (ficha.cabecalho.raca || '').toLowerCase();
     const ehGolem = racaLower === 'golem' || racaLower === 'golem desperto' || racaLower === 'mashin';
     const ehGolemDesperto = racaLower === 'golem desperto';
+    const ehSuraggel = ficha.cabecalho.raca === 'Suraggel (Aggelus)' || ficha.cabecalho.raca === 'Suraggel (Sulfure)';
     const temAmeacasAtivo = suplementosAtivos.includes('Ameaças de Arton');
+    const temDeusesAtivo = suplementosAtivos.includes('Deuses de Arton');
 
     const CardSelecao = ({ rotulo, valor, placeholder, onOpen, cor, desabilitado }: any) => (
         <div
@@ -132,6 +140,40 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         <span style={{ color: '#ffd700' }}>Editar</span>
                     </button>
                 )}
+                {ehSuraggel && temDeusesAtivo && (
+                    <button
+                        type="button"
+                        onClick={() => setSuraggelModal({ aberto: true, raca: ficha.cabecalho.raca })}
+                        style={{
+                            padding: '10px 14px',
+                            borderRadius: 8,
+                            background: 'rgba(123, 31, 162, 0.16)',
+                            border: '1px solid rgba(206, 147, 216, 0.5)',
+                            color: '#f3e5f5',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: '0.86rem',
+                            fontWeight: 600,
+                        }}
+                    >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                            <T20Icon name="raca" size={14} color="#ce93d8" />
+                            Configurar Herança Planar
+                            {ficha.suraggel_config?.heranca && ficha.suraggel_config.heranca !== 'classica' ? (
+                                <span style={{ color: '#ffd700', fontWeight: 700 }}>
+                                    ({ficha.suraggel_config.heranca.replace(/_/g, ' ')})
+                                </span>
+                            ) : (
+                                <span style={{ color: '#b8c0dc', fontWeight: 500 }}>
+                                    (Clássica)
+                                </span>
+                            )}
+                        </span>
+                        <span style={{ color: '#ffd700' }}>Editar</span>
+                    </button>
+                )}
                 <CardSelecao
                     rotulo="ORIGEM"
                     valor={ehGolem ? 'Sem origem (Golem)' : ficha.cabecalho.origem}
@@ -163,6 +205,9 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         const tags = Object.entries(meta.attrs || {}).map(([k, v]: any) => `${k} ${v > 0 ? '+' + v : v}`);
                         if (meta.escolhas) tags.push(`+1 em ${meta.escolhas} livre(s)`);
                         if (r === 'Golem' && temAmeacasAtivo) tags.push('2 versões: JdA / Desperto');
+                        if ((r === 'Suraggel (Aggelus)' || r === 'Suraggel (Sulfure)') && temDeusesAtivo) {
+                            tags.push('22 Heranças Planares');
+                        }
                         return {
                             nome: r,
                             descricao: meta.descricao,
@@ -178,7 +223,12 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                         setGolemModal({ aberto: true, passo: 'versao' });
                         return;
                     }
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                    if ((nome === 'Suraggel (Aggelus)' || nome === 'Suraggel (Sulfure)') && temDeusesAtivo) {
+                        setModal(null);
+                        setSuraggelModal({ aberto: true, raca: nome });
+                        return;
+                    }
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: nome }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
                 }}
             />
             <GolemConfigModal
@@ -188,11 +238,22 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                }}
+            />
+            <SuraggelConfigModal
+                aberto={suraggelModal.aberto}
+                raca={suraggelModal.raca}
+                configInicial={ficha.cabecalho.raca === suraggelModal.raca ? ficha.suraggel_config : null}
+                onFechar={() => setSuraggelModal(prev => ({ ...prev, aberto: false }))}
+                onConfirmar={cfg => {
+                    const racaFinal = suraggelModal.raca;
+                    setSuraggelModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: cfg }, true);
                 }}
             />
             <SelectionModal
@@ -244,6 +305,9 @@ export function StepConceito({ ficha, updateFicha, listaRacas, listaOrigens, lis
                     ...getDeusesPermitidos().map(d => {
                         const info = dadosDeuses[d];
                         const tags: string[] = [];
+                        if (deusHerancaPlanar && d.toLowerCase() === deusHerancaPlanar.toLowerCase()) {
+                            tags.push('Liberado pela Herança Planar');
+                        }
                         if (info?.titulo) tags.push(info.titulo);
                         if (info?.energia) tags.push(`Energia: ${info.energia}`);
                         tags.push(`Arma: ${info?.arma || 'Nenhuma'}`);

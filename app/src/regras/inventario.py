@@ -486,6 +486,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             bonus_atq_item += ba_arma
             atq_fontes.append(f"Bônus na arma: {ba_arma:+d}")
 
+        # Bônus geral em ataques com armas (ex.: Herança de Werra +1)
+        for _h_ba in (ficha.habilidades or []):
+            _v_ba = int((_h_ba.efeitos or {}).get("bonus_ataque_armas") or 0)
+            if _v_ba:
+                bonus_atq_item += _v_ba
+                atq_fontes.append(f"{_h_ba.nome}: {_v_ba:+d}")
+
         mels_item = list(getattr(item, "melhorias", None) or [])
         mels_set = set(mels_item)
         mat_item = (getattr(item, "material_especial", None) or "").strip()

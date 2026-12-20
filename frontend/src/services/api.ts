@@ -60,6 +60,7 @@ export const fetchDadosPoderesConcedidos = () => api.get('/dados/poderes-concedi
 export const fetchDadosHabilidadesRaciais = () => api.get('/dados/habilidades-raciais');
 export const fetchDadosEquipamentos = () => api.get('/dados/equipamentos');
 export const fetchDadosGolemDesperto = () => api.get('/dados/golem-desperto');
+export const fetchDadosSuraggelVariantes = () => api.get('/dados/suraggel-variantes');
 
 // --- PERSONAGEM (MongoDB local OU localStorage + motor stateless) ---
 export const fetchPersonagens = async () => {

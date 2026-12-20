@@ -45,15 +45,56 @@ function casaDevoto(permitidoRaw: string, alvo: string): boolean {
     return false;
 }
 
-/** Verifica se a divindade (Maior ou Menor) aceita a raça/classe conforme T20 + Guia de Deuses Menores. */
+/** Mapa rápido: id da Herança Planar de Suraggel → nome oficial da divindade no Panteão (Deuses de Arton, p. 32). */
+export const DEUS_POR_HERANCA_SURAGGEL: Record<string, string> = {
+    al_gazara: 'Nimb',
+    arboria: 'Allihanna',
+    chacina: 'Megalokk',
+    deathok: 'Thwor',
+    drashantyr: 'Kallyadranoch',
+    magika: 'Wynna',
+    odisseia: 'Valkaria',
+    ordine: 'Khalmyr',
+    pelagia: 'Oceano',
+    pyra: 'Thyatis',
+    ramknal: 'Hyninn',
+    serena: 'Marah',
+    solaris: 'Azgher',
+    sombria: 'Tenebra',
+    sora: 'Lin-Wu',
+    terapolis: 'Tanna-Toh',
+    venomia: 'Sszzaas',
+    vitalia: 'Lena',
+    werra: 'Arsenal',
+};
+
+/** Retorna o nome do deus desbloqueado pela Herança Planar de Suraggel ativa na ficha (ou null). */
+export function obterDeusHerancaSuraggel(ficha?: {
+    cabecalho?: { raca?: string };
+    suplementos_ativos?: string[];
+    suraggel_config?: { heranca?: string } | null;
+} | null): string | null {
+    if (!ficha) return null;
+    const raca = (ficha.cabecalho?.raca || '').trim();
+    if (raca !== 'Suraggel (Aggelus)' && raca !== 'Suraggel (Sulfure)') return null;
+    const sups = ficha.suplementos_ativos || [];
+    if (sups.length > 0 && !sups.includes('Deuses de Arton')) return null;
+    const hid = (ficha.suraggel_config?.heranca || '').trim().toLowerCase();
+    if (!hid || hid === 'classica') return null;
+    return DEUS_POR_HERANCA_SURAGGEL[hid] || null;
+}
+
+/** Verifica se a divindade (Maior ou Menor) aceita a raça/classe conforme T20 + Guia de Deuses Menores + Deuses de Arton. */
 export function deusPermitidoParaPersonagem(
     nomeDeus: string,
     dados: any,
     raca: string,
     classe: string,
     deusesLivres: boolean,
+    deusHerancaPlanar?: string | null,
 ): boolean {
     if (!dados) return false;
+    if (deusHerancaPlanar && norm(nomeDeus) === norm(deusHerancaPlanar)) return true;
     if (deusesLivres || raca === 'Humano' || classe === 'Clérigo') return true;
     const ehMenor = Boolean(dados.eh_deus_menor || dados.fonte === FONTE_DEUSES_MENORES);
     // Guia de Deuses Menores (p. 4): todos os deuses menores podem ter clérigos e frades.

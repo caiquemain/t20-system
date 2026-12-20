@@ -444,3 +444,10 @@ def get_dados_golem_desperto():
     """Catálogo oficial do Golem Desperto: 9 Chassis (incl. Mashin), 4 Fontes de Energia e 3 Tamanhos."""
     from src.dados_golem_desperto import obter_catalogo_golem_desperto
     return obter_catalogo_golem_desperto()
+
+
+@router.get("/dados/suraggel-variantes", tags=["Dados Estáticos"])
+def get_dados_suraggel_variantes():
+    """Catálogo oficial das 22 Heranças Planares de Suraggel (Deuses de Arton 1.1, pp. 32, 36–37)."""
+    from src.dados_suraggel_variantes import obter_catalogo_suraggel_variantes
+    return obter_catalogo_suraggel_variantes()

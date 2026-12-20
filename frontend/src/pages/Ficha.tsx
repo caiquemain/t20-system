@@ -1,5 +1,5 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem } from '../components/ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel } from '../components/ToggleRestricaoDeuses';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
@@ -40,6 +40,7 @@ import { MelhorAmigoPanel } from '../components/suplementos/MelhorAmigoPanel';
 import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisPanel';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
 import { GolemConfigModal } from '../components/GolemConfigModal';
+import { SuraggelConfigModal } from '../components/SuraggelConfigModal';
 import { Roll20InstallModal } from '../components/Roll20InstallModal';
 import { useRoll20Bridge } from '../utils/roll20Bridge';
 
@@ -99,6 +100,10 @@ function Ficha() {
     const [golemModal, setGolemModal] = useState<{ aberto: boolean; passo: 'versao' | 'configurar' }>({
         aberto: false,
         passo: 'versao',
+    });
+    const [suraggelModal, setSuraggelModal] = useState<{ aberto: boolean; raca: string }>({
+        aberto: false,
+        raca: 'Suraggel (Aggelus)',
     });
 
     const [showGrimorio, setShowGrimorio] = useState(false);
@@ -184,6 +189,11 @@ function Ficha() {
                 setGolemModal({ aberto: true, passo: 'versao' });
                 return;
             }
+            if ((nome === 'Suraggel (Aggelus)' || nome === 'Suraggel (Sulfure)') && supsAtivos.includes('Deuses de Arton')) {
+                setSelectorAtivo(null);
+                setSuraggelModal({ aberto: true, raca: nome });
+                return;
+            }
             // Lógica exata do onChange original: limpa escolhas raciais e perícias de racial
             const periciasLimpas = { ...(ficha.pericias || {}) };
             const chavesPericia = ['pericia_escolha', 'pericia_1', 'pericia_2', 'pericia_bonus_0', 'pericia_bonus_1', 'memoria_postuma'];
@@ -200,6 +210,7 @@ function Ficha() {
                 cabecalho: { ...ficha.cabecalho, raca: nome },
                 escolhas_atributos_raciais: [],
                 golem_config: null,
+                suraggel_config: null,
                 pericias: periciasLimpas
             }, true);
         }
@@ -517,12 +528,13 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         const semFlag = atuais.filter((s: string) => s !== FONTE_DEUSES_MENORES);
         updateFicha({ suplementos_ativos: ativo ? [...semFlag, FONTE_DEUSES_MENORES] : semFlag }, true);
     };
+    const deusHerancaPlanar = obterDeusHerancaSuraggel(ficha);
     const getDeusesPermitidos = () => {
         if (!ficha) return [];
         const raca = ficha.cabecalho.raca;
         const classe = ficha.classes[0]?.nome || '';
         return listaDeuses.filter(nomeDeus =>
-            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres)
+            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar)
         );
     };
     const deusesDisponiveis = getDeusesPermitidos();
@@ -1013,6 +1025,32 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             Configurar Golem
                         </button>
                     )}
+                    {(ficha.cabecalho.raca === 'Suraggel (Aggelus)' || ficha.cabecalho.raca === 'Suraggel (Sulfure)')
+                        && ((ficha.suplementos_ativos && ficha.suplementos_ativos.length > 0) ? ficha.suplementos_ativos : TODOS_SUPLEMENTOS_IDS).includes('Deuses de Arton') && (
+                        <button
+                            type="button"
+                            onClick={() => setSuraggelModal({ aberto: true, raca: ficha.cabecalho.raca })}
+                            style={{
+                                cursor: 'pointer',
+                                background: 'rgba(123, 31, 162, 0.22)',
+                                border: '1px solid rgba(206, 147, 216, 0.55)',
+                                color: '#f3e5f5',
+                                borderRadius: 4,
+                                padding: '2px 8px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                            }}
+                            title="Configurar Herança Planar de Suraggel (Deuses de Arton, pp. 32, 36–37)"
+                        >
+                            <T20Icon name="config" size={12} color="#ce93d8" />
+                            {ficha.suraggel_config?.heranca === 'deathok'
+                                ? 'Trocar Perícias (Deathok)'
+                                : 'Configurar Herança Planar'}
+                        </button>
+                    )}
                     <span>•</span>
                     <button
                         className="select-header"
@@ -1379,10 +1417,13 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             ? ficha.suplementos_ativos
                             : TODOS_SUPLEMENTOS_IDS;
                         const extraGolem = r === 'Golem' && sups.includes('Ameaças de Arton') ? ' • 2 versões (JdA / Desperto)' : '';
+                        const extraSuraggel = (r === 'Suraggel (Aggelus)' || r === 'Suraggel (Sulfure)') && sups.includes('Deuses de Arton')
+                            ? ' • 22 Heranças Planares'
+                            : '';
                         return {
                             nome: r,
                             icone: 'raca',
-                            bonus: ((bonus + escolhasTxt) + extraGolem) || undefined,
+                            bonus: ((bonus + escolhasTxt) + extraGolem + extraSuraggel) || undefined,
                             fonte: meta.fonte || 'T20 JdA',
                             attrsBonus: attrs,
                             escolhasAttrs: meta.escolhas || 0,
@@ -1399,11 +1440,23 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 onFechar={() => setGolemModal(prev => ({ ...prev, aberto: false }))}
                 onEscolherClassico={() => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem' }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: null }, true);
                 }}
                 onConfirmarDesperto={cfg => {
                     setGolemModal(prev => ({ ...prev, aberto: false }));
-                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg }, true);
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: 'Golem Desperto' }, escolhas_atributos_raciais: [], golem_config: cfg, suraggel_config: null }, true);
+                }}
+            />
+
+            <SuraggelConfigModal
+                aberto={suraggelModal.aberto}
+                raca={suraggelModal.raca}
+                configInicial={ficha.cabecalho.raca === suraggelModal.raca ? ficha.suraggel_config : null}
+                onFechar={() => setSuraggelModal(prev => ({ ...prev, aberto: false }))}
+                onConfirmar={cfg => {
+                    const racaFinal = suraggelModal.raca;
+                    setSuraggelModal(prev => ({ ...prev, aberto: false }));
+                    updateFicha({ cabecalho: { ...ficha.cabecalho, raca: racaFinal }, escolhas_atributos_raciais: [], golem_config: null, suraggel_config: cfg }, true);
                 }}
             />
 
@@ -1448,10 +1501,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     .filter(d => entidadePermitidaPorSuplementos((dadosDeuses as any)?.[d]?.fonte, ficha.suplementos_ativos))
                     .map((d): EntityItem => {
                         const info = (dadosDeuses as any)?.[d];
+                        const resumoBase = formatarResumoDeus(info);
+                        const liberadoHeranca = Boolean(deusHerancaPlanar && d.toLowerCase() === deusHerancaPlanar.toLowerCase());
                         return {
                             nome: d,
                             icone: 'deus',
-                            bonus: formatarResumoDeus(info),
+                            bonus: liberadoHeranca
+                                ? `${resumoBase ? `${resumoBase} • ` : ''}Liberado pela Herança Planar`
+                                : resumoBase,
                             descricao: info?.crencas || info?.descricao,
                             tooltip: formatarTooltipDeus(d, info),
                             fonte: info?.fonte || 'T20 JdA',

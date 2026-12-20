@@ -15,6 +15,33 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.14.0',
+        data: '20/12/2026',
+        destaque: 'Suraggel Variantes: 22 Heranças Planares (Deuses de Arton 1.1)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: '22 Heranças Planares para Aggelus e Sulfure',
+                detalhe: 'Com o suplemento Deuses de Arton ativo, escolha entre a habilidade clássica (Luz Sagrada / Sombras Profanas) ou qualquer uma das 22 Heranças Planares (Al-Gazara, Arbória, Chacina, Deathok, Drashantyr, Kundali, Magika, Nivenciuén, Odisseia, Ordine, Pelágia, Pyra, Ramknal, Serena, Skerry, Solaris, Sombria, Sora, Terápolis, Venomia, Vitalia e Werra).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Modal configurador com rolagem 1d6 e sub-escolhas completas',
+                detalhe: 'Inclui busca por plano/divindade, botão de rolar 1d6 para Al-Gazara, troca rápida das 2 perícias de Deathok, seleção de magia arcana de 1º círculo (Magika), Forma Selvagem (Arbória/Chacina), habilidade élfica (Nivenciuén) e proficiência marciais ou 2 exóticas (Werra).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Exceção oficial de devoção planar (Deuses de Arton, p. 32)',
+                detalhe: 'Suraggel sempre podem ser devotos da divindade ligada à sua Herança Planar no Wizard e na Ficha, mesmo sem a regra opcional de deuses livres, com selo identificador.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Automação mecânica e toggles situacionais (0 lacunas)',
+                detalhe: 'Todos os bônus fixos (PV por patamar, PM, RD elemental, Defesa, carga, ataque com armas, descanso e perícias) e toggles situacionais (Solaris, Sombria, Serena, Kundali, Venomia e outros) estão integrados ao motor de regras.',
+            },
+        ],
+    },
+    {
         versao: 'v2.13.1',
         data: '20/12/2026',
         destaque: 'Correção completa do Mashin (Atributos, Habilidades de Golem & 10 Maravilhas Mecânicas)',
