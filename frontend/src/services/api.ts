@@ -222,6 +222,7 @@ export const updateAmeaca = async (id: string, ameaca: Record<string, any>) => {
 export const fetchDadosDistincoes = () => api.get('/dados/distincoes');
 export const fetchDadosTreinador = () => api.get('/dados/treinador');
 export const fetchDadosRegrasOpcionais = () => api.get('/dados/regras-opcionais');
+export const fetchCapangasVeiculosBases = () => api.get('/dados/capangas-veiculos-bases');
 export const rolarDuendeSonhosMalucos = (seed?: number) =>
     api.get(seed !== undefined ? `/dados/duende/sonhos-malucos?seed=${seed}` : '/dados/duende/sonhos-malucos');
 export const fetchAtivaveisPersonagem = (id: string) => api.get(`/personagens/${id}/ativaveis`);

@@ -351,6 +351,13 @@ def get_regras_opcionais():
     return obter_catalogo_regras_opcionais()
 
 
+@router.get("/dados/capangas-veiculos-bases", tags=["Dados Estáticos"])
+def get_capangas_veiculos_bases():
+    """Catálogo oficial de Capangas, Veículos e Bases (Heróis de Arton v1.1, pp. 240–244)."""
+    from src.dados_capangas_veiculos_bases_herois import obter_catalogo_capangas_veiculos_bases
+    return obter_catalogo_capangas_veiculos_bases()
+
+
 @router.get("/dados/duende/sonhos-malucos", tags=["Dados Estáticos"])
 def rolar_duende_sonhos_malucos(seed: Optional[int] = None):
     """Gera um Duende aleatório oficial (1d3, 1d4, 2d6, 3d12 + 2 PM — Heróis de Arton, p. 9)."""

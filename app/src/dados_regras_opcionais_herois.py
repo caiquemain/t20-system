@@ -262,6 +262,33 @@ LISTA_REGRAS_OPCIONAIS: Dict[str, Dict[str, Any]] = {
         "descricao": "Gestão de terras, cortes, conselheiros, construções, unidades militares, impostos e domínios místicos.",
         "fonte": FONTE_HEROIS,
     },
+    "lesoes": {
+        "id": "lesoes",
+        "nome": "Lesões",
+        "categoria": "Combate",
+        "pagina": 304,
+        "automatizada": False,
+        "descricao": "Sempre que os PV de um personagem são reduzidos a 0 ou menos, ele sofre uma lesão (penalidade cumulativa de –2 em testes de perícias). Cada noite de descanso recupera 1 lesão (ou 2 com cuidados prolongados).",
+        "fonte": FONTE_HEROIS,
+    },
+    "parceiros_vulneraveis": {
+        "id": "parceiros_vulneraveis",
+        "nome": "Parceiros Vulneráveis",
+        "categoria": "Combate",
+        "pagina": 262,
+        "automatizada": False,
+        "descricao": "Sempre que sofre dano, role um dado para cada parceiro (d4 iniciante, d6 veterano, d8 mestre). Em 1, o parceiro fica ferido; um novo 1 enquanto ferido mata o parceiro.",
+        "fonte": "T20 JdA",
+    },
+    "custo_de_vida": {
+        "id": "custo_de_vida",
+        "nome": "Custo de Vida",
+        "categoria": "Campanha",
+        "pagina": 277,
+        "automatizada": False,
+        "descricao": "Substitui despesas mundanas por um custo mensal que define a condição de descanso padrão: Pobre (T$ 10, ruim), Médio (T$ 50, normal), Rico (T$ 100, confortável) e Luxuoso (T$ 200, luxuosa).",
+        "fonte": "T20 JdA",
+    },
 }
 
 ESTILOS_DE_JOGO: Dict[str, Dict[str, Any]] = {
@@ -1317,6 +1344,38 @@ DOMINIOS_CONSELHEIROS: List[str] = [
 ]
 
 
+CUSTO_DE_VIDA_OPCOES: Dict[str, Dict[str, Any]] = {
+    "Pobre": {
+        "nome": "Pobre",
+        "custo_mensal": 10,
+        "descanso": "Ruim",
+        "descricao": "Dorme na rua, em celeiros ou nas piores hospedarias; come pão velho e veste trapos.",
+        "fonte": "T20 JdA",
+    },
+    "Médio": {
+        "nome": "Médio",
+        "custo_mensal": 50,
+        "descanso": "Normal",
+        "descricao": "Dorme em estalagens e come em tavernas.",
+        "fonte": "T20 JdA",
+    },
+    "Rico": {
+        "nome": "Rico",
+        "custo_mensal": 100,
+        "descanso": "Confortável",
+        "descricao": "Quartos privativos em estalagens, boa alimentação e roupas de alfaiate.",
+        "fonte": "T20 JdA",
+    },
+    "Luxuoso": {
+        "nome": "Luxuoso",
+        "custo_mensal": 200,
+        "descanso": "Luxuosa",
+        "descricao": "Melhores estalagens ou convites em castelos, banquetes e passeios de carruagem.",
+        "fonte": "T20 JdA",
+    },
+}
+
+
 def obter_catalogo_regras_opcionais() -> Dict[str, Any]:
     """Retorna o catálogo estruturado completo de Regras Opcionais (Heróis de Arton Cap. 4)."""
     return {
@@ -1332,6 +1391,7 @@ def obter_catalogo_regras_opcionais() -> Dict[str, Any]:
         "papeis_grupo": DADOS_PAPEIS_GRUPO,
         "poderes_culinaria": PODERES_CULINARIA_HEROIS,
         "armas_ageis_extra": sorted(ARMAS_AGEIS_EXTRA_HEROIS),
+        "custo_de_vida": CUSTO_DE_VIDA_OPCOES,
         "exploracao_masmorras": {
             "segmentos_por_cena": 6,
             "dados_barulho": EXPLORACAO_MASMORRAS_BARULHO,
