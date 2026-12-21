@@ -299,7 +299,11 @@ export const useFicha = (id: string | undefined) => {
         const novaFicha = { ...ficha };
         novaFicha.escolhas_origem = origemBeneficiosEmEdicao;
         if (novaFicha.classes.length > 0) {
-            novaFicha.classes[0] = { ...novaFicha.classes[0], subclasse: subclasseEmEdicao };
+            const idxArc = novaFicha.classes.findIndex(c => c.nome === 'Arcanista');
+            const idxAlvo = idxArc !== -1 ? idxArc : 0;
+            novaFicha.classes = novaFicha.classes.map((c, idx) =>
+                idx === idxAlvo ? { ...c, subclasse: subclasseEmEdicao } : c
+            );
         }
         const ehPoderDeSlotClasse = (h: any): boolean => {
             const tipo = (h?.tipo || '').toString();

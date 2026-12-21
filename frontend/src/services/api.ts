@@ -256,28 +256,53 @@ function lerHistoricoLocal(id: string): any[] {
     }
 }
 
-export const subirNivelPersonagem = async (id: string, fichaAtual: Personagem) => {
+export const subirNivelPersonagem = async (id: string, fichaAtual: Personagem, classeAlvo?: string) => {
     if (IS_LOCAL_STORAGE) {
-        const classes = (fichaAtual.classes || []).map((c, idx) =>
-            idx === 0 ? { ...c, nivel: (c.nivel || 1) + 1 } : c
-        );
-        const novoNivel = classes[0]?.nivel || 2;
-        const atualizadaResp = await updatePersonagem(id, { ...fichaAtual, classes });
+        const alvo = (classeAlvo || '').trim();
+        const atuais = [...(fichaAtual.classes || [])];
+        let classes = atuais;
+        let resumoLinha = '';
+
+        if (alvo) {
+            const idxExist = atuais.findIndex(c => (c.nome || '').trim() === alvo);
+            if (idxExist !== -1) {
+                classes = atuais.map((c, idx) =>
+                    idx === idxExist ? { ...c, nivel: (c.nivel || 1) + 1 } : c
+                );
+                resumoLinha = `${alvo} ${classes[idxExist].nivel}`;
+            } else {
+                classes = [...atuais, { nome: alvo, nivel: 1, primaria: false }];
+                resumoLinha = `${alvo} 1 — Multiclasse`;
+            }
+        } else {
+            classes = atuais.map((c, idx) =>
+                idx === 0 ? { ...c, nivel: (c.nivel || 1) + 1 } : c
+            );
+            resumoLinha = `${classes[0]?.nome || 'Classe'} ${classes[0]?.nivel || 2}`;
+        }
+
+        const novoNivelTotal = classes.reduce((acc, c) => acc + Math.max(1, Number(c.nivel || 1)), 0);
+        const atualizadaResp = await updatePersonagem(id, {
+            ...fichaAtual,
+            classes,
+            cabecalho: { ...fichaAtual.cabecalho, nivel_total: novoNivelTotal },
+        });
         const novaFicha = atualizadaResp.data;
         const hist = lerHistoricoLocal(id);
         const evento = {
             id: gerarIdLocal(),
-            nivel: novoNivel,
+            nivel: novoNivelTotal,
             tipo: 'level_up',
             timestamp: new Date().toISOString(),
-            resumo: [`Subiu para o nível ${novoNivel} (${classes[0]?.nome || 'Classe'})`],
+            resumo: [`Subiu para o nível ${novoNivelTotal} (${resumoLinha})`],
             snapshot: novaFicha,
         };
         localStorage.setItem(lsHistKey(id), JSON.stringify([evento, ...hist]));
         registrarAlteracaoDados();
         return { data: novaFicha };
     }
-    const res = await api.post(`/personagens/${id}/level-up`, {});
+    const body = classeAlvo ? { classe: classeAlvo } : {};
+    const res = await api.post(`/personagens/${id}/level-up`, body);
     registrarAlteracaoDados();
     return res;
 };

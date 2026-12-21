@@ -1,5 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Personagem } from '../types';
+import { T20Icon } from './T20Icon';
+import {
+    calcularNivelTotal,
+    calcularSlotsPoderesClasse,
+    classeBloqueadaPorVariante,
+    formatarClasses,
+} from '../utils/multiclasse';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 
 export interface PendenciaItem {
     id: string;
@@ -14,22 +22,25 @@ interface LevelUpModalProps {
     isOpen: boolean;
     oculto?: boolean;
     ficha: Personagem;
+    listaClasses?: string[];
+    dadosClasses?: Record<string, any>;
+    suplementosAtivos?: string[];
     onClose: () => void;
-    onConfirmLevelUp: () => Promise<{ pvAntes: number; pmAntes: number; circuloAntes: number; habsAntes: string[] } | null>;
+    onConfirmLevelUp: (classeAlvo?: string) => Promise<{ pvAntes: number; pmAntes: number; circuloAntes: number; habsAntes: string[] } | null>;
     onAbrirConfigHabilidades: () => void;
     onAbrirGrimorio: () => void;
 }
 
 function calcularPendencias(ficha: Personagem): PendenciaItem[] {
-    const nivelTotal = ficha.cabecalho?.nivel_total || ficha.classes?.[0]?.nivel || 1;
-    const classe = ficha.classes?.[0]?.nome || '';
-    const subclasse = ficha.classes?.[0]?.subclasse || '';
+    const classes = ficha.classes || [];
+    const nivelTotal = calcularNivelTotal(classes);
+    const nomesClasses = classes.map(c => c.nome || '');
+    const arcanistaInfo = classes.find(c => (c.nome || '') === 'Arcanista');
     const habs = ficha.habilidades || [];
     const lista: PendenciaItem[] = [];
 
-    // 1. Poderes de nível (no T20, 1 poder de classe/geral a partir do 2º nível)
-    // Alinhado com ehPoderDeSlotClasse de useFicha.ts (exclui poderes de Origem, Habilidade racial ou Devoção)
-    const poderesEsperados = Math.max(0, nivelTotal - 1);
+    // 1. Poderes de nível (T20 JdA p. 33: cada classe concede poderes a partir do 2º nível naquela classe)
+    const poderesEsperados = calcularSlotsPoderesClasse(classes);
     const poderesEscolhidos = habs.filter(h => {
         const tipo = (h.tipo || '').toString();
         const fonte = (h.fonte || '').toString();
@@ -50,7 +61,7 @@ function calcularPendencias(ficha: Personagem): PendenciaItem[] {
             titulo: `Poderes de Classe / Gerais (${poderesEscolhidos}/${poderesEsperados})`,
             detalhe:
                 faltam > 0
-                    ? `Falta escolher ${faltam} poder(es) para o nível ${nivelTotal}.`
+                    ? `Falta escolher ${faltam} poder(es) para ${formatarClasses(classes)}.`
                     : `Todos os ${poderesEsperados} poder(es) de nível escolhidos.`,
             acaoLabel: 'Escolher Poderes',
             acao: 'poderes',
@@ -85,7 +96,7 @@ function calcularPendencias(ficha: Personagem): PendenciaItem[] {
     if (deus && !['panteão', 'panteao', 'arton', 'bem'].includes(deus.toLowerCase())) {
         const classesDevotoFiel = ['Clérigo', 'Druida', 'Paladino', 'Frade', 'Ermitão'];
         const temDevotoFiel =
-            classesDevotoFiel.includes(classe) ||
+            nomesClasses.some(n => classesDevotoFiel.includes(n)) ||
             habs.some(h => (h.nome || '').toLowerCase().includes('devoto fiel'));
         const esperadosDevocao = 1 + (temDevotoFiel ? 1 : 0) + (ficha.cabecalho?.fundamentalista ? 1 : 0);
         const poderesDevocao = habs.filter(
@@ -104,8 +115,8 @@ function calcularPendencias(ficha: Personagem): PendenciaItem[] {
         }
     }
 
-    // 4. Arcanista sem Caminho ou Feiticeiro sem Linhagem
-    if (classe === 'Arcanista' && !subclasse) {
+    // 4. Arcanista (em qualquer posição) sem Caminho ou Feiticeiro sem Linhagem
+    if (arcanistaInfo && !arcanistaInfo.subclasse) {
         lista.push({
             id: 'subclasse',
             titulo: 'Caminho do Arcanista',
@@ -114,7 +125,7 @@ function calcularPendencias(ficha: Personagem): PendenciaItem[] {
             acao: 'poderes',
             resolvido: false,
         });
-    } else if (classe === 'Arcanista' && subclasse === 'Feiticeiro') {
+    } else if (arcanistaInfo && arcanistaInfo.subclasse === 'Feiticeiro') {
         const temLinhagem = habs.some(h => (h.nome || '').startsWith('Linhagem '));
         if (!temLinhagem) {
             lista.push({
@@ -135,6 +146,9 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
     isOpen,
     oculto = false,
     ficha,
+    listaClasses = [],
+    dadosClasses = {},
+    suplementosAtivos,
     onClose,
     onConfirmLevelUp,
     onAbrirConfigHabilidades,
@@ -142,6 +156,9 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
 }) => {
     const [etapa, setEtapa] = useState<'pendencias' | 'novo_nivel'>('pendencias');
     const [subindo, setSubindo] = useState(false);
+    const [modoEscolha, setModoEscolha] = useState<'existente' | 'nova'>('existente');
+    const [classeExistenteAlvo, setClasseExistenteAlvo] = useState<string>(ficha.classes?.[0]?.nome || '');
+    const [novaClasseAlvo, setNovaClasseAlvo] = useState<string>('');
     const [snapshotAntes, setSnapshotAntes] = useState<{
         pvAntes: number;
         pmAntes: number;
@@ -149,18 +166,41 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
         habsAntes: string[];
     } | null>(null);
 
+    useEffect(() => {
+        if (isOpen) {
+            setModoEscolha('existente');
+            setClasseExistenteAlvo(ficha.classes?.[0]?.nome || '');
+            setNovaClasseAlvo('');
+        }
+    }, [isOpen, ficha.classes]);
+
     const pendencias = useMemo(() => calcularPendencias(ficha), [ficha]);
     const pendentesAbertas = pendencias.filter(p => !p.resolvido);
-    const nivelAtual = ficha.classes?.[0]?.nivel || 1;
-    const classeAtual = ficha.classes?.[0]?.nome || 'Classe';
+    const nivelAtual = calcularNivelTotal(ficha.classes);
+
+    const classesDisponiveisMulticlasse = useMemo(() => {
+        return listaClasses
+            .filter(nome => entidadePermitidaPorSuplementos(dadosClasses?.[nome]?.fonte, suplementosAtivos))
+            .map(nome => ({
+                nome,
+                bloqueio: classeBloqueadaPorVariante(nome, ficha.classes, dadosClasses),
+            }))
+            .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }, [listaClasses, dadosClasses, suplementosAtivos, ficha.classes]);
+
+    const classeAlvoFinal = modoEscolha === 'nova' ? novaClasseAlvo : (classeExistenteAlvo || ficha.classes?.[0]?.nome || '');
+    const bloqueioNovaClasse = modoEscolha === 'nova' && novaClasseAlvo
+        ? classeBloqueadaPorVariante(novaClasseAlvo, ficha.classes, dadosClasses)
+        : null;
+    const podeSubir = Boolean(classeAlvoFinal) && !bloqueioNovaClasse && nivelAtual < 20;
 
     if (!isOpen) return null;
 
     const handleSubir = async () => {
-        if (subindo) return;
+        if (subindo || !podeSubir) return;
         setSubindo(true);
         try {
-            const snap = await onConfirmLevelUp();
+            const snap = await onConfirmLevelUp(classeAlvoFinal);
             if (snap) {
                 setSnapshotAntes(snap);
                 setEtapa('novo_nivel');
@@ -222,10 +262,10 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
                             <div>
                                 <div style={{ fontSize: '0.75rem', color: '#ce93d8', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-                                    Etapa 1 de 2 — Conferência antes de subir
+                                    Etapa 1 de 2 — Conferência e Classe do Novo Nível
                                 </div>
                                 <h2 style={{ margin: '4px 0 0', color: '#fff', fontSize: '1.25rem' }}>
-                                    Subir {classeAtual} do Nível {nivelAtual} → {nivelAtual + 1}
+                                    Subir do Nível {nivelAtual} → {nivelAtual + 1} ({formatarClasses(ficha.classes)})
                                 </h2>
                             </div>
                             <button
@@ -236,10 +276,84 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                             </button>
                         </div>
 
+                        {/* Seleção de classe / multiclasse */}
+                        <div style={{ background: '#1e1e2b', border: '1px solid #3f3f58', borderRadius: 8, padding: 12, marginBottom: 16 }}>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#90caf9', marginBottom: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <T20Icon name="classe" size={14} color="#90caf9" />
+                                Qual classe sobe neste nível?
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: modoEscolha === 'nova' ? 10 : 0 }}>
+                                {(ficha.classes || []).map(c => {
+                                    const ativa = modoEscolha === 'existente' && classeExistenteAlvo === c.nome;
+                                    return (
+                                        <button
+                                            key={c.nome}
+                                            type="button"
+                                            onClick={() => { setModoEscolha('existente'); setClasseExistenteAlvo(c.nome); }}
+                                            style={{
+                                                padding: '6px 12px',
+                                                borderRadius: 6,
+                                                border: `1px solid ${ativa ? '#ce93d8' : '#444'}`,
+                                                background: ativa ? 'rgba(206,147,216,0.2)' : '#14141c',
+                                                color: ativa ? '#f3e5f5' : '#cbd5e1',
+                                                cursor: 'pointer',
+                                                fontSize: '0.82rem',
+                                                fontWeight: ativa ? 700 : 500,
+                                            }}
+                                        >
+                                            {c.nome} ({c.nivel} → {c.nivel + 1})
+                                        </button>
+                                    );
+                                })}
+                                {listaClasses.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setModoEscolha('nova')}
+                                        style={{
+                                            padding: '6px 12px',
+                                            borderRadius: 6,
+                                            border: `1px solid ${modoEscolha === 'nova' ? '#ffd700' : '#444'}`,
+                                            background: modoEscolha === 'nova' ? 'rgba(255,215,0,0.16)' : '#14141c',
+                                            color: modoEscolha === 'nova' ? '#ffd700' : '#cbd5e1',
+                                            cursor: 'pointer',
+                                            fontSize: '0.82rem',
+                                            fontWeight: modoEscolha === 'nova' ? 700 : 500,
+                                        }}
+                                    >
+                                        + Nova classe (Multiclasse)
+                                    </button>
+                                )}
+                            </div>
+                            {modoEscolha === 'nova' && (
+                                <div>
+                                    <select
+                                        value={novaClasseAlvo}
+                                        onChange={e => setNovaClasseAlvo(e.target.value)}
+                                        style={{ width: '100%', background: '#14141c', color: '#f1f5f9', border: '1px solid #555', borderRadius: 6, padding: '7px 10px', fontSize: '0.84rem' }}
+                                    >
+                                        <option value="">— Selecione a nova classe —</option>
+                                        {classesDisponiveisMulticlasse.map(item => (
+                                            <option key={item.nome} value={item.nome} disabled={Boolean(item.bloqueio)}>
+                                                {item.nome}{item.bloqueio ? ' (indisponível)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {bloqueioNovaClasse && (
+                                        <div style={{ fontSize: '0.75rem', color: '#ef9a9a', marginTop: 6 }}>
+                                            {bloqueioNovaClasse}
+                                        </div>
+                                    )}
+                                    <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: 6 }}>
+                                        Regra T20 JdA (p. 33): o 1º nível em uma nova classe concede PV/PM de nível subsequente e habilidades de 1º nível, mas não concede perícias treinadas, proficiências nem slot de poder de classe.
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                         {pendentesAbertas.length > 0 ? (
                             <div style={{ background: 'rgba(255, 183, 77, 0.1)', border: '1px solid rgba(255, 183, 77, 0.45)', borderRadius: 8, padding: 12, marginBottom: 16 }}>
                                 <strong style={{ color: '#ffb74d', display: 'block', marginBottom: 4 }}>
-                                    ⚠ Você ainda tem {pendentesAbertas.length} pendência(s) do Nível {nivelAtual}:
+                                    Você ainda tem {pendentesAbertas.length} pendência(s) do Nível {nivelAtual}:
                                 </strong>
                                 <span style={{ fontSize: '0.82rem', color: '#ddd' }}>
                                     Resolva o que faltou do nível atual usando os botões abaixo — o checklist atualiza automaticamente!
@@ -247,7 +361,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                             </div>
                         ) : (
                             <div style={{ background: 'rgba(76, 175, 80, 0.12)', border: '1px solid rgba(76, 175, 80, 0.45)', borderRadius: 8, padding: 12, marginBottom: 16, color: '#a5d6a7', fontSize: '0.86rem' }}>
-                                ✅ Tudo certo no Nível {nivelAtual}! Nenhuma pendência encontrada. Pronto para subir para o Nível {nivelAtual + 1}.
+                                Tudo certo no Nível {nivelAtual}! Pronto para subir para o Nível {nivelAtual + 1}.
                             </div>
                         )}
 
@@ -307,22 +421,24 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                             </button>
                             <button
                                 onClick={handleSubir}
-                                disabled={subindo}
+                                disabled={subindo || !podeSubir}
                                 style={{
-                                    background: pendentesAbertas.length > 0 ? '#7b1fa2' : '#9c27b0',
-                                    color: '#fff',
+                                    background: (!podeSubir) ? '#3a3a44' : pendentesAbertas.length > 0 ? '#7b1fa2' : '#9c27b0',
+                                    color: (!podeSubir) ? '#777' : '#fff',
                                     border: 'none',
                                     borderRadius: 6,
                                     padding: '9px 18px',
                                     fontWeight: 'bold',
-                                    cursor: subindo ? 'wait' : 'pointer',
+                                    cursor: subindo ? 'wait' : (!podeSubir ? 'not-allowed' : 'pointer'),
                                 }}
                             >
                                 {subindo
                                     ? 'Subindo de nível...'
-                                    : pendentesAbertas.length > 0
-                                      ? `Avançar mesmo assim para Nível ${nivelAtual + 1} →`
-                                      : `Subir para o Nível ${nivelAtual + 1} →`}
+                                    : modoEscolha === 'nova' && novaClasseAlvo
+                                      ? `Adicionar ${novaClasseAlvo} 1 (Nível ${nivelAtual + 1}) →`
+                                      : pendentesAbertas.length > 0
+                                        ? `Avançar mesmo assim para Nível ${nivelAtual + 1} →`
+                                        : `Subir para o Nível ${nivelAtual + 1} →`}
                             </button>
                         </div>
                     </>

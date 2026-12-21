@@ -4,13 +4,23 @@ from bson import ObjectId
 from typing import List
 from src.models import Personagem
 from src.regras import atualizar_ficha
+from src.dados_variantes_herois import validar_multiclasse_variante
 from src.dependencies import get_db
 
 router = APIRouter(prefix="/personagens", tags=["Personagens"])
 
+
+def _validar_multiclasse(personagem: Personagem) -> None:
+    if len(personagem.classes or []) > 1:
+        check = validar_multiclasse_variante([c.nome for c in personagem.classes])
+        if not check.get("valido", True):
+            raise HTTPException(status_code=400, detail=check.get("motivo", "Multiclasse inválida"))
+
+
 @router.post("/calcular", response_model=Personagem)
 async def calcular_personagem_stateless(personagem: Personagem):
     """Recalcula a ficha inteira no motor de regras sem precisar de banco de dados (modo localStorage)."""
+    _validar_multiclasse(personagem)
     return atualizar_ficha(personagem)
 
 
@@ -36,6 +46,7 @@ async def ativar_habilidade_stateless(payload: dict):
 @router.post("/", response_model=Personagem, status_code=status.HTTP_201_CREATED)
 async def criar_personagem(personagem: Personagem, request: Request):
     db = get_db(request)
+    _validar_multiclasse(personagem)
     personagem_calculado = atualizar_ficha(personagem)
     personagem_dict = personagem_calculado.model_dump(by_alias=True, mode='json', exclude={"id"})
     novo_personagem = await db["personagens"].insert_one(personagem_dict)
@@ -63,6 +74,7 @@ async def obter_personagem(personagem_id: str, request: Request):
 @router.put("/{personagem_id}", response_model=Personagem)
 async def atualizar_personagem(personagem_id: str, personagem: Personagem, request: Request):
     db = get_db(request)
+    _validar_multiclasse(personagem)
     personagem_calculado = atualizar_ficha(personagem)
     personagem_dict = personagem_calculado.model_dump(by_alias=True, mode='json', exclude={"id"})
     try:

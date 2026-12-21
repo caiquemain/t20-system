@@ -601,7 +601,8 @@ def inicializar_pericias(ficha: Personagem):
     fixas_classe: List[str] = []
     selecao_fixa: List[str] = []
     if ficha.classes:
-        nome_classe_safe = _garantir_chave_str(ficha.classes[0].nome)
+        classe_primaria = next((c for c in ficha.classes if getattr(c, "primaria", False)), ficha.classes[0])
+        nome_classe_safe = _garantir_chave_str(classe_primaria.nome)
         dados_classe = DADOS_CLASSES.get(nome_classe_safe, {})
         fixas = dados_classe.get("pericias_fixas", []) or dados_classe.get(
             "pericias_iniciais", [])

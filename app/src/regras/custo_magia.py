@@ -431,25 +431,41 @@ CLASSES_CONJURADORAS_DIVINAS = {"Clérigo", "Druida", "Frade"}
 
 
 def obter_atributo_chave_magia(ficha: Personagem, classe_nome: Optional[str] = None) -> Optional[str]:
-    """Retorna o atributo-chave de magia da classe conjuradora (T20 JdA p.170)."""
+    """Retorna o atributo-chave de magia da classe conjuradora (T20 JdA p.170).
+    Em multiclasse (sem classe_nome), escolhe a classe conjuradora de maior círculo
+    (desempatando pelo maior modificador do atributo-chave)."""
+    from .magias import calcular_circulo_maximo
+    from .utils import calcular_modificador
+
     conds = getattr(ficha, "condicoes_ativas", None) or []
     usa_sab_arcana = "magia_instintiva_sab" in conds and any(
         (h.efeitos or {}).get("atributo_magia_arcana_opcao") == "sab"
         for h in (ficha.habilidades or [])
     )
     arcanas = CLASSES_CONJURADORAS_ARCANAS | {"Necromante", "Magimarcialista", "Inovador"}
+    candidatos = []
     for c in (ficha.classes or []):
         nome = (c.nome or "").strip()
         if classe_nome and nome != classe_nome:
             continue
         sub = (c.subclasse or "").strip()
+        attr: Optional[str] = None
         if usa_sab_arcana and nome in arcanas:
-            return "sabedoria"
-        if nome == "Arcanista":
-            return "carisma" if sub == "Feiticeiro" else "inteligencia"
-        if nome in ATRIBUTO_CHAVE_POR_CLASSE:
-            return ATRIBUTO_CHAVE_POR_CLASSE[nome]
-    return None
+            attr = "sabedoria"
+        elif nome == "Arcanista":
+            attr = "carisma" if sub == "Feiticeiro" else "inteligencia"
+        elif nome in ATRIBUTO_CHAVE_POR_CLASSE:
+            attr = ATRIBUTO_CHAVE_POR_CLASSE[nome]
+        if attr:
+            if classe_nome:
+                return attr
+            circ = calcular_circulo_maximo(nome, int(c.nivel or 1))
+            mod = calcular_modificador(getattr(ficha.atributos, attr, 0) or 0)
+            candidatos.append((circ, mod, attr))
+    if not candidatos:
+        return None
+    candidatos.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return candidatos[0][2]
 
 
 def calcular_cd_magias_ficha(ficha: Personagem) -> Optional[int]:

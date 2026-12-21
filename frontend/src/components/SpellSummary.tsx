@@ -6,6 +6,7 @@ import './SpellSummary.css';
 
 interface SpellSummaryProps {
     magias: Magia[];
+    circuloMaximoPorTipo?: Record<string, number>;
     onOpenDetalhes: () => void;
     onSpellClick: (magia: Magia) => void;
 }
@@ -14,7 +15,7 @@ const CUSTO_PADRAO: Record<number, number> = {
     1: 1, 2: 3, 3: 6, 4: 10, 5: 15
 };
 
-export const SpellSummary: React.FC<SpellSummaryProps> = ({ magias, onOpenDetalhes, onSpellClick }) => {
+export const SpellSummary: React.FC<SpellSummaryProps> = ({ magias, circuloMaximoPorTipo, onOpenDetalhes, onSpellClick }) => {
 
     const magiasPorCirculo = useMemo(() => {
         const grupos: Record<number, Magia[]> = {};
@@ -29,9 +30,30 @@ export const SpellSummary: React.FC<SpellSummaryProps> = ({ magias, onOpenDetalh
     }, [magias]);
 
     const circulosAtivos = Object.entries(magiasPorCirculo).filter(([_, lista]) => lista.length > 0);
+    const tiposCirc = Object.entries(circuloMaximoPorTipo || {}).filter(([, v]) => Number(v) > 0);
 
     return (
         <div className="spell-summary-container">
+            {tiposCirc.length >= 2 && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                    {tiposCirc.map(([tipo, maxC]) => (
+                        <span
+                            key={tipo}
+                            style={{
+                                fontSize: '0.72rem',
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                background: tipo === 'Arcana' ? 'rgba(156,39,176,0.18)' : 'rgba(255,215,0,0.15)',
+                                border: `1px solid ${tipo === 'Arcana' ? 'rgba(206,147,216,0.45)' : 'rgba(255,215,0,0.45)'}`,
+                                color: tipo === 'Arcana' ? '#e1bee7' : '#ffe082',
+                                fontWeight: 600,
+                            }}
+                        >
+                            {tipo} até {maxC}º círculo
+                        </span>
+                    ))}
+                </div>
+            )}
             {magias.length === 0 ? (
                 <div className="spell-summary-empty">
                     Grimório vazio. Adicione magias para começar.

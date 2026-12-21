@@ -135,14 +135,20 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
         }
 
         if (td === 'poder_classe_atual') {
+            const nomesElegiveis = new Set(
+                (ficha?.classes || [])
+                    .filter((c: any) => Number(c.nivel || 1) >= 2)
+                    .map((c: any) => c.nome)
+            );
+            if (nomesElegiveis.size === 0 && classeAtual) nomesElegiveis.add(classeAtual);
             return Object.values(dadosHabilidadesClasse || {})
-                .filter((h: any) => h?.classe === classeAtual && String(h?.tipo || '').includes('Poder de'))
+                .filter((h: any) => nomesElegiveis.has(h?.classe) && String(h?.tipo || '').includes('Poder de'))
                 .map((h: any) => ({
                     valor: h.nome,
                     rotulo: h.nome,
-                    bonus: `Poder de ${classeAtual}`,
+                    bonus: `Poder de ${h.classe}`,
                     descricao: h.descricao || '',
-                    tooltip: `${h.nome} — Poder de ${classeAtual}\n${h.descricao ? `Descrição: ${h.descricao}` : ''}`,
+                    tooltip: `${h.nome} — Poder de ${h.classe}\n${h.descricao ? `Descrição: ${h.descricao}` : ''}`,
                     fonte: h.fonte || 'T20 JdA',
                 }))
                 .sort((a, b) => a.rotulo.localeCompare(b.rotulo));
