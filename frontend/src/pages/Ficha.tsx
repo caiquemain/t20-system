@@ -1,5 +1,5 @@
 import { gerarPDF, gerarODT, gerarXLSX } from '../utils/gerarPDF';
-import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, deusPermitidoParaPersonagem, obterDeusHerancaSuraggel, obterDeusLinhagemAbencoada } from '../components/ToggleRestricaoDeuses';
+import { ToggleRestricaoDeuses, REGRA_DEUSES_LIVRES, FONTE_DEUSES_MENORES, obterDeusHerancaSuraggel, obterDeusLinhagemAbencoada } from '../components/ToggleRestricaoDeuses';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../Ficha.css';
@@ -41,6 +41,12 @@ import { RegrasOpcionaisPanel } from '../components/suplementos/RegrasOpcionaisP
 import { RacasAbertasConfig } from '../components/RacasAbertasConfig';
 import { REGRA_RACAS_ABERTAS, calcularSlotsRaca } from '../utils/racasAbertas';
 import { ehMetodoCompra, obterPontosMetodo } from '../utils/geracaoAtributos';
+import {
+    calcularNivelTotal,
+    obterClassesElegiveisPoder,
+    classeBloqueadaPorVariante,
+    calcularDeusesPermitidosMulticlasse,
+} from '../utils/multiclasse';
 import { DuendeHelperModal } from '../components/suplementos/DuendeHelperModal';
 import { GolemConfigModal } from '../components/GolemConfigModal';
 import { SuraggelConfigModal } from '../components/SuraggelConfigModal';
@@ -110,7 +116,7 @@ function Ficha() {
 
     const [showGrimorio, setShowGrimorio] = useState(false);
     const [showLevelUpModal, setShowLevelUpModal] = useState(false);
-    const [selectorAtivo, setSelectorAtivo] = useState<'raca' | 'origem' | 'deus' | 'classe' | null>(null);
+    const [selectorAtivo, setSelectorAtivo] = useState<'raca' | 'origem' | 'deus' | 'classe' | 'multiclasse' | null>(null);
     const [showFullGrimorio, setShowFullGrimorio] = useState(false);
     const [viewSpell, setViewSpell] = useState<Magia | null>(null);
     const [spellConfigs, setSpellConfigs] = useState<Record<string, SpellRollConfig>>({});
@@ -336,15 +342,15 @@ function Ficha() {
     // ─── LEVEL-UP ASSISTIDO (modal 2 etapas + grava histórico) ───
     const handleLevelUp = () => {
         if (!ficha || !id) return;
-        const nivelAtual = ficha.classes[0]?.nivel || 1;
+        const nivelAtual = calcularNivelTotal(ficha.classes);
         if (nivelAtual >= 20) {
-            alert("🎯 Nível 20 é o máximo do T20!");
+            alert("Nível 20 é o máximo do T20!");
             return;
         }
         setShowLevelUpModal(true);
     };
 
-    const handleConfirmLevelUp = async () => {
+    const handleConfirmLevelUp = async (classeAlvo?: string) => {
         if (!ficha || !id) return null;
         const snapshotAntes = {
             pvAntes: ficha.status?.pv?.maximo ?? 0,
@@ -354,7 +360,7 @@ function Ficha() {
         };
         try {
             const { subirNivelPersonagem, fetchPersonagem } = await import('../services/api');
-            const resp = await subirNivelPersonagem(id, ficha);
+            const resp = await subirNivelPersonagem(id, ficha, classeAlvo);
             if (resp?.data && resp.data.cabecalho) {
                 setFicha(resp.data);
             } else {
@@ -446,8 +452,23 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
         updateFicha({ escolhas_atributos_raciais: novas }, true);
     };
 
-    const poderesDaClasse = ficha ? extrairPoderesDaClasse(dadosHabilidadesClasse, ficha.classes[0].nome) : [];
-    const poderesDistincoesAdmitidas = ((ficha.cabecalho?.nivel_total || ficha.classes[0]?.nivel || 1) >= 5)
+    const poderesDaClasse = (() => {
+        if (!ficha) return [];
+        const elegiveis = obterClassesElegiveisPoder(ficha.classes);
+        const listaBase = elegiveis.length > 0 ? elegiveis : ficha.classes.slice(0, 1);
+        const vistos = new Set<string>();
+        const out: any[] = [];
+        for (const c of listaBase) {
+            for (const p of extrairPoderesDaClasse(dadosHabilidadesClasse, c.nome)) {
+                if (p?.nome && !vistos.has(p.nome)) {
+                    vistos.add(p.nome);
+                    out.push(p);
+                }
+            }
+        }
+        return out;
+    })();
+    const poderesDistincoesAdmitidas = (calcularNivelTotal(ficha.classes) >= 5)
         ? (ficha.distincoes || [])
             .filter(d => d.admitido)
             .flatMap(d => {
@@ -557,9 +578,14 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
     const getDeusesPermitidos = () => {
         if (!ficha) return [];
         const raca = ficha.cabecalho.raca;
-        const classe = ficha.classes[0]?.nome || '';
-        return listaDeuses.filter(nomeDeus =>
-            deusPermitidoParaPersonagem(nomeDeus, dadosDeuses[nomeDeus], raca, classe, deusesLivres, deusHerancaPlanar, deusLinhagemAbencoada)
+        return calcularDeusesPermitidosMulticlasse(
+            listaDeuses,
+            dadosDeuses,
+            raca,
+            ficha.classes || [],
+            deusesLivres,
+            deusHerancaPlanar,
+            deusLinhagemAbencoada,
         );
     };
     const deusesDisponiveis = getDeusesPermitidos();
@@ -625,6 +651,9 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                 isOpen={showLevelUpModal}
                 oculto={showHabilidadesPanel || showGrimorio}
                 ficha={ficha}
+                listaClasses={listaClasses}
+                dadosClasses={dadosClasses}
+                suplementosAtivos={ficha.suplementos_ativos}
                 onClose={() => setShowLevelUpModal(false)}
                 onConfirmLevelUp={handleConfirmLevelUp}
                 onAbrirConfigHabilidades={montarHabilidadesParaPanel}
@@ -1104,7 +1133,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         <T20Icon name="deus" size={14} /> {ficha.cabecalho.deus || 'Sem Devoção'} ▾
                     </button>
                     <span>•</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <button
                             className="select-header"
                             onClick={() => setSelectorAtivo('classe')}
@@ -1118,10 +1147,91 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                             <T20Icon name="classe" size={14} /> {ficha.classes[0]?.nome || 'Selecionar...'} ▾
                         </button>
                         {ficha.classes[0]?.subclasse && <span className="subclass-badge" title="Caminho / Subclasse">{ficha.classes[0].subclasse}</span>}
+                        <input
+                            className="input-nivel"
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={ficha.classes[0]?.nivel || 1}
+                            onChange={e => {
+                                const val = Math.max(1, Math.min(20, parseInt(e.target.value) || 1));
+                                const nc = ficha.classes.map((c, i) => (i === 0 ? { ...c, nivel: val } : c));
+                                updateFicha({ classes: nc, cabecalho: { ...ficha.cabecalho, nivel_total: calcularNivelTotal(nc) } }, true);
+                            }}
+                        />
+
+                        {ficha.classes.slice(1).map((cSec, offset) => {
+                            const idxReal = offset + 1;
+                            return (
+                                <div
+                                    key={`${cSec.nome}-${idxReal}`}
+                                    style={{
+                                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                                        background: 'rgba(40,40,64,0.75)', border: '1px solid #5c6bc0',
+                                        borderRadius: 5, padding: '2px 6px', fontSize: '0.8rem', color: '#c5cae9',
+                                    }}
+                                    title={formatarTooltipClasse(cSec.nome, (dadosClasses as any)?.[cSec.nome]) || cSec.nome}
+                                >
+                                    <span>{cSec.nome}</span>
+                                    {cSec.subclasse && <span className="subclass-badge">{cSec.subclasse}</span>}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const nc = ficha.classes.map((c, i) =>
+                                                i === idxReal ? { ...c, nivel: Math.max(1, (c.nivel || 1) - 1) } : c
+                                            );
+                                            updateFicha({ classes: nc, cabecalho: { ...ficha.cabecalho, nivel_total: calcularNivelTotal(nc) } }, true);
+                                        }}
+                                        disabled={(cSec.nivel || 1) <= 1}
+                                        style={{ width: 18, height: 18, lineHeight: '14px', padding: 0, background: '#262638', border: '1px solid #555', color: '#eee', borderRadius: 3, cursor: 'pointer' }}
+                                    >−</button>
+                                    <strong style={{ minWidth: 14, textAlign: 'center', color: '#ffd700' }}>{cSec.nivel || 1}</strong>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (calcularNivelTotal(ficha.classes) >= 20) return;
+                                            const nc = ficha.classes.map((c, i) =>
+                                                i === idxReal ? { ...c, nivel: (c.nivel || 1) + 1 } : c
+                                            );
+                                            updateFicha({ classes: nc, cabecalho: { ...ficha.cabecalho, nivel_total: calcularNivelTotal(nc) } }, true);
+                                        }}
+                                        disabled={calcularNivelTotal(ficha.classes) >= 20}
+                                        style={{ width: 18, height: 18, lineHeight: '14px', padding: 0, background: '#262638', border: '1px solid #555', color: '#eee', borderRadius: 3, cursor: 'pointer' }}
+                                    >+</button>
+                                    <button
+                                        type="button"
+                                        title={`Remover ${cSec.nome}`}
+                                        onClick={() => {
+                                            const nc = ficha.classes.filter((_, i) => i !== idxReal);
+                                            updateFicha({ classes: nc, cabecalho: { ...ficha.cabecalho, nivel_total: calcularNivelTotal(nc) } }, true);
+                                        }}
+                                        style={{ marginLeft: 2, background: 'transparent', border: 'none', color: '#ef9a9a', cursor: 'pointer', fontSize: '0.85rem', padding: '0 2px' }}
+                                    >×</button>
+                                </div>
+                            );
+                        })}
+
+                        {calcularNivelTotal(ficha.classes) < 20 && (
+                            <button
+                                type="button"
+                                onClick={() => setSelectorAtivo('multiclasse')}
+                                title="Adicionar 1º nível em outra classe (Multiclasse — T20 JdA p. 33)"
+                                style={{
+                                    padding: '3px 8px', background: 'rgba(255,215,0,0.12)',
+                                    border: '1px solid rgba(255,215,0,0.45)', color: '#ffd700',
+                                    borderRadius: 4, cursor: 'pointer', fontSize: '0.76rem', fontWeight: 600,
+                                }}
+                            >
+                                + Multiclasse
+                            </button>
+                        )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
-                        <label style={{ fontSize: '0.8rem', color: '#888' }}>NV</label>
-                        <input className="input-nivel" type="number" min={1} max={20} value={ficha.classes[0]?.nivel} onChange={e => { const nc = [...ficha.classes]; nc[0].nivel = parseInt(e.target.value); updateFicha({ classes: nc }, true); }} />
+                        {ficha.classes.length > 1 && (
+                            <span style={{ fontSize: '0.78rem', color: '#ffd700', fontWeight: 700, marginRight: 4 }}>
+                                NV {calcularNivelTotal(ficha.classes)}
+                            </span>
+                        )}
                         <button
                             onClick={handleLevelUp}
                             style={{ padding: "4px 10px", backgroundColor: "#9c27b0", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: "bold", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "5px" }}
@@ -1406,6 +1516,7 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                     <div style={{ padding: '15px' }}>
                         <SpellSummary
                             magias={ficha.combate.magias}
+                            circuloMaximoPorTipo={ficha.combate.circulo_maximo_por_tipo}
                             onOpenDetalhes={() => setShowFullGrimorio(true)}
                             onSpellClick={(m) => setViewSpell(m)}
                         />
@@ -1584,6 +1695,39 @@ if (loading || !ficha) return <div className="loading-screen">Carregando grimór
                         };
                     })}
                 onConfirm={(nome) => handleSelecionarEntidade('classe', nome)}
+                onFechar={() => setSelectorAtivo(null)}
+            />
+
+            <EntitySelectorModal
+                aberto={selectorAtivo === 'multiclasse'}
+                titulo="Adicionar Nova Classe (Multiclasse)"
+                iconeTitulo="classe"
+                selecionado=""
+                itens={listaClasses
+                    .filter(c => entidadePermitidaPorSuplementos((dadosClasses as any)?.[c]?.fonte, ficha.suplementos_ativos))
+                    .filter(c => !classeBloqueadaPorVariante(c, ficha.classes, dadosClasses))
+                    .map((c): EntityItem => {
+                        const info = (dadosClasses as any)?.[c];
+                        return {
+                            nome: c,
+                            icone: 'classe',
+                            bonus: formatarResumoClasse(info),
+                            descricao: formatarDescricaoClasse(info),
+                            tooltip: `${formatarTooltipClasse(c, info)}\nRegra T20 JdA (p. 33): 1º nível em nova classe concede PV/PM subsequentes, sem proficiências nem perícias iniciais.`,
+                            fonte: info?.fonte || 'T20 JdA',
+                        };
+                    })}
+                onConfirm={(nome) => {
+                    if (!nome || calcularNivelTotal(ficha.classes) >= 20) return;
+                    const bloqueio = classeBloqueadaPorVariante(nome, ficha.classes, dadosClasses);
+                    if (bloqueio) {
+                        alert(bloqueio);
+                        return;
+                    }
+                    const nc = [...ficha.classes, { nome, nivel: 1, primaria: false }];
+                    updateFicha({ classes: nc, cabecalho: { ...ficha.cabecalho, nivel_total: calcularNivelTotal(nc) } }, true);
+                    setSelectorAtivo(null);
+                }}
                 onFechar={() => setSelectorAtivo(null)}
             />
 

@@ -992,13 +992,22 @@ def atualizar_efeitos_ativos(ficha: Personagem):
 def sincronizar_escolhas_de_caminho(ficha: Personagem) -> Personagem:
     """Grava a subclasse atual na habilidade de Caminho (ex.: Caminho do Arcanista),
     para o frontend exibir a escolha como chip (padrão 'Aumento de Atributo').
-    Também limpa gatilhos vazados de saves antigos (escolha_subclasse)."""
+    Em multiclasse, busca a subclasse na classe dona da habilidade."""
     if not ficha.classes:
         return ficha
-    subclasse = ficha.classes[0].subclasse or ""
     for h in ficha.habilidades:
         efeitos = h.efeitos or {}
         if efeitos.get("escolha_subclasse"):
+            fonte_h = (h.fonte or "").strip()
+            nome_h = (h.nome or "").strip()
+            classe_dona = next(
+                (
+                    c for c in ficha.classes
+                    if (c.nome and (fonte_h.startswith(c.nome) or c.nome.lower() in nome_h.lower()))
+                ),
+                ficha.classes[0],
+            )
+            subclasse = classe_dona.subclasse or ""
             escolhas = dict(h.escolhas_aplicadas or {})
             escolhas.pop("escolha_subclasse", None)  # limpa poluição antiga
             escolhas["subclasse"] = subclasse

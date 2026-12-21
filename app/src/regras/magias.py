@@ -196,8 +196,29 @@ def validar_circulos_magias(ficha: Personagem) -> Personagem:
     Magias concedidas por habilidades/poderes (fonte 'Habilidade:') são
     preservadas, pois seguem a regra do poder que as concedeu.
     """
+    from ..dados_deuses_menores import DADOS_DEUSES_MENORES
+
     circulo_max = calcular_circulo_maximo_ficha(ficha)
     ficha.combate.circulo_maximo = circulo_max
+
+    deus_nome = (getattr(ficha.cabecalho, "deus", "") or "").strip()
+    deus_menor = DADOS_DEUSES_MENORES.get(deus_nome)
+    teto_divino = int(deus_menor.get("status_divino") or 1) if deus_menor else None
+    classes_arcanas = {"Arcanista", "Bardo", "Necromante", "Magimarcialista", "Inovador"}
+    classes_divinas = {"Clérigo", "Druida", "Frade", "Ermitão", "Usurpador"}
+    por_tipo: dict[str, int] = {}
+    for c in (ficha.classes or []):
+        nome_c = (c.nome or "").strip()
+        circ_c = calcular_circulo_maximo(nome_c, int(c.nivel or 1))
+        if circ_c <= 0:
+            continue
+        if nome_c in classes_arcanas:
+            por_tipo["Arcana"] = max(por_tipo.get("Arcana", 0), circ_c)
+        if nome_c in classes_divinas:
+            if teto_divino is not None:
+                circ_c = min(circ_c, teto_divino)
+            por_tipo["Divina"] = max(por_tipo.get("Divina", 0), circ_c)
+    ficha.combate.circulo_maximo_por_tipo = por_tipo
 
     mantidas, removidas = [], []
     for m in ficha.combate.magias:
@@ -232,61 +253,63 @@ from ..dados_magias_conhecidas import (
 
 
 def calcular_limite_magias_conhecidas(ficha: Personagem):
-    """Retorna (limite, StatCalculado) de magias ESCOLHIDAS.
-    limite None = classe sem regra definida (sem trava por enquanto)."""
-    c_prim = ficha.classes[0] if ficha.classes else None
-    if not c_prim:
+    """Retorna (limite, StatCalculado) de magias ESCOLHIDAS somando todas as classes conjuradoras.
+    limite None = nenhuma classe conjuradora com regra definida."""
+    classes_conj = [
+        c for c in (ficha.classes or [])
+        if (c.nome or "") in REGRAS_MAGIAS_CONHECIDAS
+    ]
+    if not classes_conj:
         return None, None
-    regra = REGRAS_MAGIAS_CONHECIDAS.get(c_prim.nome or "")
-    if not regra:
-        return None, None
-
-    nivel = int(c_prim.nivel or 1)
-    subclasse = (c_prim.subclasse or "").strip()
-    regra_sub = REGRAS_MAGIAS_POR_SUBCLASSE.get(subclasse, {})
 
     calc = StatCalculado()
-    calc.adicionar_bonus(
-        fonte=f"Magias iniciais de {c_prim.nome}", categoria="Classe", valor=regra["inicial"]
-    )
-    if regra_sub.get("inicial_extra"):
+    for c_conj in classes_conj:
+        regra = REGRAS_MAGIAS_CONHECIDAS[c_conj.nome or ""]
+        nivel = int(c_conj.nivel or 1)
+        subclasse = (c_conj.subclasse or "").strip()
+        regra_sub = REGRAS_MAGIAS_POR_SUBCLASSE.get(subclasse, {})
+
         calc.adicionar_bonus(
-            fonte=f"Caminho: {subclasse} (magia adicional)",
-            categoria="Poder", valor=regra_sub["inicial_extra"],
+            fonte=f"Magias iniciais de {c_conj.nome}", categoria="Classe", valor=regra["inicial"]
         )
-
-    if regra_sub.get("aprende_apenas_niveis_impares"):
-        aprendidas = len(range(3, nivel + 1, 2))
-        if aprendidas:
+        if regra_sub.get("inicial_extra"):
             calc.adicionar_bonus(
-                fonte=f"Aprendidas em níveis ímpares ({aprendidas})",
-                categoria="Classe", valor=aprendidas,
-            )
-    elif regra.get("aprende_apenas_niveis_pares"):
-        aprendidas = nivel // 2
-        if aprendidas:
-            calc.adicionar_bonus(
-                fonte=f"Aprendidas em níveis pares ({aprendidas})",
-                categoria="Classe", valor=aprendidas,
-            )
-    else:
-        por_nivel = regra.get("por_nivel", 1)
-        ganhos = (nivel - 1) * por_nivel
-        if ganhos:
-            calc.adicionar_bonus(
-                fonte=f"+{por_nivel} magia por nível ({nivel - 1} níveis)",
-                categoria="Classe", valor=ganhos,
+                fonte=f"Caminho: {subclasse} (magia adicional)",
+                categoria="Poder", valor=regra_sub["inicial_extra"],
             )
 
-    extra_circ = regra_sub.get("extra_por_circulo_novo", 0)
-    if extra_circ:
-        progressao = PROGRESSAO_CIRCULOS_POR_CLASSE.get(c_prim.nome or "", {})
-        circulos_novos = len([n for n, c in progressao.items() if c >= 2 and nivel >= n])
-        if circulos_novos:
-            calc.adicionar_bonus(
-                fonte=f"Magia extra por círculo novo ({circulos_novos})",
-                categoria="Poder", valor=circulos_novos * extra_circ,
-            )
+        if regra_sub.get("aprende_apenas_niveis_impares"):
+            aprendidas = len(range(3, nivel + 1, 2))
+            if aprendidas:
+                calc.adicionar_bonus(
+                    fonte=f"Aprendidas em níveis ímpares ({c_conj.nome}: {aprendidas})",
+                    categoria="Classe", valor=aprendidas,
+                )
+        elif regra.get("aprende_apenas_niveis_pares"):
+            aprendidas = nivel // 2
+            if aprendidas:
+                calc.adicionar_bonus(
+                    fonte=f"Aprendidas em níveis pares ({c_conj.nome}: {aprendidas})",
+                    categoria="Classe", valor=aprendidas,
+                )
+        else:
+            por_nivel = regra.get("por_nivel", 1)
+            ganhos = (nivel - 1) * por_nivel
+            if ganhos:
+                calc.adicionar_bonus(
+                    fonte=f"+{por_nivel} magia por nível ({c_conj.nome}: {nivel - 1} níveis)",
+                    categoria="Classe", valor=ganhos,
+                )
+
+        extra_circ = regra_sub.get("extra_por_circulo_novo", 0)
+        if extra_circ:
+            progressao = PROGRESSAO_CIRCULOS_POR_CLASSE.get(c_conj.nome or "", {})
+            circulos_novos = len([n for n, c in progressao.items() if c >= 2 and nivel >= n])
+            if circulos_novos:
+                calc.adicionar_bonus(
+                    fonte=f"Magia extra por círculo novo ({c_conj.nome}: {circulos_novos})",
+                    categoria="Poder", valor=circulos_novos * extra_circ,
+                )
 
     for h in ficha.habilidades:
         bonus = PODERES_QUE_DAO_MAGIAS.get(h.nome)
@@ -320,39 +343,39 @@ def _magias_classe_ate_nivel(classe_nome: str, subclasse: str, nivel: int) -> in
 
 
 def calcular_limite_magias_por_circulo(ficha: Personagem) -> dict[int, int]:
-    """Trava T20 por círculo: no nível N, você só pode ter de círculo >= C
-    as magias ganhas a partir do nível em que sua classe desbloqueou o círculo C
-    (+ bônus de poderes extras como Conhecimento Mágico).
-
-    Ex.: Frade nv 6 (2º círculo libera no nv 5): limite(6)=8, limite(4)=6 → máx 2 magias de 2º círculo.
-    """
-    c_prim = ficha.classes[0] if ficha.classes else None
-    if not c_prim:
-        return {}
-    classe_nome = c_prim.nome or ""
-    if classe_nome not in REGRAS_MAGIAS_CONHECIDAS:
-        return {}
-    nivel = int(c_prim.nivel or 1)
-    subclasse = (c_prim.subclasse or "").strip()
-    progressao = PROGRESSAO_CIRCULOS_POR_CLASSE.get(classe_nome, {})
-    if not progressao:
+    """Trava T20 por círculo somando todas as classes conjuradoras da ficha
+    (+ bônus de poderes extras como Conhecimento Mágico uma única vez nos círculos abertos)."""
+    classes_conj = [
+        c for c in (ficha.classes or [])
+        if (c.nome or "") in REGRAS_MAGIAS_CONHECIDAS
+        and PROGRESSAO_CIRCULOS_POR_CLASSE.get(c.nome or "", {})
+    ]
+    if not classes_conj:
         return {}
 
-    total_classe_atual = _magias_classe_ate_nivel(classe_nome, subclasse, nivel)
     bonus_poderes = sum(
         int(PODERES_QUE_DAO_MAGIAS.get(h.nome, 0))
         for h in (ficha.habilidades or [])
     )
 
-    limites: dict[int, int] = {}
-    for niv_desb, circ in sorted(progressao.items()):
-        if circ < 2:
-            continue
-        if nivel < niv_desb:
-            limites[circ] = 0
-        else:
-            antes = _magias_classe_ate_nivel(classe_nome, subclasse, niv_desb - 1)
-            limites[circ] = max(0, (total_classe_atual - antes) + bonus_poderes)
+    limites: dict[int, int] = {2: 0, 3: 0, 4: 0, 5: 0}
+    desbloqueado: set[int] = set()
+    for c_conj in classes_conj:
+        classe_nome = c_conj.nome or ""
+        nivel = int(c_conj.nivel or 1)
+        subclasse = (c_conj.subclasse or "").strip()
+        progressao = PROGRESSAO_CIRCULOS_POR_CLASSE.get(classe_nome, {})
+        total_classe_atual = _magias_classe_ate_nivel(classe_nome, subclasse, nivel)
+        for niv_desb, circ in sorted(progressao.items()):
+            if circ < 2 or circ not in limites:
+                continue
+            if nivel >= niv_desb:
+                desbloqueado.add(circ)
+                antes = _magias_classe_ate_nivel(classe_nome, subclasse, niv_desb - 1)
+                limites[circ] += max(0, total_classe_atual - antes)
+
+    for circ in desbloqueado:
+        limites[circ] += bonus_poderes
     return limites
 
 

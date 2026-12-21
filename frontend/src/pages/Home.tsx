@@ -370,7 +370,7 @@ const Home = () => {
                 <div className="char-list" style={{ display: 'grid', gap: '15px' }}>
                     {personagens.map((p) => {
                         const classeDisplay = p.classes && p.classes.length > 0
-                            ? `${p.classes[0].nome} ${p.classes[0].nivel}`
+                            ? p.classes.map((c: any) => `${c.nome} ${c.nivel}`).join(' / ')
                             : 'Nível 1';
 
                         return (

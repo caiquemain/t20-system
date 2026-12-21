@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.23.0',
+        data: '20/12/2026',
+        destaque: 'Multiclasse Completo (T20 JdA v1.3, p. 33 & 97 + Heróis de Arton, p. 22)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Subir de nível escolhendo classe ou abrindo Multiclasse',
+                detalhe: 'O LevelUpModal, o endpoint /level-up e o cabeçalho da Ficha agora permitem subir qualquer classe existente ou adicionar uma nova classe (com bloqueio automático de conflito entre classe básica e variante).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: 'Motor de regras completo para múltiplas classes',
+                detalhe: 'PV/PM somando atributos-chave distintos sem duplicação (ex.: Feiticeiro + Paladino soma CAR uma única vez), proficiências e perícias iniciais apenas da primária, escalas de classe usando o nível da classe dona, soma de magias conhecidas e círculos máximos separados por tipo (Arcana/Divina).',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Poderes, devoções, Grimório e exibição unificada',
+                detalhe: 'Slots de poder somam (nível – 1) por classe, a lista inclui poderes de todas as classes com nível 2+, a devoção aplica a intersecção mais restritiva entre as classes, o Grimório exibe selos de círculo por tipo e a Home/Ficha mostram "Classe A X / Classe B Y".',
+            },
+        ],
+    },
+    {
         versao: 'v2.22.0',
         data: '20/12/2026',
         destaque: 'Regras Opcionais Completas: Geração de Atributos, Combate, Lesões & Custo de Vida',

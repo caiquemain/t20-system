@@ -7,14 +7,15 @@ Regras de ouro:
 """
 import logging
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..dados_variantes_herois import validar_multiclasse_variante
 from ..dependencies import get_db
-from ..models import Personagem
+from ..models import ClasseInfo, Personagem
 from ..regras import atualizar_ficha
 from ..regras.historico import resumir_mudancas
 
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/personagens", tags=["Histórico"])
 
 class LevelUpRequest(BaseModel):
     escolhas: Dict[str, Any] = Field(default_factory=dict)  # MVP: vazio
+    classe: Optional[str] = None
 
 
 def _oid(valor: str) -> ObjectId:
@@ -56,19 +58,31 @@ async def _gravar_evento(db, evento: dict) -> str:
 
 @router.post("/{personagem_id}/level-up")
 async def level_up(personagem_id: str, payload: LevelUpRequest = LevelUpRequest(), db=Depends(get_db)):
-    """Sobe 1 nível, recalcula a ficha e grava evento com snapshot."""
+    """Sobe 1 nível (mesma classe ou nova classe em multiclasse), recalcula a ficha e grava snapshot."""
     antes = await _buscar_personagem(db, personagem_id)
 
     if not antes.classes:
         raise HTTPException(status_code=400, detail="Ficha sem classe: impossível subir de nível")
-    nivel_atual = antes.classes[0].nivel
-    if nivel_atual >= 20:
+    nivel_total_atual = sum(int(c.nivel or 1) for c in antes.classes)
+    if nivel_total_atual >= 20:
         raise HTTPException(status_code=400, detail="Nível 20 é o máximo do T20")
 
-    # 1. Sobe o nível
+    # 1. Sobe o nível na classe escolhida (ou cria multiclasse)
     depois = antes.model_copy(deep=True)
-    depois.classes[0].nivel = nivel_atual + 1
-    depois.cabecalho.nivel_total = max(depois.cabecalho.nivel_total, nivel_atual + 1)
+    classe_alvo = (payload.classe or "").strip()
+    if classe_alvo:
+        existente = next((c for c in depois.classes if (c.nome or "").strip() == classe_alvo), None)
+        if existente:
+            existente.nivel = int(existente.nivel or 1) + 1
+        else:
+            check_var = validar_multiclasse_variante([c.nome for c in depois.classes] + [classe_alvo])
+            if not check_var.get("valido", True):
+                raise HTTPException(status_code=400, detail=check_var.get("motivo", "Multiclasse inválida"))
+            depois.classes.append(ClasseInfo(nome=classe_alvo, nivel=1, primaria=False))
+    else:
+        depois.classes[0].nivel = int(depois.classes[0].nivel or 1) + 1
+
+    depois.cabecalho.nivel_total = sum(int(c.nivel or 1) for c in depois.classes)
 
     # 2. Motor recalcula TUDO (fonte única de verdade)
     depois = _recalcular(depois)

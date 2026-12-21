@@ -216,6 +216,7 @@ reducao_pm_tipo?: Record<string, number>;
 custo_arcano_metade?: boolean;
 magias_calc?: any;
 circulo_maximo: number;
+    circulo_maximo_por_tipo?: Record<string, number>;
     limite_magias: number;
     limite_magias_por_circulo?: Record<string, number>;
     fluxo_de_mana?: number;

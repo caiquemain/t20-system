@@ -15,7 +15,7 @@ def calcular_pv_pm(ficha: Personagem):
     if not ficha.classes:
         return
 
-    c_prim = ficha.classes[0]
+    c_prim = next((c for c in ficha.classes if getattr(c, "primaria", False)), ficha.classes[0])
     dc = DADOS_CLASSES.get(c_prim.nome or "", {})
     if not dc:
         base = MAPA_SUBCLASSE_PARA_CLASSE.get(c_prim.nome or "")
@@ -93,33 +93,45 @@ def calcular_pv_pm(ficha: Personagem):
         valor=dc.get("pm_inicial", 5)
     )
 
-    attr_pm = dc.get("pm_atributo")
-    classe_nome = c_prim.nome or ""
-    subclasse = (c_prim.subclasse or "").strip()
-
-    if classe_nome == "Arcanista" and subclasse == "Feiticeiro":
-        attr_pm = "car"
-    elif classe_nome == "Arcanista" and subclasse in ("Bruxo", "Mago"):
-        attr_pm = "int"
-
-    # Magia Instintiva (Eiradaan, Heróis de Arton): pode usar Sabedoria como atributo-chave de magias arcanas
-    if (
-        classe_nome in ("Arcanista", "Bardo", "Necromante", "Magimarcialista")
-        and "magia_instintiva_sab" in (getattr(ficha, "condicoes_ativas", None) or [])
+    # T20 JdA p. 33 & 226: soma o atributo-chave de cada classe conjuradora,
+    # mas o MESMO atributo não é somado duas vezes (ex.: Feiticeiro + Paladino = CAR 1x).
+    usa_magia_instintiva = (
+        "magia_instintiva_sab" in (getattr(ficha, "condicoes_ativas", None) or [])
         and any((h.efeitos or {}).get("atributo_magia_arcana_opcao") == "sab" for h in ficha.habilidades)
-    ):
-        attr_pm = "sab"
+    )
+    attrs_pm_vistos = set()
+    for c_pm in ficha.classes:
+        c_nome = (c_pm.nome or "").strip()
+        d_pm = DADOS_CLASSES.get(c_nome, {})
+        if not d_pm:
+            base_pm = MAPA_SUBCLASSE_PARA_CLASSE.get(c_nome)
+            if base_pm:
+                d_pm = DADOS_CLASSES.get(base_pm, {})
+        attr_pm = d_pm.get("pm_atributo")
+        sub_pm = (c_pm.subclasse or "").strip()
 
-    if attr_pm:
-        mod_pm = calcular_modificador(
-            getattr(ficha.atributos, mapa_attr.get(str(attr_pm), 'inteligencia'))
-        )
-        if mod_pm != 0:
-            pm_calc.adicionar_bonus(
-                fonte=f"Atributo-chave: {str(attr_pm).upper()}",
-                categoria="Atributo",
-                valor=mod_pm
+        if c_nome == "Arcanista" and sub_pm == "Feiticeiro":
+            attr_pm = "car"
+        elif c_nome == "Arcanista" and sub_pm in ("Bruxo", "Mago"):
+            attr_pm = "int"
+
+        if usa_magia_instintiva and c_nome in ("Arcanista", "Bardo", "Necromante", "Magimarcialista"):
+            attr_pm = "sab"
+
+        if attr_pm:
+            attr_cod = str(attr_pm).lower()[:3]
+            if attr_cod in attrs_pm_vistos:
+                continue
+            attrs_pm_vistos.add(attr_cod)
+            mod_pm = calcular_modificador(
+                getattr(ficha.atributos, mapa_attr.get(attr_cod, 'inteligencia'))
             )
+            if mod_pm != 0:
+                pm_calc.adicionar_bonus(
+                    fonte=f"Atributo-chave: {attr_cod.upper()}",
+                    categoria="Atributo",
+                    valor=mod_pm
+                )
 
     for c in ficha.classes:
         n = c.nivel - 1 if c == c_prim else c.nivel
@@ -710,8 +722,12 @@ def calcular_defesa_e_deslocamento(ficha: Personagem):
         # Égide Sagrada (Paladino, T20 p.83): sob condição ativa, soma Car na Defesa (cumulativo)
         if (hab.nome or "") == "Bênção da Justiça" and "egide_sagrada" in condicoes_ativas:
             esc_raw = (hab.escolhas_aplicadas or {}).get("bencao") or (hab.escolhas_aplicadas or {}).get("escolha_bencao")
+            _classe_pal = next(
+                (c for c in (ficha.classes or []) if (c.nome or "") in ("Paladino", "Santo")),
+                ficha.classes[0] if ficha.classes else None,
+            )
             esc_bencao = esc_raw if isinstance(esc_raw, str) else (
-                ficha.classes[0].subclasse if ficha.classes else ""
+                _classe_pal.subclasse if _classe_pal else ""
             )
             if str(esc_bencao).strip() != "Montaria Sagrada":
                 mod_car = calcular_modificador(ficha.atributos.carisma)
@@ -1061,12 +1077,14 @@ def calcular_furia(ficha: Personagem) -> Optional[Dict[str, int]]:
     cada = int(escala.get("cada", 0) or 0)
     passo = int(escala.get("bonus", 0) or 0)
 
-    # Nível de classe do Bárbaro (habilidade é de classe)
+    # Nível de classe do Bárbaro (habilidade é de classe, suporta multiclasse)
     nivel_classe = 1
-    if ficha.classes:
-        c = ficha.classes[0]
-        if (c.nome or "") == "Bárbaro":
-            nivel_classe = int(c.nivel or 1)
+    _classe_barb = next(
+        (c for c in (ficha.classes or []) if (c.nome or "") in ("Bárbaro", "Machado de Pedra")),
+        None,
+    )
+    if _classe_barb:
+        nivel_classe = int(_classe_barb.nivel or 1)
 
     if cada > 0 and nivel_classe >= 1:
         passos = (nivel_classe - 1) // cada
@@ -1825,7 +1843,7 @@ def calcular_reducoes_dano(ficha: Personagem):
 
         # ── RD FIXA ESCALÁVEL (Bárbaro, Cavaleiro, Lutador) ──
         # Ex.: {"rd_fixa": 2, "escala_nivel": {"cada": 3, "bonus": 2}}
-        # Bárbaro nv 5 = RD 2; nv 8 = RD 4; nv 17 = RD 10.
+        # Bárbaro nv 5 = RD 2; nv 8 = RD 4; nv 17 = RD 10 (usa nível da classe dona).
         if "rd_fixa" in efeitos:
             rd_base = int(efeitos["rd_fixa"])
             escala = efeitos.get("escala_nivel") or {}
@@ -1833,8 +1851,11 @@ def calcular_reducoes_dano(ficha: Personagem):
             passo = int(escala.get("bonus", 0) or 0)
             rd_max = efeitos.get("rd_max")
             nivel_inicio = _nivel_inicio_da_habilidade(hab)
-            if nivel_total >= nivel_inicio and cada > 0:
-                extra = (nivel_total - nivel_inicio) // cada
+            fonte_rd = (hab.fonte or "").strip()
+            classe_rd = next((c for c in (ficha.classes or []) if c.nome and fonte_rd.startswith(c.nome)), None)
+            nivel_ref_rd = int(classe_rd.nivel or 1) if classe_rd else nivel_total
+            if nivel_ref_rd >= nivel_inicio and cada > 0:
+                extra = (nivel_ref_rd - nivel_inicio) // cada
                 rd_total = rd_base + extra * passo
                 if isinstance(rd_max, (int, float)) and rd_total > rd_max:
                     rd_total = int(rd_max)
@@ -1851,8 +1872,12 @@ def calcular_reducoes_dano(ficha: Personagem):
                 )
                 rd_armadura_pesada_total += 2 + outros_enc
             if (hab.nome or "") == "Caminho do Cavaleiro":
+                _classe_cav = next(
+                    (c for c in (ficha.classes or []) if (c.nome or "") in ("Cavaleiro", "Vassalo")),
+                    ficha.classes[0] if ficha.classes else None,
+                )
                 escolha_cam = (hab.escolhas_aplicadas or {}).get("caminho") or (
-                    ficha.classes[0].subclasse if ficha.classes else ""
+                    _classe_cav.subclasse if _classe_cav else ""
                 )
                 if str(escolha_cam).strip() == "Bastião":
                     rd_armadura_pesada_total += 5
@@ -1864,9 +1889,12 @@ def calcular_reducoes_dano(ficha: Personagem):
             cada = int(escala.get("cada", 0) or 0)
             passo = int(escala.get("bonus", 0) or 0)
             nivel_inicio = _nivel_inicio_da_habilidade(hab)
+            fonte_dn = (hab.fonte or "").strip()
+            classe_dn = next((c for c in (ficha.classes or []) if c.nome and fonte_dn.startswith(c.nome)), None)
+            nivel_ref_dn = int(classe_dn.nivel or 1) if classe_dn else nivel_total
             if cada > 0:
-                if nivel_total >= nivel_inicio:
-                    extra = (nivel_total - nivel_inicio) // cada
+                if nivel_ref_dn >= nivel_inicio:
+                    extra = (nivel_ref_dn - nivel_inicio) // cada
                     bonus_dano_geral += dano_base + extra * passo
             else:
                 bonus_dano_geral += dano_base
