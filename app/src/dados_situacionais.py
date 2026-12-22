@@ -248,6 +248,14 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "id": "manobra", "rotulo": "Agarrar e derrubar (+2 Luta; 1 PM derrubar livre)",
         "mods": {"pericias": {"Luta": 2}},
     }],
+    "Língua dos Becos": [{
+        "id": "for_car", "rotulo": "Língua dos Becos (1 PM: Força em perícias de Carisma)",
+        "mods": {"pericia_atributo_opcao": {"_attr_car": "for"}}, "custo_pm": 1,
+    }],
+    "Sarado": [{
+        "id": "diplomacia_for", "rotulo": "Diplomacia c/ alvo atraído por físicos definidos (Força)",
+        "mods": {"pericia_atributo_opcao": {"Diplomacia": "for"}},
+    }],
     "Cura pelas Mãos": [{
         "id": "curar", "rotulo": "Cura pelas Mãos (1 PM: 1d8+1 PV de luz; +1 PM/+1d8+1 a cada 4 nv)",
         "mods": {"texto": "Cura 1d8+1 PV (ou dano em mortos-vivos)"}, "custo_pm": 1, "rolagem": "1d8+1", "apenas_lembrete": True,

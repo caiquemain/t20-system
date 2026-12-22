@@ -231,6 +231,14 @@ PODERES_COM_ESCOLHA = {
     "Origem Especial: Espião": [
         {"chave": "pericia_carisma", "rotulo": "Perícia com Carisma (exceto Luta/Pontaria)", "catalogo": "PERICIAS_ESPIAO"},
     ],
+    # Heróis de Arton — Poderes com troca de atributo-chave de perícia
+    "Falatório Criativo": [
+        {"chave": "pericia_int", "rotulo": "Perícia de Carisma que usa Inteligência", "catalogo": "PERICIAS_CARISMA"},
+    ],
+    "Gênio Inovador": [
+        {"chave": "pericia_1", "rotulo": "1ª Perícia com Inteligência", "catalogo": "PERICIAS_TODAS"},
+        {"chave": "pericia_2", "rotulo": "2ª Perícia com Inteligência (diferente da 1ª)", "catalogo": "PERICIAS_TODAS"},
+    ],
     # T20 JdA — Poderes de Classe com escolha de perícias
     "Educação Privilegiada": [
         {"chave": "pericia_1", "rotulo": "1ª Perícia Treinada (Educação Privilegiada)", "catalogo": "PERICIAS_NOBRE"},
@@ -280,6 +288,18 @@ PERICIAS_ESPIAO = [
     "Iniciativa", "Intimidação", "Intuição", "Investigação", "Jogatina",
     "Ladinagem", "Misticismo", "Nobreza", "Ofício", "Percepção", "Pilotagem",
     "Reflexos", "Religião", "Sobrevivência", "Vontade",
+]
+
+PERICIAS_CARISMA = [
+    "Adestramento", "Atuação", "Diplomacia", "Enganação", "Intimidação", "Jogatina",
+]
+
+PERICIAS_TODAS = [
+    "Acrobacia", "Adestramento", "Atletismo", "Atuação", "Cavalgar", "Conhecimento",
+    "Cura", "Diplomacia", "Enganação", "Fortitude", "Furtividade", "Guerra",
+    "Iniciativa", "Intimidação", "Intuição", "Investigação", "Jogatina",
+    "Ladinagem", "Luta", "Misticismo", "Nobreza", "Ofício", "Percepção",
+    "Pilotagem", "Pontaria", "Reflexos", "Religião", "Sobrevivência", "Vontade",
 ]
 
 PERICIAS_NOBRE = [
@@ -413,6 +433,8 @@ def montar_catalogo_escolhas() -> dict:
         "TALENTOS_BANDO_KOBOLDS": TALENTOS_BANDO_KOBOLDS,
         "MARAVILHAS_MECANICAS_MASHIN": MARAVILHAS_MECANICAS_MASHIN,
         "PERICIAS_INT_CAR": PERICIAS_INT_CAR,
+        "PERICIAS_CARISMA": PERICIAS_CARISMA,
+        "PERICIAS_TODAS": PERICIAS_TODAS,
         "PERICIAS_PAPEL_TRIBAL": PERICIAS_PAPEL_TRIBAL,
         "TATUAGENS_MISTICAS_TAMALU": TATUAGENS_MISTICAS_TAMALU,
         "FORMATOS_DE_OUTRO_MUNDO": FORMATOS_DE_OUTRO_MUNDO,

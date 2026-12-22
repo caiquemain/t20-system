@@ -95,9 +95,14 @@ def calcular_pv_pm(ficha: Personagem):
 
     # T20 JdA p. 33 & 226: soma o atributo-chave de cada classe conjuradora,
     # mas o MESMO atributo não é somado duas vezes (ex.: Feiticeiro + Paladino = CAR 1x).
+    conds_pm = getattr(ficha, "condicoes_ativas", None) or []
     usa_magia_instintiva = (
-        "magia_instintiva_sab" in (getattr(ficha, "condicoes_ativas", None) or [])
+        "magia_instintiva_sab" in conds_pm
         and any((h.efeitos or {}).get("atributo_magia_arcana_opcao") == "sab" for h in ficha.habilidades)
+    )
+    usa_cancao_divina = (
+        "cancao_divina_sab" in conds_pm
+        and any((h.efeitos or {}).get("atributo_magia_bardo_opcao") == "sab" for h in ficha.habilidades)
     )
     attrs_pm_vistos = set()
     for c_pm in ficha.classes:
@@ -116,6 +121,8 @@ def calcular_pv_pm(ficha: Personagem):
             attr_pm = "int"
 
         if usa_magia_instintiva and c_nome in ("Arcanista", "Bardo", "Necromante", "Magimarcialista"):
+            attr_pm = "sab"
+        if usa_cancao_divina and c_nome == "Bardo":
             attr_pm = "sab"
 
         if attr_pm:

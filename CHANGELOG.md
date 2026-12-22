@@ -2,6 +2,34 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.24.0] — 2026-12-22
+### Novidades & Motor de Regras (Troca de Atributo-Chave de Perícias — 7 Livros)
+- **Auditoria completa dos 7 livros oficiais (36 ocorrências):** todas as habilidades, poderes, origens, marcas de distinção e equipamentos que alteram o atributo-chave de perícias agora funcionam de ponta a ponta no motor e na interface.
+- **5 passivas implementadas:**
+  - *Canção Divina* (*Guia de Deuses Menores* — Canora): `Atuação` → **SAB**, magia *Despedaçar* adicionada e toggle `cancao_divina_sab` para Bardo usar **SAB** em CD e PM.
+  - *Retórica Impecável* (Senador): `Nobreza` → **CAR** (além do `+2`).
+  - *Disfarce Mental* (Infiltrador de Wynlla): `Enganação` → **INT**.
+  - *Ciências Médicas* (Médico de Salistick): `Cura` → **INT** (ou `+2` se outra habilidade já conceder a mesma troca).
+  - *Tradição da Cura* (Drogadora): `Ofício (alquimista)` → **SAB** (ou `+2` se outra habilidade já conceder a mesma troca, sem `+2` espúrio pelo padrão livre de Ofício).
+- **2 escolhas permanentes:** *Falatório Criativo* (Goblin — 1 perícia de CAR → **INT**) e *Gênio Inovador* (Inventor nv 17 — até 2 perícias → **INT**), com novos catálogos `PERICIAS_CARISMA` e `PERICIAS_TODAS`.
+- **5 toggles situacionais (incluindo suporte a equipamentos equipados):**
+  - *Língua dos Becos* (1 PM: perícias de CAR → **FOR**).
+  - *Sarado* (`Diplomacia` → **FOR**).
+  - *Lógica Gnômica* (3 PM: perícias exceto ataque → **INT**).
+  - *Disfarce Mental* sob *Disfarce Ilusório* (**INT** em perícia do disfarce).
+  - *Leque* equipado (`Vontade` → **CAR**).
+- **Transparência na UI:** novo campo `fontes_atributos` em `PericiaInfo` exibido no tooltip da sigla do atributo em `SkillList.tsx` (mantendo o atributo padrão selecionado até o jogador alternar).
+
+### Correções
+- ***Acrobático* (T20 JdA):** corrigida a flag morta `atletismo_des` adicionando `pericia_atributo_opcao: {"Atletismo": "des"}`.
+- ***Vitalidade das Fadas* (Heróis de Arton):** corrigido de troca para **soma** de Carisma em Fortitude (`pericia_soma_atributo`).
+- ***Familiar: Rato* (Arcanista):** agora resolve o atributo-chave via `obter_atributo_chave_magia`, suportando Eiradaan com *Magia Instintiva* (**SAB**).
+
+### Testes
+- Adicionada suíte [`test_troca_atributo_pericias.py`](app/tests/test_troca_atributo_pericias.py) cobrindo regressão das existentes, 3 bugs, 5 passivas, 2 escolhas e 5 toggles ON/OFF (**1.600 testes** passando e build do frontend validado).
+
+---
+
 ## [2.13.1] — 2026-12-20
 ### Correções
 - **Mashin (Raça Isolada & Chassi do Golem Desperto — *Ameaças de Arton* p. 134 e p. 159–160):**

@@ -356,7 +356,11 @@ HABILIDADES_GERAIS = {
         "descricao": "Usa Destreza em Atletismo. Ignora terreno difícil. Pode investir em terreno difícil.",
         "fonte": "T20 JdA",
         "requisitos": ["Des 2"],
-        "efeitos": {"atletismo_des": True, "imunidade_terreno_dificil": True}
+        "efeitos": {
+            "atletismo_des": True,
+            "pericia_atributo_opcao": {"Atletismo": "des"},
+            "imunidade_terreno_dificil": True,
+        }
     },
     "Ao_Sabor_Destino": {
         "nome": "Ao Sabor do Destino",

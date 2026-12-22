@@ -44,10 +44,18 @@ PREFIXO = "sit:"
 ALVOS_APLICADOS = {
     "defesa", "deslocamento", "ataque", "ataque_cac", "ataque_dist", "dano",
     "dano_dados", "margem_ameaca", "multiplicador_critico", "pericias",
-    "pericias_todas", "resistencias", "rd", "cd_magias",
+    "pericias_todas", "resistencias", "rd", "cd_magias", "pericia_atributo_opcao",
 }
 ALVOS_LEMBRETE = {"custo_pm_magias", "pv_temp", "pm_temp", "cd", "texto"}
 RESISTENCIAS = ("Fortitude", "Reflexos", "Vontade")
+
+SITUACIONAIS_EQUIPAMENTO: Dict[str, List[Dict[str, Any]]] = {
+    "leque": [{
+        "id": "vontade_car",
+        "rotulo": "Abanar-se com Leque (1×/cena: Carisma em Vontade)",
+        "mods": {"pericia_atributo_opcao": {"Vontade": "car"}},
+    }],
+}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -166,7 +174,65 @@ def listar_situacionais(ficha) -> List[Dict[str, Any]]:
             ent["requisito_ok"] = requisito_atendido(ficha, ent.get("requer"))
             ent["ativo"] = _toggle_ligado(ficha, ent, ativas)
             out.append(ent)
+    for it in (getattr(ficha.inventario, "equipamentos", None) or []):
+        if not it.equipado:
+            continue
+        itens_eq = SITUACIONAIS_EQUIPAMENTO.get((it.nome or "").strip().lower()) or []
+        for i, e in enumerate(itens_eq):
+            ent_id = id_toggle(it.nome, e.get("id") or str(i + 1))
+            if ent_id in vistos:
+                continue
+            vistos.add(ent_id)
+            ent_norm = {
+                "id": ent_id,
+                "habilidade": it.nome,
+                "rotulo": e.get("rotulo") or it.nome,
+                "mods": dict(e.get("mods") or {}),
+                "custo_pm": int(e.get("custo_pm") or 0),
+                "automatico": bool(e.get("automatico")),
+                "rolagem": e.get("rolagem") or None,
+                "requer": e.get("requer") or None,
+            }
+            ent_norm["requisito_ok"] = requisito_atendido(ficha, ent_norm.get("requer"))
+            ent_norm["ativo"] = _toggle_ligado(ficha, ent_norm, ativas)
+            out.append(ent_norm)
     return out
+
+
+def opcoes_atributo_pericias(ficha) -> List[Tuple[str, str, str]]:
+    """Retorna [(nome_pericia, attr_cod, fonte)] dos toggles ativos com troca de atributo."""
+    from ..dados_pericias import DADOS_PERICIAS
+    oficios_ficha = [
+        k for k in (getattr(ficha, "pericias", None) or {}).keys()
+        if isinstance(k, str) and k.startswith("Ofício")
+    ]
+    todas_pericias = sorted(set(DADOS_PERICIAS.keys()) | set(oficios_ficha))
+    saida: List[Tuple[str, str, str]] = []
+    for e in listar_situacionais(ficha):
+        if not e["ativo"]:
+            continue
+        pao = e["mods"].get("pericia_atributo_opcao")
+        if not isinstance(pao, dict):
+            continue
+        fonte = e["habilidade"]
+        for p_alvo, attr_cod in pao.items():
+            if not isinstance(p_alvo, str) or not isinstance(attr_cod, str):
+                continue
+            attr_norm = attr_cod.strip().lower()[:3]
+            if p_alvo == "_attr_car":
+                for p, meta in DADOS_PERICIAS.items():
+                    if str(meta.get("atributo") or "").lower()[:3] == "car":
+                        saida.append((p, attr_norm, fonte))
+            elif p_alvo == "_todas_exceto_ataque":
+                for p in todas_pericias:
+                    if p not in ("Luta", "Pontaria"):
+                        saida.append((p, attr_norm, fonte))
+            elif p_alvo == "_todas":
+                for p in todas_pericias:
+                    saida.append((p, attr_norm, fonte))
+            else:
+                saida.append((p_alvo, attr_norm, fonte))
+    return saida
 
 
 def mods_ativos(ficha) -> List[Tuple[str, Dict[str, Any]]]:

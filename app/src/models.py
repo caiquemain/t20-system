@@ -200,6 +200,7 @@ class PericiaInfo(BaseModel):
     bonus_automatico: Optional[int] = 0
     atributo_selecionado: Optional[str] = None
     atributos_possiveis: List[str] = []
+    fontes_atributos: Dict[str, List[str]] = {}
     fontes_bonus: List[str] = []
     # 🚀 NOVO: transparência detalhada (mantém fontes_bonus antigo p/ compatibilidade)
     calculo: Optional[StatCalculado] = None

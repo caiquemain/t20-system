@@ -376,6 +376,31 @@ def processar_escolhas_suplementos(ficha: Personagem) -> None:
                 ef["pericia_atributo_opcao"] = pao
                 hab.efeitos = ef
 
+        # ── HERÓIS: FALATÓRIO CRIATIVO (Goblin: 1 perícia de Carisma -> Inteligência) ──
+        elif hab.nome == "Falatório Criativo":
+            from ..dados_escolhas import PERICIAS_CARISMA
+            p_int = str(esc.get("pericia_int") or "").strip()
+            if p_int in PERICIAS_CARISMA:
+                pao = dict(ef.get("pericia_atributo_opcao") or {})
+                pao[p_int] = "int"
+                ef["pericia_atributo_opcao"] = pao
+                hab.efeitos = ef
+
+        # ── HERÓIS: GÊNIO INOVADOR (Inventor nv 17: até 2 perícias -> Inteligência) ──
+        elif hab.nome == "Gênio Inovador":
+            from ..dados_escolhas import PERICIAS_TODAS
+            escolhidas = []
+            for k_p in ("pericia_1", "pericia_2"):
+                p_val = str(esc.get(k_p) or "").strip()
+                if p_val in PERICIAS_TODAS and p_val not in escolhidas:
+                    escolhidas.append(p_val)
+            if escolhidas:
+                pao = dict(ef.get("pericia_atributo_opcao") or {})
+                for p_val in escolhidas:
+                    pao[p_val] = "int"
+                ef["pericia_atributo_opcao"] = pao
+                hab.efeitos = ef
+
     # Escriba concede Lendas e Histórias automaticamente (sem precisar de escolha)
     for hab in list(ficha.habilidades):
         if hab.nome == "Origem Especial: Escriba":

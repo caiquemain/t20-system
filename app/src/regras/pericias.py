@@ -57,9 +57,23 @@ def inicializar_pericias(ficha: Personagem):
 
     # 2. Coleta de Dados de Habilidades
     opcoes_atributos_extras: Dict[str, List[str]] = {}
+    fontes_atributos_extras: Dict[str, Dict[str, List[str]]] = {}
+    pendentes_ou_bonus: List[tuple] = []
     detalhamento_bonus: Dict[str, List[Dict[str, Any]]] = {}
     bonus_por_atributo: Dict[str, int] = {}
     bonus_condicional: Dict[str, List[Dict[str, Any]]] = {}
+
+    def _registrar_opcao_attr(p_alvo: str, novo_attr: str, fonte: str) -> None:
+        attr_norm = (novo_attr or "").strip().lower()[:3]
+        if not p_alvo or not attr_norm:
+            return
+        lista = opcoes_atributos_extras.setdefault(p_alvo, [])
+        if attr_norm not in lista:
+            lista.append(attr_norm)
+        mapa_f = fontes_atributos_extras.setdefault(p_alvo, {})
+        fontes_a = mapa_f.setdefault(attr_norm, [])
+        if fonte and fonte not in fontes_a:
+            fontes_a.append(fonte)
 
     tamanho = getattr(ficha.descricao, "tamanho", TamanhoEnum.MEDIO)
     # T20 JdA p.106, Tabela 1-4: modificador de Furtividade por categoria
@@ -123,9 +137,10 @@ def inicializar_pericias(ficha: Personagem):
         if "pericia_atributo_opcao" in efeitos and isinstance(efeitos["pericia_atributo_opcao"], dict):
             for p_alvo, novo_attr in efeitos["pericia_atributo_opcao"].items():
                 if isinstance(p_alvo, str) and isinstance(novo_attr, str):
-                    if p_alvo not in opcoes_atributos_extras:
-                        opcoes_atributos_extras[p_alvo] = []
-                    opcoes_atributos_extras[p_alvo].append(novo_attr)
+                    _registrar_opcao_attr(p_alvo, novo_attr, hab.nome)
+
+        if "pericia_atributo_opcao_ou_bonus" in efeitos and isinstance(efeitos["pericia_atributo_opcao_ou_bonus"], dict):
+            pendentes_ou_bonus.append((hab.nome, efeitos["pericia_atributo_opcao_ou_bonus"]))
 
         # 1. Bônus Específicos Diretos (Fixo ou Escalável por nível, ex.: Esquiva Sagaz)
         if "bonus_pericia" in efeitos and isinstance(efeitos["bonus_pericia"], dict):
@@ -639,6 +654,45 @@ def inicializar_pericias(ficha: Personagem):
         if isinstance(k, str) and k.startswith("Ofício"):
             set_chaves.add(k)
 
+    # Pass 1b: Trocas de atributo-chave vindas de toggles situacionais/equipamentos ativos
+    from .situacionais import opcoes_atributo_pericias as _opcoes_attr_sit
+    for p_sit, attr_sit, fonte_sit in _opcoes_attr_sit(ficha):
+        _registrar_opcao_attr(p_sit, attr_sit, fonte_sit)
+
+    # Pass 2: Habilidades "usa X ou, se já faz por outro efeito, +bonus" (ex.: Ciências Médicas, Tradição da Cura)
+    for hab_nome_ob, mapa_ob in pendentes_ou_bonus:
+        for p_alvo, cfg in mapa_ob.items():
+            if not isinstance(p_alvo, str) or not isinstance(cfg, dict):
+                continue
+            attr_ob = str(cfg.get("atributo") or "").strip().lower()[:3]
+            bonus_ob = int(cfg.get("bonus_se_ja_possui") or 0)
+            if not attr_ob:
+                continue
+            if p_alvo.lower().startswith("ofício") and "alquim" in p_alvo.lower():
+                alvos_reais = [
+                    k for k in sorted(set_chaves)
+                    if k.lower().startswith("ofício") and "alquim" in k.lower()
+                ]
+                if not alvos_reais:
+                    alvos_reais = [p_alvo]
+                    set_chaves.add(p_alvo)
+            else:
+                alvos_reais = [p_alvo]
+                if p_alvo.startswith("Ofício"):
+                    set_chaves.add(p_alvo)
+            for alvo_real in alvos_reais:
+                outras_fontes = [
+                    f for f in fontes_atributos_extras.get(alvo_real, {}).get(attr_ob, [])
+                    if f != hab_nome_ob
+                ]
+                if outras_fontes and bonus_ob:
+                    detalhamento_bonus.setdefault(alvo_real, []).append({
+                        "fonte": f"{hab_nome_ob} (já usa {attr_ob.upper()})",
+                        "valor": bonus_ob,
+                    })
+                else:
+                    _registrar_opcao_attr(alvo_real, attr_ob, hab_nome_ob)
+
     lista_ordenada = sorted(list(set_chaves))
 
     for nome_pericia in lista_ordenada:
@@ -833,6 +887,7 @@ def inicializar_pericias(ficha: Personagem):
             bonus_automatico=total_automatico,
             atributo_selecionado=attr_final,
             atributos_possiveis=possiveis,
+            fontes_atributos=fontes_atributos_extras.get(nome_pericia, {}),
             fontes_bonus=fontes_bonus,
             calculo=calc
         )

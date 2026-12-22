@@ -623,6 +623,14 @@ SITUACIONAIS_HEROIS: Dict[str, List[Dict[str, Any]]] = {
         {"id": "inamistoso", "rotulo": "Enfeitiçar alvo inamistoso (+2 CD)", "mods": {"cd_magias": 2}},
         {"id": "hostil", "rotulo": "Enfeitiçar alvo hostil (+5 CD)", "mods": {"cd_magias": 5}},
     ],
+    "Lógica Gnômica": [{
+        "id": "int_pericia", "rotulo": "Lógica Gnômica (1×/cena, 3 PM: Inteligência em perícia exceto ataque)",
+        "mods": {"pericia_atributo_opcao": {"_todas_exceto_ataque": "int"}}, "custo_pm": 3,
+    }],
+    "Disfarce Mental": [{
+        "id": "disfarce_ilusorio", "rotulo": "Sob Disfarce Ilusório (INT na perícia do disfarce; +5 vs Adivinhação)",
+        "mods": {"pericia_atributo_opcao": {"_todas": "int"}},
+    }],
 }
 
 NARRATIVOS_HEROIS: Dict[str, str] = {

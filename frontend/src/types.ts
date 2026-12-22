@@ -157,6 +157,7 @@ export interface PericiaInfo {
     bonus_automatico?: number;
     atributo_selecionado?: string;
     atributos_possiveis?: string[];
+    fontes_atributos?: Record<string, string[]>;
     atributo_override?: string;
     fontes_bonus?: string[];
 }

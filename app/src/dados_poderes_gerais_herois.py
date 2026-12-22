@@ -218,7 +218,7 @@ _RACA: Dict[str, Dict[str, Any]] = {
     "HA_Raca_Valentia_Nata": _pr("Valentia Nata", ["Hynne"], "Imunidade a medo e +5 em Iniciativa.", [], {"imunidade": ["Medo"], "bonus_pericia": {"Iniciativa": 5}}),
     "HA_Raca_Veneno_Aprimorado": _pr("Veneno Aprimorado", ["Medusa"], "Veneno de Natureza Venenosa passa a causar perda de 2d12 PV.", ["Con 1"]),
     "HA_Raca_Vigilancia_Elfica": _pr("Vigilância Élfica", ["Elfo", "Meio-Elfo", "Naidora"], "No 1º turno de cada combate, recebe uma ação de movimento adicional."),
-    "HA_Raca_Vitalidade_Fadas": _pr("Vitalidade das Fadas", ["Dahllan", "Duende", "Sátiro", "Sílfide"], "Soma Carisma nos PV iniciais e em Fortitude, e recebe +1 PV por nível a partir do 2º.", [], {"pv_soma_atributo": "car", "pv_max_nivel": 1, "pericia_atributo_opcao": {"Fortitude": "car"}}),
+    "HA_Raca_Vitalidade_Fadas": _pr("Vitalidade das Fadas", ["Dahllan", "Duende", "Sátiro", "Sílfide"], "Soma Carisma nos PV iniciais e em Fortitude, e recebe +1 PV por nível a partir do 2º.", [], {"pv_soma_atributo": "car", "pv_max_nivel": 1, "pericia_soma_atributo": {"Fortitude": "car"}}),
 }
 
 

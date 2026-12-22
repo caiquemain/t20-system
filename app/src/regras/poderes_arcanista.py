@@ -148,9 +148,13 @@ def aplicar_poderes_arcanista(ficha: Personagem):
                 elif familiar_escolhido == "Rato":
                     if not isinstance(hab.efeitos, dict):
                         hab.efeitos = {}
-                    chave_attr = "car" if subclasse == "Feiticeiro" else "int"
-                    pao = hab.efeitos.setdefault("pericia_atributo_opcao", {})
+                    from .custo_magia import obter_atributo_chave_magia
+                    attr_arc = (obter_atributo_chave_magia(ficha, "Arcanista") or "").strip().lower()
+                    mapa_3 = {"sabedoria": "sab", "carisma": "car", "inteligencia": "int"}
+                    chave_attr = mapa_3.get(attr_arc) or ("car" if subclasse == "Feiticeiro" else "int")
+                    pao = dict(hab.efeitos.get("pericia_atributo_opcao") or {})
                     pao["Fortitude"] = chave_attr
+                    hab.efeitos["pericia_atributo_opcao"] = pao
 
                 # Falcão: Imunidades
                 elif familiar_escolhido == "Falcão":
