@@ -310,7 +310,10 @@ export const SkillList: React.FC<SkillListProps> = ({ ficha, dadosClasses, updat
                             borderBottom: podeTrocarAtributo ? '1px dotted #64b5f6' : 'none',
                             fontWeight: podeTrocarAtributo ? 'bold' : 'normal'
                         }}
-                        title={podeTrocarAtributo ? `Clique para alternar (Opções: ${atributosPossiveis.join(', ').toUpperCase()})` : ''}
+                        title={podeTrocarAtributo ? `Clique para alternar — Opções: ${atributosPossiveis.map((a: string) => {
+                            const srcs = ((info as any).fontes_atributos || {})[a] as string[] | undefined;
+                            return srcs && srcs.length > 0 ? `${a.toUpperCase()} (${srcs.join(', ')})` : a.toUpperCase();
+                        }).join(', ')}` : ''}
                     >
                         <span>{atributoAtual.toUpperCase()}</span>
                     </div>

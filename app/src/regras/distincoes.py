@@ -52,9 +52,11 @@ EFEITOS_PODERES_DISTINCAO: Dict[str, Dict[str, Any]] = {
     },
     # Deuses de Arton (Cap. 2)
     "Aspecto de Kallyadranoch": {"imunidade": ["Aura Aterradora de dragões"]},
+    # Heróis de Arton — Troca de atributo-chave de perícia
+    "Disfarce Mental": {"pericia_atributo_opcao": {"Enganação": "int"}},
 }
 
-# Efeitos passivos reais de Marcas da Distinção (Deuses de Arton, Cap. 2)
+# Efeitos passivos reais de Marcas da Distinção (Deuses de Arton & Heróis de Arton, Cap. 2)
 EFEITOS_MARCAS_DISTINCAO: Dict[str, Dict[str, Any]] = {
     "Chapéu do Bobo": {
         "bonus_pericia": {"Atuação": 2, "Enganação": 2, "Diplomacia": -2, "Intimidação": -2}
@@ -67,6 +69,16 @@ EFEITOS_MARCAS_DISTINCAO: Dict[str, Dict[str, Any]] = {
     },
     "Escudo da Realidade": {
         "bonus_pericia": {"Fortitude": 5, "Reflexos": 5, "Vontade": 5}
+    },
+    "Ciências Médicas": {
+        "pericia_atributo_opcao_ou_bonus": {
+            "Cura": {"atributo": "int", "bonus_se_ja_possui": 2}
+        }
+    },
+    "Tradição da Cura": {
+        "pericia_atributo_opcao_ou_bonus": {
+            "Ofício (alquimista)": {"atributo": "sab", "bonus_se_ja_possui": 2}
+        }
     },
 }
 

@@ -442,6 +442,10 @@ def obter_atributo_chave_magia(ficha: Personagem, classe_nome: Optional[str] = N
         (h.efeitos or {}).get("atributo_magia_arcana_opcao") == "sab"
         for h in (ficha.habilidades or [])
     )
+    usa_sab_bardo = "cancao_divina_sab" in conds and any(
+        (h.efeitos or {}).get("atributo_magia_bardo_opcao") == "sab"
+        for h in (ficha.habilidades or [])
+    )
     arcanas = CLASSES_CONJURADORAS_ARCANAS | {"Necromante", "Magimarcialista", "Inovador"}
     candidatos = []
     for c in (ficha.classes or []):
@@ -450,7 +454,7 @@ def obter_atributo_chave_magia(ficha: Personagem, classe_nome: Optional[str] = N
             continue
         sub = (c.subclasse or "").strip()
         attr: Optional[str] = None
-        if usa_sab_arcana and nome in arcanas:
+        if (usa_sab_arcana and nome in arcanas) or (usa_sab_bardo and nome == "Bardo"):
             attr = "sabedoria"
         elif nome == "Arcanista":
             attr = "carisma" if sub == "Feiticeiro" else "inteligencia"

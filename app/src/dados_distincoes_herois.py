@@ -2043,7 +2043,7 @@ DADOS_DISTINCOES_HEROIS: Dict[str, Dict[str, Any]] = {
         'marca': {
             'nome': 'Retórica Impecável',
             'descricao': 'Enquanto as legiões lutam com gládios e escudos, o senador luta com palavras. Você recebe +2 em Nobreza e pode usar Carisma como atributo-chave dessa perícia (em vez de Inteligência).',
-            'efeitos': {'bonus_pericia': {'Nobreza': 2}},
+            'efeitos': {'bonus_pericia': {'Nobreza': 2}, 'pericia_atributo_opcao': {'Nobreza': 'car'}},
         },
         'poderes': [
             {

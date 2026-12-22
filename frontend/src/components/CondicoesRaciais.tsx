@@ -7,11 +7,13 @@ const CONDICAO_POR_HABILIDADE: Record<string, string> = {
     'Conhecimento das Rochas': 'subterraneo',
     'Reptiliano': 'sem_armadura',
     'Magia Instintiva': 'magia_instintiva_sab',
+    'Canção Divina': 'cancao_divina_sab',
 };
 const CONDICOES: Record<string, { label: string; icone: IconName; desc: string }> = {
     subterraneo: { label: 'No subterrâneo', icone: 'escalada', desc: '+2 Percepção/Sobrevivência (Conhecimento das Rochas)' },
     sem_armadura: { label: 'Sem armadura ou roupas pesadas', icone: 'voo', desc: '+5 Furtividade (Reptiliano)' },
     magia_instintiva_sab: { label: 'Usar Sabedoria (Magias Arcanas e Misticismo)', icone: 'magia', desc: 'Troca o atributo-chave de magias arcanas (CD e PM) e Misticismo para SAB' },
+    cancao_divina_sab: { label: 'Usar Sabedoria (Magias de Bardo e Atuação)', icone: 'magia', desc: 'Troca o atributo-chave de magias de Bardo (CD e PM) e Atuação para SAB (Canção Divina)' },
 };
 
 const LICANTROPIA_FORMAS: Array<{
