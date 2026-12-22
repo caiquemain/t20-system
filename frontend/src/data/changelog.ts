@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.24.0',
+        data: '22/12/2026',
+        destaque: 'Troca de Atributo-Chave em Perícias Completa (Auditoria dos 7 Livros)',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: '5 passivas e 2 escolhas permanentes no motor de regras',
+                detalhe: 'Canção Divina (Atuação SAB, Despedaçar e toggle para magias de Bardo em SAB), Retórica Impecável (Nobreza CAR), Disfarce Mental (Enganação INT), Ciências Médicas (Cura INT ou +2), Tradição da Cura (Ofício alquimista SAB ou +2), Falatório Criativo (Goblin) e Gênio Inovador (Inventor nv 17).',
+            },
+            {
+                tipo: 'novidade',
+                titulo: '5 toggles situacionais (incluindo equipamento)',
+                detalhe: 'Língua dos Becos (1 PM: perícias de CAR → FOR), Sarado (Diplomacia → FOR), Lógica Gnômica (3 PM: perícias exceto ataque → INT), Disfarce Mental sob Disfarce Ilusório (INT) e Leque equipado (Vontade → CAR).',
+            },
+            {
+                tipo: 'correcao',
+                titulo: 'Correções em Acrobático, Vitalidade das Fadas e Familiar Rato',
+                detalhe: 'Acrobático agora libera DES em Atletismo, Vitalidade das Fadas soma Carisma em Fortitude (em vez de trocar), Familiar Rato respeita Magia Instintiva (SAB) de Eiradaan e o tooltip da perícia exibe a origem de cada atributo alternativo.',
+            },
+        ],
+    },
+    {
         versao: 'v2.23.0',
         data: '20/12/2026',
         destaque: 'Multiclasse Completo (T20 JdA v1.3, p. 33 & 97 + Heróis de Arton, p. 22)',
