@@ -11,3 +11,7 @@ __pycache__/
 *.pyo
 .pytest_cache/
 .venv/
+
+# Livros de referência locais (direitos autorais / marcas d'água)
+livros_ref/
+
