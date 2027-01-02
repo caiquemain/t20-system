@@ -223,7 +223,11 @@ def calcular_custo_magia(ficha: Personagem, magia,
     for hab in ficha.habilidades:
         rc_prim = (hab.efeitos or {}).get("reducao_pm_magias_escolhidas")
         if rc_prim or (hab.nome or "") == "Aspecto da Primavera":
-            lista_prim = (hab.escolhas_aplicadas or {}).get("magias_aspecto_primavera") or []
+            esc_prim = hab.escolhas_aplicadas or {}
+            lista_prim = list(esc_prim.get("magias_aspecto_primavera") or [])
+            for k_p, v_p in esc_prim.items():
+                if k_p.startswith("magia_") and isinstance(v_p, str) and v_p.strip():
+                    lista_prim.append(v_p.strip())
             if any(str(m).strip().lower() == nome_magia_low for m in lista_prim):
                 val_p = int((rc_prim or {}).get("valor", 1)) if isinstance(rc_prim, dict) else 1
                 total -= val_p

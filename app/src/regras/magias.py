@@ -222,7 +222,10 @@ def validar_circulos_magias(ficha: Personagem) -> Personagem:
 
     mantidas, removidas = [], []
     for m in ficha.combate.magias:
-        eh_de_habilidade = str(m.fonte or "").startswith("Habilidade:")
+        eh_de_habilidade = (
+            str(m.fonte or "").startswith("Habilidade:")
+            or str(m.fonte_origem or "").startswith(("Racial:", "Poder:"))
+        )
         if eh_de_habilidade or _circulo_da_magia(m) <= circulo_max:
             mantidas.append(m)
         else:
@@ -403,54 +406,70 @@ CUSTO_POR_CIRCULO = {1: 1, 2: 3, 3: 6, 4: 10, 5: 15}
 
 def sincronizar_magias_raciais(ficha: Personagem):
     """Lote R5: injeta no Grimório as magias concedidas por habilidades
-    raciais (magia_adicional fixa e magia_adicional_escolha) e remove
-    as que não valem mais após troca de escolha."""
+    raciais (magia_adicional fixa e magia_adicional_escolha) e por poderes
+    concedidos com escolha de magia (Centelha Mágica), removendo as que
+    não valem mais após troca de escolha."""
     from ..models import Magia as MagiaModel
     try:
         from ..dados_magias import DADOS_MAGIAS
     except Exception:
         DADOS_MAGIAS = {}
 
-    desejadas: Dict[str, tuple] = {}
+    desejadas_raciais: Dict[str, tuple] = {}
+    desejadas_poderes: Dict[str, tuple] = {}
     for hab in ficha.habilidades:
-        ma = (hab.efeitos or {}).get("magia_adicional")
+        ef = hab.efeitos or {}
+        esc = hab.escolhas_aplicadas or {}
+        ma = ef.get("magia_adicional")
         if isinstance(ma, dict) and ma.get("nome"):
-            desejadas[ma["nome"]] = (hab.nome, ma.get("atributo", ""))
-        mae = (hab.efeitos or {}).get("magia_adicional_escolha")
+            desejadas_raciais[ma["nome"]] = (hab.nome, ma.get("atributo", ""))
+        mae = ef.get("magia_adicional_escolha")
         if isinstance(mae, dict):
             qtd = int(mae.get("quantidade", 1))
             for i in range(qtd):
-                escolha = (hab.escolhas_aplicadas or {}).get(f"magia_{i}")
+                escolha = esc.get(f"magia_{i}")
                 if isinstance(escolha, str) and escolha:
-                    desejadas[escolha] = (hab.nome, mae.get("atributo", ""))
+                    desejadas_raciais[escolha] = (hab.nome, mae.get("atributo", ""))
+        if ef.get("magia_concedida_escolha_1_circulo") or (hab.nome or "") == "Centelha Mágica":
+            escolha_cm = esc.get("magia_1") or esc.get("magia") or esc.get("magia_escolhida")
+            if isinstance(escolha_cm, str) and escolha_cm.strip():
+                desejadas_poderes[escolha_cm.strip()] = (hab.nome or "Centelha Mágica", "")
 
-    # Remove magias raciais que não valem mais (troca de escolha)
+    # Remove magias automáticas que não valem mais (troca de escolha ou remoção do poder)
     ficha.combate.magias = [
         m for m in ficha.combate.magias
-        if not (m.fonte_origem or "").startswith("Racial:") or m.nome in desejadas
+        if not (
+            ((m.fonte_origem or "").startswith("Racial:") and m.nome not in desejadas_raciais)
+            or ((m.fonte_origem or "") == "Poder: Centelha Mágica" and m.nome not in desejadas_poderes)
+        )
     ]
     existentes = {m.nome for m in ficha.combate.magias}
 
-    for nome, (fonte_hab, attr) in desejadas.items():
-        if nome in existentes:
-            continue
-        dados = DADOS_MAGIAS.get(nome) or {}
-        circ_raw = dados.get("circulo", 1)
-        circ = int(circ_raw) if str(circ_raw).isdigit() else 1
-        ficha.combate.magias.append(MagiaModel(
-            nome=nome,
-            circulo=circ,
-            escola=dados.get("escola", ""),
-            tipo=dados.get("tipo", "Universal"),
-            execucao=dados.get("execucao", ""),
-            alcance=dados.get("alcance", ""),
-            alvo=dados.get("alvo", ""),
-            duracao=dados.get("duracao", ""),
-            resistencia=dados.get("resistencia", ""),
-            custo_pm=CUSTO_POR_CIRCULO.get(circ, 1),
-            descricao=dados.get("descricao", ""),
-            atributo_chave=attr or dados.get("atributo_chave", ""),
-            fonte_origem=f"Racial: {fonte_hab}",
-            isento_armadura=True,
-        ))
-    logger.info(f"[R5] Magias raciais sincronizadas: {[m.nome for m in ficha.combate.magias if (m.fonte_origem or '').startswith('Racial:')]}")
+    def _injetar(mapa: dict, prefixo: str):
+        for nome, (fonte_hab, attr) in mapa.items():
+            if nome in existentes:
+                continue
+            dados = DADOS_MAGIAS.get(nome) or {}
+            circ_raw = dados.get("circulo", 1)
+            circ = int(circ_raw) if str(circ_raw).isdigit() else 1
+            ficha.combate.magias.append(MagiaModel(
+                nome=nome,
+                circulo=circ,
+                escola=dados.get("escola", ""),
+                tipo=dados.get("tipo", "Universal"),
+                execucao=dados.get("execucao", ""),
+                alcance=dados.get("alcance", ""),
+                alvo=dados.get("alvo", ""),
+                duracao=dados.get("duracao", ""),
+                resistencia=dados.get("resistencia", ""),
+                custo_pm=CUSTO_POR_CIRCULO.get(circ, 1),
+                descricao=dados.get("descricao", ""),
+                atributo_chave=attr or dados.get("atributo_chave", ""),
+                fonte_origem=f"{prefixo}: {fonte_hab}",
+                isento_armadura=True,
+            ))
+            existentes.add(nome)
+
+    _injetar(desejadas_raciais, "Racial")
+    _injetar(desejadas_poderes, "Poder")
+    logger.info(f"[R5] Magias raciais/concedidas sincronizadas: {[m.nome for m in ficha.combate.magias if (m.fonte_origem or '').startswith(('Racial:', 'Poder:'))]}")

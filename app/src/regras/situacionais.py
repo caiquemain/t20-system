@@ -170,6 +170,28 @@ def listar_situacionais(ficha) -> List[Dict[str, Any]]:
                         mods[k] = v + max(0, bonus_torm - 1)
                     elif k == "pericias" and isinstance(v, dict):
                         mods[k] = {pk: pv + max(0, bonus_torm - 1) for pk, pv in v.items()}
+            escala_attr = mods.pop("_escala_attr", None)
+            if isinstance(escala_attr, dict):
+                from .inventario import mod_atributo
+                nivel_tot = int(getattr(getattr(ficha, "cabecalho", None), "nivel_total", 1) or 1)
+                for alvo_ea, cfg_ea in escala_attr.items():
+                    if not isinstance(cfg_ea, dict):
+                        continue
+                    val_ea = mod_atributo(ficha, str(cfg_ea.get("attr") or ""))
+                    if cfg_ea.get("limite_nivel"):
+                        val_ea = min(val_ea, nivel_tot)
+                    if "min" in cfg_ea and cfg_ea["min"] is not None:
+                        val_ea = max(int(cfg_ea["min"]), val_ea)
+                    if alvo_ea == "_all":
+                        for k_m, v_m in list(mods.items()):
+                            if k_m.startswith("_"):
+                                continue
+                            if isinstance(v_m, int):
+                                mods[k_m] = val_ea
+                            elif k_m == "pericias" and isinstance(v_m, dict):
+                                mods[k_m] = {pk: val_ea for pk in v_m}
+                    else:
+                        mods[alvo_ea] = val_ea
             ent["mods"] = mods
             ent["requisito_ok"] = requisito_atendido(ficha, ent.get("requer"))
             ent["ativo"] = _toggle_ligado(ficha, ent, ativas)
@@ -319,7 +341,7 @@ _PASSOS_DANO = [
     "1d2", "1d3", "1d4", "1d6", "1d8", "1d10", "1d12",
     "3d6", "4d6", "4d8", "4d10", "4d12",
 ]
-_PASSOS_ALT = {"2d4": "1d8", "2d6": "1d12", "2d8": "3d6", "2d10": "3d8", "3d4": "1d12"}
+_PASSOS_ALT = {"2d4": "1d8", "2d6": "1d12", "2d8": "3d6", "2d10": "4d6", "3d8": "4d6", "3d4": "1d12"}
 
 
 def _subir_passo_dano(dado: str, passos: int = 1) -> str:
@@ -367,6 +389,38 @@ def _somar_dano_formula(formula: str, dano_fixo: int = 0, dano_dados: str = "") 
     return out or formula
 
 
+def _ataque_atende_filtro(ficha, atk, filtro: Optional[str]) -> bool:
+    """Verifica se um ataque específico cumpre o filtro de arma de um modificador situacional."""
+    if not filtro:
+        return True
+    eh_cac = (atk.teste or "") in ("Luta", "Atuação")
+    cat = {}
+    if atk.fonte == "Equipamento":
+        from .inventario import catalogo_do_item
+        cat = catalogo_do_item(atk.nome) or {}
+    habs_cat = [str(h).strip().lower() for h in (cat.get("habilidades") or [])]
+    eh_arremesso = bool(cat.get("arremessavel")) or cat.get("mecanica") == "Arremesso" or "arremesso" in habs_cat
+    if filtro == "cac":
+        return eh_cac
+    if filtro == "dist":
+        return not eh_cac
+    if filtro == "arremesso":
+        return eh_arremesso
+    if filtro == "alongada":
+        return "alongada" in habs_cat
+    if filtro == "cac_ou_arremesso_potente":
+        if eh_cac:
+            return True
+        if eh_arremesso and any((h.nome or "") == "Arremesso Potente" for h in (ficha.habilidades or [])):
+            return True
+        return False
+    if filtro == "duas_maos_nao_leve":
+        return eh_cac and atk.fonte == "Equipamento" and cat.get("empunhadura") != "Leve"
+    if filtro == "cac_corte":
+        return eh_cac and "corte" in (atk.tipo or "").strip().lower()
+    return True
+
+
 def aplicar_situacionais_ataques(ficha) -> None:
     # Lâmia — Corpo Felino: conta como Média para fins das armas que usa
     conta_medio = any(
@@ -412,11 +466,13 @@ def aplicar_situacionais_ataques(ficha) -> None:
     if not ativos:
         return
     for atk in (ficha.combate.ataques or []):
-        if atk.fonte not in ("Equipamento", "Racial", "Licantropia"):
+        if atk.fonte not in ("Equipamento", "Racial", "Licantropia", "Poder"):
             continue
         eh_cac = (atk.teste or "") in ("Luta", "Atuação")
         especial = [s for s in (atk.especial or "").split("; ") if s]
         for fonte, mods in ativos:
+            if not _ataque_atende_filtro(ficha, atk, mods.get("_filtro_arma")):
+                continue
             atq = int(mods.get("ataque") or 0)
             atq += int(mods.get("ataque_cac") or 0) if eh_cac else int(mods.get("ataque_dist") or 0)
             dano = int(mods.get("dano") or 0)
@@ -435,8 +491,18 @@ def aplicar_situacionais_ataques(ficha) -> None:
                 fontes_atq.append(f"Total: {atk.bonus_ataque}")
                 atk.cd_fontes = fontes_atq
             if passo and atk.dano and atk.dano not in ("-", "—"):
-                m_base = re.match(r"^(\d+d\d+)(.*)$", atk.dano.strip())
-                if m_base:
+                m_dupla_p = re.match(r"^(\d+d\d+)/(\d+d\d+)(.*)$", atk.dano.strip())
+                m_base = re.match(r"^(\d+d\d+)(.*)$", atk.dano.strip()) if not m_dupla_p else None
+                if m_dupla_p:
+                    n1 = _subir_passo_dano(m_dupla_p.group(1), passo)
+                    n2 = _subir_passo_dano(m_dupla_p.group(2), passo)
+                    atk.dano = f"{n1}/{n2}{m_dupla_p.group(3)}"
+                    fontes_d = [x for x in (atk.dano_fontes or []) if not x.startswith("Total:")]
+                    fontes_d.append(f"{fonte}: +{passo} passo ({m_dupla_p.group(1)}/{m_dupla_p.group(2)} → {n1}/{n2})")
+                    fontes_d.append(f"Total: {atk.dano}")
+                    atk.dano_fontes = fontes_d
+                    partes.append(f"+{passo} passo")
+                elif m_base:
                     novo_dado = _subir_passo_dano(m_base.group(1), passo)
                     atk.dano = f"{novo_dado}{m_base.group(2)}"
                     fontes_d = [x for x in (atk.dano_fontes or []) if not x.startswith("Total:")]

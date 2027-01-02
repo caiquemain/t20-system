@@ -12,11 +12,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     # ═════════════════════════════════════════════════════════════════════════
     "Ataque Poderoso": [{
         "id": "ativo", "rotulo": "Ataque Poderoso (–2 ataque, +5 dano)",
-        "mods": {"ataque_cac": -2, "dano": 5},
+        "mods": {"ataque": -2, "dano": 5, "_filtro_arma": "cac_ou_arremesso_potente"},
     }],
     "Ataque Preciso": [{
         "id": "ativo", "rotulo": "Uma arma (outra mão livre): +2 margem, +1 multiplicador",
-        "mods": {"margem_ameaca": 2, "multiplicador_critico": 1},
+        "mods": {"margem_ameaca": 2, "multiplicador_critico": 1, "_filtro_arma": "cac"},
         "requer": "uma_arma_outra_mao_livre", "automatico": True,
     }],
     "Carga de Cavalaria": [{
@@ -37,7 +37,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Disparo Rápido": [{
         "id": "ativo", "rotulo": "Disparo Rápido (ataque extra à distância, –2 ataques)",
-        "mods": {"ataque_dist": -2},
+        "mods": {"ataque_dist": -2, "_filtro_arma": "dist"},
     }],
     "Empunhadura Poderosa": [{
         "id": "arma_maior", "rotulo": "Usando arma de tamanho maior (–2 em vez de –5)",
@@ -53,11 +53,11 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Estilo de Arma Longa": [{
         "id": "alongada", "rotulo": "Arma alongada (+2 ataque)",
-        "mods": {"ataque_cac": 2},
+        "mods": {"ataque_cac": 2, "_filtro_arma": "alongada"},
     }],
     "Estilo de Arremesso": [
-        {"id": "dano", "rotulo": "Arma de arremesso (+2 dano)", "mods": {"dano": 2}},
-        {"id": "saque_rapido", "rotulo": "Com Saque Rápido (+2 ataque)", "mods": {"ataque_dist": 2}},
+        {"id": "dano", "rotulo": "Arma de arremesso (+2 dano)", "mods": {"dano": 2, "_filtro_arma": "arremesso"}},
+        {"id": "saque_rapido", "rotulo": "Com Saque Rápido (+2 ataque)", "mods": {"ataque_dist": 2, "_filtro_arma": "arremesso"}},
     ],
     "Estilo de Duas Armas": [{
         "id": "ativo", "rotulo": "Agredir com duas armas (–2 nos ataques)",
@@ -65,16 +65,16 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Estilo de Duas Mãos": [{
         "id": "duas_maos", "rotulo": "Empunhando arma de duas mãos (+5 dano)",
-        "mods": {"dano": 5},
+        "mods": {"dano": 5, "_filtro_arma": "duas_maos_nao_leve"},
     }],
     "Estilo de Uma Arma": [{
         "id": "uma_arma", "rotulo": "Uma arma e outra mão livre (+2 Defesa e Ataque)",
-        "mods": {"defesa": 2, "ataque": 2},
+        "mods": {"defesa": 2, "ataque": 2, "_filtro_arma": "cac"},
         "requer": "uma_arma_outra_mao_livre", "automatico": True,
     }],
     "Estilo Desarmado": [{
         "id": "desarmado", "rotulo": "Ataque desarmado (1d6 letal/não letal)",
-        "mods": {"texto": "Ataque desarmado 1d6"}, "rolagem": "1d6", "apenas_lembrete": True,
+        "mods": {"texto": "Ataque desarmado 1d6"}, "rolagem": "1d6", "vinculado_motor": True,
     }],
     "Finta Aprimorada": [{
         "id": "fintar", "rotulo": "Fintar (+2 Enganação, ação de movimento)",
@@ -82,7 +82,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Mira Apurada": [{
         "id": "mirar", "rotulo": "Mirando (+2 ataque e margem de ameaça)",
-        "mods": {"ataque_dist": 2, "margem_ameaca": 2},
+        "mods": {"ataque_dist": 2, "margem_ameaca": 2, "_filtro_arma": "dist"},
     }],
     "Quebrar Aprimorado": [{
         "id": "manobra", "rotulo": "Manobra Quebrar (+2 Luta; ataque extra ao destruir)",
@@ -280,14 +280,6 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "id": "aposta", "rotulo": "Apostar com Hyninn (1 PM: você e mestre rolam 1d20)",
         "mods": {"texto": "Escolha entre seu 1d20 ou o oculto do mestre"}, "custo_pm": 1, "rolagem": "1d20", "apenas_lembrete": True,
     }],
-    "Armas da Ambição": [{
-        "id": "proficiente", "rotulo": "Armas proficientes (+1 ataque e +1 margem de ameaça)",
-        "mods": {"ataque": 1, "margem_ameaca": 1}, "automatico": True,
-    }],
-    "Arsenal das Profundezas": [{
-        "id": "armas_mar", "rotulo": "Azagaia, lança ou tridente (+1 multiplicador de crítico; +2 dano passivo)",
-        "mods": {"multiplicador_critico": 1},
-    }],
     "Aura Restauradora": [{
         "id": "cura", "rotulo": "Efeitos de cura em 9m (+1 PV por dado)",
         "mods": {"cura_por_dado": 1, "texto": "+1 PV por dado em curas (raio 9m)"}, "automatico": True, "vinculado_motor": True,
@@ -308,9 +300,13 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "id": "ativo", "rotulo": "Dom da Verdade (2 PM: +5 Intuição e Percepção vs Enganação/Furtividade)",
         "mods": {"pericias": {"Intuição": 5, "Percepção": 5}}, "custo_pm": 2,
     }],
+    "Espada Justiceira": [{
+        "id": "ativo", "rotulo": "Espada Justiceira (1 PM: +1 passo de dano em arma corpo a corpo de corte, cena)",
+        "mods": {"passo_dano": 1, "_filtro_arma": "cac_corte"}, "custo_pm": 1,
+    }],
     "Espada Solar": [{
         "id": "ativo", "rotulo": "Espada Solar (1 PM: arma de corte causa +1d6 fogo até fim da cena)",
-        "mods": {"dano_dados": "1d6"}, "custo_pm": 1,
+        "mods": {"dano_dados": "1d6", "_filtro_arma": "cac_corte"}, "custo_pm": 1,
     }],
     "Êxtase da Loucura": [{
         "id": "falha", "rotulo": "Inimigo falhou em Vontade contra magia (+1 PM temp, máx SAB/cena)",
@@ -322,7 +318,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Fúria Divina": [{
         "id": "ativo", "rotulo": "Fúria Divina (2 PM: +2 ataque e dano corpo a corpo pela cena)",
-        "mods": {"ataque_cac": 2, "dano": 2}, "custo_pm": 2,
+        "mods": {"ataque_cac": 2, "dano": 2, "_filtro_arma": "cac"}, "custo_pm": 2,
     }],
     "Inimigo de Tenebra": [{
         "id": "morto_vivo", "rotulo": "Contra mortos-vivos (+1d6 dano)",
@@ -331,6 +327,13 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     "Mestre dos Mares": [{
         "id": "reduz_pm", "rotulo": "Acalmar Animal aprendido novamente (–1 PM)",
         "mods": {"custo_pm_magias": -1},
+    }],
+    "Percepção Temporal": [{
+        "id": "ativo", "rotulo": "Percepção Temporal (3 PM: +Sabedoria, mín 0 / máx nível, em ataques, Defesa e Reflexos)",
+        "mods": {
+            "ataque": 1, "defesa": 1, "pericias": {"Reflexos": 1},
+            "_escala_attr": {"_all": {"attr": "sab", "min": 0, "limite_nivel": True}},
+        }, "custo_pm": 3,
     }],
     "Pesquisa Abençoada": [
         {"id": "biblioteca", "rotulo": "Pesquisa em coleção/biblioteca pequena (+2)", "mods": {"pericias_todas": 2}},
@@ -341,12 +344,12 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "mods": {"texto": "1–2 For, 3–4 Des, 5–6 Con (+2)"}, "custo_pm": 2, "rolagem": "1d6", "apenas_lembrete": True,
     }],
     "Presas Primordiais": [{
-        "id": "mordida", "rotulo": "Mordida primordial (1 PM: 1d6 perfuração, x2, cena)",
-        "mods": {"texto": "Arma natural mordida 1d6"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
+        "id": "mordida", "rotulo": "Mordida primordial (1 PM: 1d6 perfuração x2, ou +2 passos se já tiver mordida)",
+        "mods": {"texto": "Arma natural mordida 1d6 (+2 passos se já tiver mordida)"}, "custo_pm": 1, "rolagem": "1d6", "vinculado_motor": True,
     }],
     "Presas Venenosas": [{
         "id": "veneno", "rotulo": "Arma envenenada (1 PM: próximo acerto causa perda de 1d12 PV)",
-        "mods": {"dano_dados": "1d12"}, "custo_pm": 1,
+        "mods": {"dano_dados": "1d12", "_filtro_arma": "cac"}, "custo_pm": 1,
     }],
     "Rejeição Divina": [{
         "id": "magia_divina", "rotulo": "Resistência a magia divina (+5)",
@@ -372,17 +375,13 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
         "id": "rerrolar", "rotulo": "Rerrolar teste (1 PM; se falhar perde 1d6 PM)",
         "mods": {"texto": "Falha perde 1d6 PM"}, "custo_pm": 1, "rolagem": "1d6", "apenas_lembrete": True,
     }],
-    "Tradição de Lin-Wu": [{
-        "id": "katana", "rotulo": "Com katana (proficiente em marciais: +1 margem de ameaça)",
-        "mods": {"margem_ameaca": 1},
-    }],
     "Tropas Duyshidakk": [{
         "id": "invocar", "rotulo": "Invocar 1d4+1 goblinoides capangas (2 PM, cena)",
         "mods": {"texto": "Invoca 1d4+1 goblinoides"}, "custo_pm": 2, "rolagem": "1d4+1", "apenas_lembrete": True,
     }],
     "Urro Divino": [{
         "id": "ativo", "rotulo": "Urro Divino (1 PM: soma Constituição ao dano, mín +1)",
-        "mods": {"dano": 1}, "custo_pm": 1,
+        "mods": {"dano": 1, "_escala_attr": {"dano": {"attr": "con", "min": 1}}}, "custo_pm": 1,
     }],
     "Voz da Natureza": [{
         "id": "reduz_pm", "rotulo": "Acalmar Animal aprendido novamente (–1 PM)",
@@ -406,7 +405,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Corpo Aberrante": [{
         "id": "desarmado", "rotulo": "Dano desarmado (+1 passo, +1 a cada 4 outros poderes Tormenta)",
-        "mods": {"texto": "+1 passo dano desarmado"}, "automatico": True, "apenas_lembrete": True,
+        "mods": {"texto": "+1 passo dano desarmado"}, "automatico": True, "vinculado_motor": True,
     }],
     "Cuspir Enxame": [{
         "id": "enxame", "rotulo": "Enxame rubro (2 PM: 2d6 ácido/turno; +1 PM/+1d6 por 2 outros poderes)",
@@ -414,7 +413,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Dentes Afiados": [{
         "id": "mordida", "rotulo": "Mordida (1d4 corte, x2; 1 PM ataque extra ao agredir)",
-        "mods": {"texto": "Mordida 1d4 corte"}, "custo_pm": 1, "rolagem": "1d4", "apenas_lembrete": True,
+        "mods": {"texto": "Mordida 1d4 corte"}, "custo_pm": 1, "rolagem": "1d4", "vinculado_motor": True,
     }],
     "Desprezar a Realidade": [{
         "id": "ativo", "rotulo": "Desprezar a Realidade (2 PM: 20%+5%/2 poderes chance falha, ignora terreno difícil)",
@@ -450,7 +449,7 @@ SITUACIONAIS: Dict[str, List[Dict[str, Any]]] = {
     }],
     "Visco Rubro": [{
         "id": "ativo", "rotulo": "Visco Rubro (1 PM: +1 dano corpo a corpo pela cena, escala com Tormenta)",
-        "mods": {"dano": 1, "_escala_tormenta": True}, "custo_pm": 1,
+        "mods": {"dano": 1, "_escala_tormenta": True, "_filtro_arma": "cac"}, "custo_pm": 1,
     }],
     "Lobo Solitário": [{
         "id": "sem_aliados", "rotulo": "Sem aliados em alcance curto (+1 Defesa e perícias)",

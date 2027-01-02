@@ -241,11 +241,27 @@ export const useFicha = (id: string | undefined) => {
             .filter(n => !setPoderesClasse.has(n));
         const poderesAtuais = [...poderesAtuaisClasse, ...poderesAtuaisDist];
         setClassPowersEmEdicao(poderesAtuais);
-        // [LOTE 1-UI] Recarrega as escolhas secundárias dos poderes salvos
+        // [LOTE 1-UI] Recarrega as escolhas secundárias dos poderes salvos (com suporte a múltiplos slots por poder)
         const escolhasPoderes: Record<string, Record<string, any>> = {};
+        const contagemSlot: Record<string, number> = {};
         ficha.habilidades
-            .filter(h => ehPoderDeSlotClasse(h) && h.escolhas_aplicadas && Object.keys(h.escolhas_aplicadas).length > 0)
-            .forEach(h => { escolhasPoderes[h.nome] = { ...h.escolhas_aplicadas }; });
+            .filter(ehPoderDeSlotClasse)
+            .forEach(h => {
+                const occ = contagemSlot[h.nome] || 0;
+                contagemSlot[h.nome] = occ + 1;
+                if (h.escolhas_aplicadas && Object.keys(h.escolhas_aplicadas).length > 0) {
+                    const instKey = occ === 0 ? h.nome : `${h.nome}#${occ}`;
+                    escolhasPoderes[instKey] = { ...h.escolhas_aplicadas };
+                }
+            });
+        // Também hidrata escolhas de Poderes Concedidos e de Origem (ex.: Centelha Mágica, Conhecimento Enciclopédico, Amigo Especial)
+        ficha.habilidades
+            .filter(h => !ehPoderDeSlotClasse(h) && h.escolhas_aplicadas && Object.keys(h.escolhas_aplicadas).length > 0)
+            .forEach(h => {
+                if (!escolhasPoderes[h.nome]) {
+                    escolhasPoderes[h.nome] = { ...h.escolhas_aplicadas };
+                }
+            });
         setPoderesEscolhasEmEdicao(escolhasPoderes);
         setSubclasseEmEdicao(ficha.classes[0]?.subclasse || "");
         const linhagemHab = ficha.habilidades.find(h => (h.nome || "").startsWith("Linhagem"));
@@ -376,9 +392,13 @@ export const useFicha = (id: string | undefined) => {
         novaFicha.distincoes = distincoesAtualizadas;
 
         const classeAtualNome = novaFicha.classes[0]?.nome || '';
+        const occSave: Record<string, number> = {};
         const novosPoderesClasse: Habilidade[] = classPowersEmEdicao
             .filter(nome => Boolean(nome) && !nomesPoderesDistincaoCatalogo.has(nome))
             .map(nome => {
+            const occ = occSave[nome] || 0;
+            occSave[nome] = occ + 1;
+            const instKey = occ === 0 ? nome : `${nome}#${occ}`;
             let d = Object.values(dadosHabilidadesClasse).find(
                 (x: any) => x.nome === nome && x.classe === classeAtualNome
             ) as any;
@@ -391,8 +411,27 @@ export const useFicha = (id: string | undefined) => {
                 descricao: d?.descricao || 'Poder selecionado',
                 fonte: ehPoderDeClasse ? (classeAtualNome || d.classe) : (d?.fonte || classeAtualNome || 'Classe'),
                 efeitos: d?.efeitos || {},
-                escolhas_aplicadas: poderesEscolhasEmEdicao[nome] || {}
+                escolhas_aplicadas: poderesEscolhasEmEdicao[instKey] || {}
             };
+        });
+        // Preserva escolhas feitas em poderes de Origem recém-selecionados antes do primeiro save
+        const origemNomeAtual = (novaFicha.cabecalho.origem || '').trim();
+        (origemBeneficiosEmEdicao || []).forEach(nomeOrig => {
+            if (!nomeOrig || !poderesEscolhasEmEdicao[nomeOrig]) return;
+            const jaExiste = habilidadesFinais.some((x: any) => x.nome === nomeOrig);
+            if (!jaExiste) {
+                const dOrig = Object.values(dadosHabilidades).find((x: any) => x.nome === nomeOrig) as any;
+                if (dOrig) {
+                    habilidadesFinais.push({
+                        nome: nomeOrig,
+                        tipo: 'Origem',
+                        descricao: dOrig.descricao || 'Benefício de Origem',
+                        fonte: `Origem: ${origemNomeAtual}`,
+                        efeitos: dOrig.efeitos || {},
+                        escolhas_aplicadas: { ...poderesEscolhasEmEdicao[nomeOrig] },
+                    });
+                }
+            }
         });
         // [FEITICEIRO] Upsert da linhagem escolhida
         habilidadesFinais = habilidadesFinais.filter(h => !(h.nome || "").startsWith("Linhagem"));
@@ -425,6 +464,8 @@ export const useFicha = (id: string | undefined) => {
                         tipo: "Poder Concedido",
                         descricao: dPoder.descricao,
                         fonte: `Devoção: ${novaFicha.cabecalho.deus}`,
+                        efeitos: dPoder.efeitos || {},
+                        escolhas_aplicadas: poderesEscolhasEmEdicao[dPoder.nome] || {},
                     });
                 }
             });

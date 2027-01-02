@@ -882,6 +882,22 @@ def atualizar_efeitos_ativos(ficha: Personagem):
                 lista_efeitos.append(f"Mestre em Arma ({arma_ma}): +1 passo de dano; 2 PM para rolar novamente teste de ataque")
             else:
                 lista_efeitos.append("Mestre em Arma: escolha uma arma (+1 passo de dano; 2 PM para rolar novamente teste de ataque)")
+        if efeitos.get("foco_pericia_escolha") or (hab.nome or "") == "Foco em Perícia":
+            per_fp = (hab.escolhas_aplicadas or {}).get("pericia") or (hab.escolhas_aplicadas or {}).get("pericia_escolhida")
+            if per_fp:
+                lista_efeitos.append(f"Foco em Perícia ({per_fp}): 1 PM para rolar 2d20 e usar o melhor")
+        if efeitos.get("foco_magia_reducao_pm") or (hab.nome or "") == "Foco em Magia":
+            mag_fm = (hab.escolhas_aplicadas or {}).get("magia") or (hab.escolhas_aplicadas or {}).get("magia_escolhida")
+            if mag_fm:
+                lista_efeitos.append(f"Foco em Magia ({mag_fm}): −1 PM cumulativo ao lançar")
+        if efeitos.get("explorador_terreno") or (hab.nome or "") == "Explorador":
+            terr_exp = (hab.escolhas_aplicadas or {}).get("terreno")
+            if terr_exp:
+                lista_efeitos.append(f"Explorador ({terr_exp}): +SAB na Defesa e perícias no terreno predileto")
+        if efeitos.get("inimigo_predileto_escolha") or (hab.nome or "") == "Inimigo de (Criatura)":
+            cri_in = (hab.escolhas_aplicadas or {}).get("criatura")
+            if cri_in:
+                lista_efeitos.append(f"Inimigo de {cri_in}: dobra os dados de dano da Marca da Presa contra {cri_in}")
         if efeitos.get("destruidor_rerrolar_1_2"):
             lista_efeitos.append("Destruidor: rola novamente 1 ou 2 no dano com armas corpo a corpo de duas mãos")
         if efeitos.get("valentao_bonus"):

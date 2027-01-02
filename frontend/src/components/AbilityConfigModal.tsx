@@ -544,35 +544,87 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
                             }
                             return tipo.includes('Poder de') || tipo.includes('Poder Geral') || tipo === 'Poder da Tormenta';
                         };
-                        const porNome = new Map<string, any>();
-                        (habilidadesEmEdicao || []).forEach((h: any) => {
-                            if (h?.nome) porNome.set(h.nome, h);
-                        });
+                        const mapaPoderesEscolhas = (dadosEscolhas?.PODERES_COM_ESCOLHA || {}) as Record<string, any>;
+                        const habilidadesPainel: any[] = [];
+                        const nomesNaoSlot = new Set<string>();
+                        const adicionarUnica = (h: any) => {
+                            if (!h?.nome || nomesNaoSlot.has(h.nome)) return;
+                            nomesNaoSlot.add(h.nome);
+                            habilidadesPainel.push({
+                                ...h,
+                                _instKey: h.nome,
+                                escolhas_aplicadas: {
+                                    ...(h.escolhas_aplicadas || {}),
+                                    ...((poderesEscolhasEmEdicao || {})[h.nome] || {}),
+                                },
+                            });
+                        };
+                        (habilidadesEmEdicao || []).forEach((h: any) => adicionarUnica(h));
                         (ficha?.habilidades || []).forEach((h: any) => {
-                            if (!h?.nome || porNome.has(h.nome)) return;
+                            if (!h?.nome) return;
                             if ((dadosOrigens?.[origemNome]?.regional || qtdEscolhasOrigem === 0) && (h.fonte || '').startsWith('Origem:')) return;
                             if (ehSlotPoder(h)) return;
-                            porNome.set(h.nome, h);
+                            if ((h.fonte || '').startsWith('Devoção:') || h.tipo === 'Poder Concedido') return;
+                            adicionarUnica(h);
                         });
-                        (classPowersEmEdicao || []).forEach((nomePoder: string) => {
-                            if (!nomePoder || porNome.has(nomePoder)) return;
-                            const existente = (ficha?.habilidades || []).find((h: any) => h?.nome === nomePoder);
-                            const catClasse = Object.values(dadosHabilidadesClasse || {}).find((d: any) => d?.nome === nomePoder) as any;
-                            const catGeral = (listaPoderesGerais || []).find((p: any) => p?.nome === nomePoder) as any;
-                            porNome.set(nomePoder, {
+                        // Benefícios de Origem em edição (ex.: Amigo Especial antes do 1º save)
+                        (origemBeneficiosEmEdicao || []).forEach((nomeOrig: string) => {
+                            if (!nomeOrig || nomesNaoSlot.has(nomeOrig)) return;
+                            const existente = (ficha?.habilidades || []).find((h: any) => h?.nome === nomeOrig);
+                            const catGeral = (listaPoderesGerais || []).find((p: any) => p?.nome === nomeOrig) as any;
+                            if (existente || catGeral || mapaPoderesEscolhas[nomeOrig]) {
+                                adicionarUnica({
+                                    ...(existente || {}),
+                                    nome: nomeOrig,
+                                    descricao: existente?.descricao || catGeral?.descricao || '',
+                                    escolhas_aplicadas: existente?.escolhas_aplicadas || {},
+                                });
+                            }
+                        });
+                        // Poderes Concedidos em edição (ex.: Centelha Mágica, Conhecimento Enciclopédico)
+                        (devocaoEmEdicao || []).forEach((nomeDev: string) => {
+                            if (!nomeDev || nomesNaoSlot.has(nomeDev)) return;
+                            const existente = (ficha?.habilidades || []).find((h: any) => h?.nome === nomeDev);
+                            const catGeral = (listaPoderesGerais || []).find((p: any) => p?.nome === nomeDev) as any;
+                            adicionarUnica({
                                 ...(existente || {}),
-                                nome: nomePoder,
-                                descricao: existente?.descricao || catClasse?.descricao || catGeral?.descricao || '',
+                                nome: nomeDev,
+                                descricao: existente?.descricao || catGeral?.descricao || '',
                                 escolhas_aplicadas: existente?.escolhas_aplicadas || {},
                             });
                         });
-                        const habilidadesPainel = Array.from(porNome.values()).map((h: any) => ({
-                            ...h,
-                            escolhas_aplicadas: {
-                                ...(h.escolhas_aplicadas || {}),
-                                ...((poderesEscolhasEmEdicao || {})[h.nome] || {}),
-                            },
-                        }));
+                        // Poderes de Classe / Gerais / Tormenta em edição — preserva múltiplas cópias do mesmo poder
+                        const existentesSlotPorNome: Record<string, any[]> = {};
+                        (ficha?.habilidades || []).filter(ehSlotPoder).forEach((h: any) => {
+                            if (!existentesSlotPorNome[h.nome]) existentesSlotPorNome[h.nome] = [];
+                            existentesSlotPorNome[h.nome].push(h);
+                        });
+                        const totaisPorNome: Record<string, number> = {};
+                        (classPowersEmEdicao || []).forEach((nomePoder: string) => {
+                            if (nomePoder) totaisPorNome[nomePoder] = (totaisPorNome[nomePoder] || 0) + 1;
+                        });
+                        const occPorNome: Record<string, number> = {};
+                        (classPowersEmEdicao || []).forEach((nomePoder: string) => {
+                            if (!nomePoder) return;
+                            const occ = occPorNome[nomePoder] || 0;
+                            occPorNome[nomePoder] = occ + 1;
+                            const instKey = occ === 0 ? nomePoder : `${nomePoder}#${occ}`;
+                            const existente = (existentesSlotPorNome[nomePoder] || [])[occ];
+                            const catClasse = Object.values(dadosHabilidadesClasse || {}).find((d: any) => d?.nome === nomePoder) as any;
+                            const catGeral = (listaPoderesGerais || []).find((p: any) => p?.nome === nomePoder) as any;
+                            const totalInst = totaisPorNome[nomePoder] || 1;
+                            habilidadesPainel.push({
+                                ...(existente || {}),
+                                nome: nomePoder,
+                                _instKey: instKey,
+                                _rotuloInstancia: totalInst > 1 ? `${nomePoder} (#${occ + 1})` : nomePoder,
+                                descricao: existente?.descricao || catClasse?.descricao || catGeral?.descricao || '',
+                                escolhas_aplicadas: {
+                                    ...(existente?.escolhas_aplicadas || {}),
+                                    ...((poderesEscolhasEmEdicao || {})[instKey] || {}),
+                                },
+                            });
+                        });
                         return (
                             <EscolhasDinamicasPanel
                                 titulo="Escolhas de Raça & Outras Habilidades"
@@ -582,9 +634,9 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
                                 dadosHabilidadesClasse={dadosHabilidadesClasse}
                                 dadosMagias={dadosMagias}
                                 listaPoderes={listaPoderesGerais}
-                                onChangeEscolha={(habNome, chave, valor) => {
-                                    updatePoderEscolha(habNome, chave, valor);
-                                    const idx = (habilidadesEmEdicao || []).findIndex((h: any) => h.nome === habNome);
+                                onChangeEscolha={(habKey, chave, valor) => {
+                                    updatePoderEscolha(habKey, chave, valor);
+                                    const idx = (habilidadesEmEdicao || []).findIndex((h: any) => h.nome === habKey);
                                     if (idx !== -1) {
                                         updateRacialChoice(idx, chave, valor);
                                     }

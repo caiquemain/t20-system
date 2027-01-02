@@ -1495,6 +1495,16 @@ def calcular_briga(ficha: Personagem) -> Optional[Dict[str, Any]]:
         degrau = min(len(prog) - 1, max(0, (nivel_lut - 1) // 4))
         dado = prog[degrau]
 
+    from .situacionais import _subir_passo_dano
+    passos_extra_briga = 0
+    if any((h.nome or "") == "Corpo Aberrante" or (h.efeitos or {}).get("corpo_aberrante_passos") for h in ficha.habilidades):
+        qtd_torm = sum(1 for h in ficha.habilidades if h.tipo and "Tormenta" in h.tipo)
+        passos_extra_briga += 1 + max(0, qtd_torm - 1) // 4
+    if any((h.nome or "") == "Campeão" or (h.efeitos or {}).get("passo_dano_global") for h in ficha.habilidades):
+        passos_extra_briga += 1
+    if passos_extra_briga:
+        dado = _subir_passo_dano(dado, passos_extra_briga)
+
     margem = 20 - sum(int((h.efeitos or {}).get("desarmado_margem_ameaca", 0) or 0) for h in ficha.habilidades)
     mult = 2 + sum(int((h.efeitos or {}).get("desarmado_multiplicador_critico", 0) or 0) for h in ficha.habilidades)
     trincado = any((h.efeitos or {}).get("desarmado_soma_con_dano") or (h.nome or "") == "Trincado" for h in ficha.habilidades)

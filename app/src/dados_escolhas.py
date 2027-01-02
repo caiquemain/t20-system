@@ -131,6 +131,18 @@ PODERES_COM_ESCOLHA = {
     "Foco em Arma": [{"chave": "arma", "rotulo": "Arma (+2 ataque)", "catalogo": "ARMAS_ESCOLHA"}],
     "Especialização em Arma": [{"chave": "arma", "rotulo": "Arma (+2 dano)", "catalogo": "ARMAS_ESCOLHA"}],
     "Mestre em Arma": [{"chave": "arma", "rotulo": "Arma (+1 passo dano, 2 PM rerrolar)", "catalogo": "ARMAS_ESCOLHA"}],
+    "Foco em Magia": [{"chave": "magia", "rotulo": "Magia (–1 PM cumulativo)", "tipo_dinamico": "magia_conhecida"}],
+    "Foco em Perícia": [{"chave": "pericia", "rotulo": "Perícia (1 PM: rola 2d20 e usa o melhor)", "catalogo": "PERICIAS_TODAS"}],
+    "Treinamento em Perícia": [{"chave": "pericia_escolha", "rotulo": "Perícia Treinada", "catalogo": "PERICIAS_TODAS"}],
+    "Amigo Especial": [{"chave": "pericia_amigo_especial", "rotulo": "Perícia do Parceiro (+2, exceto Luta/Pontaria)", "catalogo": "PERICIAS_ESPIAO"}],
+    "Conhecimento Enciclopédico": [
+        {"chave": "pericia_1", "rotulo": "1ª Perícia de Inteligência", "catalogo": "PERICIAS_INT"},
+        {"chave": "pericia_2", "rotulo": "2ª Perícia de Inteligência", "catalogo": "PERICIAS_INT"},
+    ],
+    "Centelha Mágica": [{"chave": "magia_1", "rotulo": "Magia de 1º Círculo (Arcana ou Divina)", "tipo_dinamico": "magia_1_qualquer"}],
+    "Explorador": [{"chave": "terreno", "rotulo": "Terreno Predileto (+SAB Defesa e perícias)", "catalogo": "TERRENOS_EXPLORADOR"}],
+    "Inimigo de (Criatura)": [{"chave": "criatura", "rotulo": "Tipo de Criatura (dobra Marca da Presa)", "catalogo": "INIMIGOS_CACADOR"}],
+    "Aspecto da Primavera": [{"chave": "magia_1", "rotulo": "Magia com –1 PM (Aspecto da Primavera)", "tipo_dinamico": "magia_conhecida"}],
 
     # Ameaças de Arton (Raças)
     "Herança Dracônica": [{"chave": "elemento", "rotulo": "Elemento (RD 5)", "catalogo": "TIPOS_DANO_KALLYANACH"}],
@@ -408,11 +420,67 @@ def _habilidades_classe_nv1() -> list[dict]:
     return sorted(itens, key=lambda x: (x["classe"], x["nome"]))
 
 
+PERICIAS_INT = [
+    "Conhecimento", "Guerra", "Investigação", "Misticismo", "Nobreza", "Ofício",
+]
+
+TERRENOS_EXPLORADOR = [
+    "Aquático", "Ártico", "Colina", "Deserto", "Floresta",
+    "Montanha", "Pântano", "Planície", "Subterrâneo", "Urbano",
+    "Área de Tormenta",
+]
+
+INIMIGOS_CACADOR = [
+    {"valor": "Animal", "rotulo": "Animal"},
+    {"valor": "Construto", "rotulo": "Construto"},
+    {"valor": "Espírito", "rotulo": "Espírito"},
+    {"valor": "Monstro", "rotulo": "Monstro"},
+    {"valor": "Morto-Vivo", "rotulo": "Morto-Vivo"},
+    {"valor": "Humanoides", "rotulo": "Humanoides (duas raças)"},
+]
+
+
 def _armas_escolha() -> list[dict]:
-    """Lista todas as armas (exceto munições) para Foco em Arma, Especialização em Arma e Mestre em Arma."""
+    """Lista todas as armas (exceto munições) + Ataque Desarmado e armas naturais para Foco/Especialização/Mestre em Arma."""
     from .dados_equipamentos import DADOS_ARMAS
 
-    itens = []
+    itens = [
+        {
+            "valor": "Ataque Desarmado",
+            "rotulo": "Ataque Desarmado (Especial)",
+            "bonus": "1d3 (ou Briga/Estilo Desarmado) • x2 • Corpo a Corpo",
+            "descricao": "Ataques desarmados com punhos, chutes, cabeçadas etc. Compatível com Briga, Estilo Desarmado e Corpo Aberrante.",
+            "fonte": "T20 JdA",
+        },
+        {
+            "valor": "Mordida",
+            "rotulo": "Mordida (Arma Natural)",
+            "bonus": "Arma Natural • x2 • Corpo a Corpo",
+            "descricao": "Arma natural de mordida (racial, Dentes Afiados, Presas Primordiais ou Forma Selvagem).",
+            "fonte": "T20 JdA",
+        },
+        {
+            "valor": "Chifres",
+            "rotulo": "Chifres (Arma Natural)",
+            "bonus": "Arma Natural • x2 • Corpo a Corpo",
+            "descricao": "Arma natural de chifres (ex.: Minotauro, Trog ou Forma Selvagem).",
+            "fonte": "T20 JdA",
+        },
+        {
+            "valor": "Garras",
+            "rotulo": "Garras (Arma Natural)",
+            "bonus": "Arma Natural • x2 • Corpo a Corpo",
+            "descricao": "Arma natural de garras (racial, Licantropia ou Forma Selvagem).",
+            "fonte": "T20 JdA",
+        },
+        {
+            "valor": "Patas Insetoides",
+            "rotulo": "Patas Insetoides (Arma Natural)",
+            "bonus": "1d4 • x2 • Corte (Membros Extras)",
+            "descricao": "Armas naturais concedidas pelo poder da Tormenta Membros Extras.",
+            "fonte": "T20 JdA",
+        },
+    ]
     for nome, d in DADOS_ARMAS.items():
         if not isinstance(d, dict) or d.get("municao"):
             continue
@@ -465,9 +533,12 @@ def montar_catalogo_escolhas() -> dict:
         "TALENTOS_BANDO_KOBOLDS": TALENTOS_BANDO_KOBOLDS,
         "MARAVILHAS_MECANICAS_MASHIN": MARAVILHAS_MECANICAS_MASHIN,
         "PERICIAS_INT_CAR": PERICIAS_INT_CAR,
+        "PERICIAS_INT": PERICIAS_INT,
         "PERICIAS_CARISMA": PERICIAS_CARISMA,
         "PERICIAS_TODAS": PERICIAS_TODAS,
         "PERICIAS_PAPEL_TRIBAL": PERICIAS_PAPEL_TRIBAL,
+        "TERRENOS_EXPLORADOR": TERRENOS_EXPLORADOR,
+        "INIMIGOS_CACADOR": INIMIGOS_CACADOR,
         "TATUAGENS_MISTICAS_TAMALU": TATUAGENS_MISTICAS_TAMALU,
         "FORMATOS_DE_OUTRO_MUNDO": FORMATOS_DE_OUTRO_MUNDO,
         "RESISTENCIAS_MALDICAO_DUENDE": RESISTENCIAS_MALDICAO_DUENDE,

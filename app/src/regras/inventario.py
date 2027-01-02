@@ -320,12 +320,19 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         # En Garde (Bucaneiro, T20 p.48): +2 margem de ameaça com armas leves/ágeis sob postura
         conds = getattr(ficha, "condicoes_ativas", None) or []
+        margem_poderes: List[tuple] = []
+        mult_poderes: List[tuple] = []
+        atq_poderes: List[tuple] = []
+        dado_escaramuca: Optional[tuple] = None
         if eh_leve_ou_agil and "en_garde" in conds and any((h.nome or "") == "En Garde" for h in ficha.habilidades):
             especial.append("En Garde (+2 margem de ameaça)")
+            margem_poderes.append(("En Garde", 2))
 
         # Bravata Imprudente (Bucaneiro, T20 p.48): +2 ataque e margem de ameaça quando cumprida
         if "bravata_imprudente" in conds and any((h.nome or "") == "Bravata Imprudente" for h in ficha.habilidades):
             especial.append("Bravata Imprudente (+2 ataque e margem de ameaça)")
+            atq_poderes.append(("Bravata Imprudente", 2))
+            margem_poderes.append(("Bravata Imprudente", 2))
 
         # Arqueiro (Caçador/Guerreiro, T20 p.50): soma Sabedoria no dano com armas à distância (limitado pelo nível)
         if cat.get("proposito") == "À Distância":
@@ -354,13 +361,20 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             if not usa_pesada_inv:
                 if any((h.efeitos or {}).get("escaramuca_superior") or (h.nome or "") == "Escaramuça Superior" for h in ficha.habilidades):
                     especial.append("Escaramuça Superior (+1d12 dano)")
+                    dado_escaramuca = ("Escaramuça Superior", "+1d12")
                 elif any((h.efeitos or {}).get("escaramuca") or (h.nome or "") == "Escaramuça" for h in ficha.habilidades):
                     especial.append("Escaramuça (+1d8 dano)")
+                    dado_escaramuca = ("Escaramuça", "+1d8")
 
         # Especialização em Arma / Mestre em Arma / Campeão (Guerreiro, T20 p.65-66)
+        # + Concedidos passivos por arma: Armas da Ambição, Arsenal das Profundezas, Tradição de Lin-Wu
         nome_arma_low = item.nome.strip().lower()
         passos_poderes: List[tuple] = []
         campeao_aplicado = False
+        armas_ambicao_aplicado = False
+        tradicao_linwu_aplicado = False
+        arsenal_prof_aplicado = False
+        prof_marcial_inv = _proficiente_categoria("Marcial", profs)
         for hab in ficha.habilidades:
             ef_h = hab.efeitos or {}
             esc_h = hab.escolhas_aplicadas or {}
@@ -378,6 +392,47 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 passos_poderes.append(("Campeão", p_camp))
                 especial.append(f"Campeão (+{p_camp} passo de dano)")
                 campeao_aplicado = True
+            # Armas da Ambição (Valkaria, T20 JdA): +1 ataque e +1 margem de ameaça com armas proficientes
+            if (
+                proficiente
+                and not armas_ambicao_aplicado
+                and (
+                    ef_h.get("ataque_proficiente_bonus")
+                    or ef_h.get("margem_ameaca_proficiente_bonus")
+                    or (hab.nome or "") == "Armas da Ambição"
+                )
+            ):
+                v_atq_amb = int(ef_h.get("ataque_proficiente_bonus") or 1)
+                v_mrg_amb = int(ef_h.get("margem_ameaca_proficiente_bonus") or 1)
+                if v_atq_amb:
+                    atq_poderes.append(("Armas da Ambição", v_atq_amb))
+                if v_mrg_amb:
+                    margem_poderes.append(("Armas da Ambição", v_mrg_amb))
+                armas_ambicao_aplicado = True
+            # Arsenal das Profundezas (Oceano, T20 JdA): +1 multiplicador de crítico em azagaia, lança e tridente
+            mca = ef_h.get("multiplicador_critico_armas")
+            if not arsenal_prof_aplicado and (
+                isinstance(mca, dict) or (hab.nome or "") == "Arsenal das Profundezas"
+            ):
+                mapa_mca = (
+                    {str(k).strip().lower(): int(v) for k, v in mca.items()}
+                    if isinstance(mca, dict)
+                    else {"azagaia": 1, "lança": 1, "tridente": 1}
+                )
+                v_mult_ap = mapa_mca.get(nome_arma_low, 0)
+                if v_mult_ap:
+                    mult_poderes.append(("Arsenal das Profundezas", v_mult_ap))
+                    arsenal_prof_aplicado = True
+            # Tradição de Lin-Wu (T20 JdA): +1 margem de ameaça com katana se proficiente em armas marciais
+            if (
+                nome_arma_low == "katana"
+                and prof_marcial_inv
+                and not tradicao_linwu_aplicado
+                and (ef_h.get("margem_ameaca_katana_marcial") or (hab.nome or "") == "Tradição de Lin-Wu")
+            ):
+                v_lw = int(ef_h.get("margem_ameaca_katana_marcial") or 1)
+                margem_poderes.append(("Tradição de Lin-Wu", v_lw))
+                tradicao_linwu_aplicado = True
 
         # Armeiro / Balística (Inventor, T20 p.68-69): usa Int no lugar de For/Des
         mod_int = mod_atributo(ficha, "int")
@@ -547,6 +602,11 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             if _v_ba:
                 bonus_atq_item += _v_ba
                 atq_fontes.append(f"{_h_ba.nome}: {_v_ba:+d}")
+
+        # Poderes condicionais/passivos de ataque na arma (Bravata Imprudente, Armas da Ambição)
+        for nome_ap, val_ap in atq_poderes:
+            bonus_atq_item += val_ap
+            atq_fontes.append(f"Poder ({nome_ap}): {val_ap:+d}")
 
         mels_item = list(getattr(item, "melhorias", None) or [])
         mels_set = set(mels_item)
@@ -774,6 +834,11 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 dano_fontes_arma.append(f"Encanto ({enc_nome}): {enc_dado} {enc_tipo}")
                 especial.append(f"{enc_nome} ({enc_dado} {enc_tipo})")
 
+        if dado_escaramuca is not None:
+            nome_esc, die_esc = dado_escaramuca
+            dados_extras_lista.append(die_esc)
+            dano_fontes_arma.append(f"Poder ({nome_esc}): {die_esc}")
+
         dano_final_arma = dano_base_arma
         if tem_dano_base:
             for d_ext in dados_extras_lista:
@@ -785,7 +850,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             "Magnífica", "Formidável", "Energética", "Esmagador",
             "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
             "Acuidade com Arma", "Armas Leves e Ágeis", "Armeiro (", "Abençoar Arma (",
-            "Mestre em Arma (", "Campeão (", "não soma no dano",
+            "Mestre em Arma (", "Campeão (", "Escaramuça", "não soma no dano",
         )
         for esp_item in especial:
             if "dano" in esp_item.lower() and not any(k in esp_item for k in _chaves_ja_listadas):
@@ -793,6 +858,7 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         dano_fontes_arma.append(f"Total: {dano_final_arma}")
 
         # Crítico: Ameaçadora (duplica margem ANTES de aumentos), Precisa (+1 margem), Maciça (+1 mult), Mitral (+1 margem)
+        # + poderes de margem/multiplicador (En Garde, Bravata Imprudente, Armas da Ambição, Arsenal das Profundezas, Tradição de Lin-Wu)
         critico_base = cat.get("critico") or "-"
         critico_final = critico_base
         critico_fontes_arma = [f"Base ({item.nome}): {critico_base}"] if critico_base != "-" else []
@@ -804,8 +870,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 margem_orig = int(m_cb.group(1)) if m_cb.group(1) else 20
                 faixa_orig = max(1, 21 - margem_orig)  # ex.: 20->1, 19-20->2, 18-20->3
                 margem_ameacadora = faixa_orig  # duplicar faixa adiciona faixa_orig à margem
-        margem_mel = margem_ameacadora + (1 if "Precisa" in mels_set else 0) + (1 if mat_item == "Mitral" else 0)
-        mult_mel = 1 if "Maciça" in mels_set else 0
+        margem_mel = (
+            margem_ameacadora
+            + (1 if "Precisa" in mels_set else 0)
+            + (1 if mat_item == "Mitral" else 0)
+            + sum(v for _, v in margem_poderes)
+        )
+        mult_mel = (1 if "Maciça" in mels_set else 0) + sum(v for _, v in mult_poderes)
         if (margem_mel or mult_mel) and critico_base != "-":
             from .situacionais import _ajustar_critico
             critico_final = _ajustar_critico(critico_base, margem_mel, mult_mel)
@@ -821,6 +892,10 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             if "Maciça" in mels_set:
                 critico_fontes_arma.append("Melhoria (Maciça): +1 multiplicador")
                 especial.append("Maciça (+1 multiplicador)")
+            for nome_mp, val_mp in margem_poderes:
+                critico_fontes_arma.append(f"Poder ({nome_mp}): +{val_mp} margem")
+            for nome_mlp, val_mlp in mult_poderes:
+                critico_fontes_arma.append(f"Poder ({nome_mlp}): +{val_mlp} multiplicador")
             critico_fontes_arma.append(f"Total: {critico_final}")
 
         if "Lancinante" in encs_set:

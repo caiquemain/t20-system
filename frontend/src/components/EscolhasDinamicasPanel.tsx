@@ -114,6 +114,36 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                 });
         }
 
+        if (td === 'magia_conhecida') {
+            const conhecidas = Array.isArray(ficha?.combate?.magias) ? ficha.combate.magias : [];
+            const base = conhecidas.length > 0 ? conhecidas : Object.values(dadosMagias || {});
+            const vistas = new Set<string>();
+            return base
+                .filter((m: any) => {
+                    const n = String(m?.nome || '').trim();
+                    if (!n || vistas.has(n.toLowerCase())) return false;
+                    vistas.add(n.toLowerCase());
+                    return true;
+                })
+                .map((m: any) => {
+                    const cat = (dadosMagias || {})[m.nome] || m;
+                    const circ = cat.circulo || m.circulo || 1;
+                    const escola = cat.escola || m.escola || '';
+                    const tipo = cat.tipo || m.tipo || 'Magia';
+                    const meta = [tipo, `${circ}º círc.`, escola].filter(Boolean).join(' • ');
+                    const desc = cat.descricao || m.descricao || '';
+                    return {
+                        valor: m.nome,
+                        rotulo: escola ? `${m.nome} (${circ}º círc. • ${escola})` : `${m.nome} (${circ}º círc.)`,
+                        bonus: meta,
+                        descricao: desc,
+                        tooltip: `${m.nome} — ${meta}\n${desc ? `Descrição: ${desc}` : ''}`,
+                        fonte: cat.fonte || 'T20 JdA',
+                    };
+                })
+                .sort((a: any, b: any) => a.rotulo.localeCompare(b.rotulo));
+        }
+
         if (td === 'magia_1_qualquer' || td === 'magia_1_arcana' || td === 'magia_1_adivinhacao') {
             return Object.values(dadosMagias || {})
                 .filter((m: any) => {
@@ -229,11 +259,23 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {habilidadesConfiguraveis.map(hab => {
-                    const gatilhos = mapaPoderes[hab.nome] || [];
+                    const instKey = hab._instKey || hab.nome;
+                    const tituloCard = hab._rotuloInstancia || hab.nome;
+                    let gatilhos = mapaPoderes[hab.nome] || [];
+                    if (hab.nome === 'Aspecto da Primavera') {
+                        const qtdPrim = Math.max(1, Number(ficha?.atributos?.carisma ?? 1));
+                        gatilhos = Array.from({ length: qtdPrim }, (_, idxPrim) => ({
+                            chave: `magia_${idxPrim + 1}`,
+                            rotulo: qtdPrim > 1
+                                ? `${idxPrim + 1}ª Magia com –1 PM (Aspecto da Primavera)`
+                                : 'Magia com –1 PM (Aspecto da Primavera)',
+                            tipo_dinamico: 'magia_conhecida',
+                        }));
+                    }
                     const esc = hab.escolhas_aplicadas || {};
                     return (
                         <div
-                            key={hab.nome}
+                            key={instKey}
                             style={{
                                 background: '#121524',
                                 border: '1px solid #2b3152',
@@ -246,7 +288,7 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                         >
                             <div>
                                 <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '0.9rem' }}>
-                                    {hab.nome}
+                                    {tituloCard}
                                 </div>
                                 {hab.descricao && (
                                     <div style={{ color: '#94a3b8', fontSize: '0.76rem', marginTop: 3, lineHeight: 1.4 }}>
@@ -283,9 +325,9 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                                                         value={opcaoAtual ? opcaoAtual.rotulo : valorAtual}
                                                         placeholder="Clique em Selecionar para ver detalhes..."
                                                         onClick={() => setModalAtivo({
-                                                            habNome: hab.nome,
+                                                            habNome: instKey,
                                                             chave: g.chave,
-                                                            titulo: `${hab.nome} — ${g.rotulo}`,
+                                                            titulo: `${tituloCard} — ${g.rotulo}`,
                                                             valorAtual,
                                                             opcoes,
                                                         })}
@@ -303,9 +345,9 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setModalAtivo({
-                                                            habNome: hab.nome,
+                                                            habNome: instKey,
                                                             chave: g.chave,
-                                                            titulo: `${hab.nome} — ${g.rotulo}`,
+                                                            titulo: `${tituloCard} — ${g.rotulo}`,
                                                             valorAtual,
                                                             opcoes,
                                                         })}
@@ -340,7 +382,7 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
                                             </label>
                                             <select
                                                 value={valorAtual}
-                                                onChange={e => onChangeEscolha(hab.nome, g.chave, e.target.value)}
+                                                onChange={e => onChangeEscolha(instKey, g.chave, e.target.value)}
                                                 style={{
                                                     padding: '8px 10px',
                                                     background: '#1c2036',
