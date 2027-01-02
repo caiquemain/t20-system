@@ -527,67 +527,71 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
                                             setClassPowersEmEdicao(novosPoderes);
                                         }, getBlacklistGlobal(valorAtual))} className="btn-action" style={{ background: valorAtual ? '#4caf50' : '#2196f3', border: 'none', color: 'white' }}>{valorAtual ? 'Trocar' : 'Escolher'}</button>
                                     </div>
-                                    {/* [LOTE 1-UI] Seletores secundários (escola/atributo/familiar/arma) */}
-                                    {(((dadosEscolhas?.PODERES_COM_ESCOLHA || {})[valorAtual] || []) || []).map((g: any) => {
-                                        const valorEscolha = ((poderesEscolhasEmEdicao || {})[valorAtual] || {})[g.chave] || "";
-                                        const opcoesList = (Array.isArray(g.opcoes) ? g.opcoes : []).filter((o: any) => {
-                                            if (typeof o === 'object' && o?.fonte) {
-                                                return entidadePermitidaPorSuplementos(o.fonte, ficha?.suplementos_ativos);
-                                            }
-                                            return true;
-                                        });
-                                        if (opcoesList.length === 0) return null;
-                                        return (
-                                            <div key={g.chave} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', marginTop: 6, marginLeft: 35 }}>
-                                                <label style={{ fontSize: '0.8rem', color: '#aaa', minWidth: 110 }}>{g.rotulo}:</label>
-                                                <select className="input-dark" value={valorEscolha} onChange={e => updatePoderEscolha(valorAtual, g.chave, e.target.value)} style={{ flex: 1 }}>
-                                                    <option value="">Selecionar...</option>
-                                                    {opcoesList.map((o: any) => {
-                                                        const val = typeof o === 'string' ? o : o.valor;
-                                                        const rot = typeof o === 'string' ? o : o.rotulo;
-                                                        return <option key={val} value={val}>{rot}</option>;
-                                                    })}
-                                                </select>
-                                            </div>
-                                        );
-                                    })}
                                 </div>
                             );
                         })}
                     </div>
                 ) : <p className="text-muted">Disponível no nível 2.</p>}
 
-                {/* 7. ESCOLHAS DE RAÇA & OUTRAS HABILIDADES (Suplementos) */}
+                {/* 7. ESCOLHAS DE RAÇA & OUTRAS HABILIDADES (Suplementos e Poderes) */}
                 <div style={{ marginTop: 20 }}>
-                    <EscolhasDinamicasPanel
-                        titulo="Escolhas de Raça & Outras Habilidades"
-                        ficha={ficha}
-                        habilidades={[
-                            ...(habilidadesEmEdicao || []),
-                            ...((ficha?.habilidades || []).filter(
-                                (h: any) =>
-                                    !(habilidadesEmEdicao || []).some((e: any) => e.nome === h.nome) &&
-                                    !((dadosOrigens?.[origemNome]?.regional || qtdEscolhasOrigem === 0) && (h.fonte || '').startsWith('Origem:'))
-                            )),
-                        ].map((h: any) => ({
+                    {(() => {
+                        const ehSlotPoder = (h: any) => {
+                            const tipo = String(h?.tipo || '');
+                            const fonte = String(h?.fonte || '');
+                            if (fonte.startsWith('Origem:') || fonte.startsWith('Devoção:') || fonte.startsWith('Distinção:') || fonte.startsWith('Complicação:')) {
+                                return false;
+                            }
+                            return tipo.includes('Poder de') || tipo.includes('Poder Geral') || tipo === 'Poder da Tormenta';
+                        };
+                        const porNome = new Map<string, any>();
+                        (habilidadesEmEdicao || []).forEach((h: any) => {
+                            if (h?.nome) porNome.set(h.nome, h);
+                        });
+                        (ficha?.habilidades || []).forEach((h: any) => {
+                            if (!h?.nome || porNome.has(h.nome)) return;
+                            if ((dadosOrigens?.[origemNome]?.regional || qtdEscolhasOrigem === 0) && (h.fonte || '').startsWith('Origem:')) return;
+                            if (ehSlotPoder(h)) return;
+                            porNome.set(h.nome, h);
+                        });
+                        (classPowersEmEdicao || []).forEach((nomePoder: string) => {
+                            if (!nomePoder || porNome.has(nomePoder)) return;
+                            const existente = (ficha?.habilidades || []).find((h: any) => h?.nome === nomePoder);
+                            const catClasse = Object.values(dadosHabilidadesClasse || {}).find((d: any) => d?.nome === nomePoder) as any;
+                            const catGeral = (listaPoderesGerais || []).find((p: any) => p?.nome === nomePoder) as any;
+                            porNome.set(nomePoder, {
+                                ...(existente || {}),
+                                nome: nomePoder,
+                                descricao: existente?.descricao || catClasse?.descricao || catGeral?.descricao || '',
+                                escolhas_aplicadas: existente?.escolhas_aplicadas || {},
+                            });
+                        });
+                        const habilidadesPainel = Array.from(porNome.values()).map((h: any) => ({
                             ...h,
                             escolhas_aplicadas: {
                                 ...(h.escolhas_aplicadas || {}),
                                 ...((poderesEscolhasEmEdicao || {})[h.nome] || {}),
                             },
-                        }))}
-                        dadosEscolhas={dadosEscolhas}
-                        dadosHabilidadesClasse={dadosHabilidadesClasse}
-                        dadosMagias={dadosMagias}
-                        listaPoderes={listaPoderesGerais}
-                        onChangeEscolha={(habNome, chave, valor) => {
-                            updatePoderEscolha(habNome, chave, valor);
-                            const idx = (habilidadesEmEdicao || []).findIndex((h: any) => h.nome === habNome);
-                            if (idx !== -1) {
-                                updateRacialChoice(idx, chave, valor);
-                            }
-                        }}
-                    />
+                        }));
+                        return (
+                            <EscolhasDinamicasPanel
+                                titulo="Escolhas de Raça & Outras Habilidades"
+                                ficha={ficha}
+                                habilidades={habilidadesPainel}
+                                dadosEscolhas={dadosEscolhas}
+                                dadosHabilidadesClasse={dadosHabilidadesClasse}
+                                dadosMagias={dadosMagias}
+                                listaPoderes={listaPoderesGerais}
+                                onChangeEscolha={(habNome, chave, valor) => {
+                                    updatePoderEscolha(habNome, chave, valor);
+                                    const idx = (habilidadesEmEdicao || []).findIndex((h: any) => h.nome === habNome);
+                                    if (idx !== -1) {
+                                        updateRacialChoice(idx, chave, valor);
+                                    }
+                                }}
+                            />
+                        );
+                    })()}
                 </div>
 
                 <button className="btn-apply-changes" onClick={onSave} style={{ marginTop: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
