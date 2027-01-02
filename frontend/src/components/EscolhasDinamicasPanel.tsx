@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { T20Icon } from './T20Icon';
 import { EntitySelectorModal, type EntityItem } from './EntitySelectorModal';
+import { entidadePermitidaPorSuplementos } from '../utils/suplementos';
 
 interface OpcaoEscolha {
     valor: string;
@@ -87,7 +88,9 @@ export const EscolhasDinamicasPanel: React.FC<EscolhasDinamicasPanelProps> = ({
 
     const resolverOpcoes = (g: GatilhoEscolha): OpcaoEscolha[] => {
         if (Array.isArray(g.opcoes) && g.opcoes.length > 0) {
-            return normalizarOpcoes(g.opcoes);
+            return normalizarOpcoes(g.opcoes).filter(
+                op => !op.fonte || entidadePermitidaPorSuplementos(op.fonte, ficha?.suplementos_ativos)
+            );
         }
 
         const td = g.tipo_dinamico;

@@ -128,6 +128,9 @@ PODERES_COM_ESCOLHA = {
     "Mestre em Escola": [{"chave": "escola", "rotulo": "Escola de Magia", "catalogo": "ESCOLAS_MAGIA"}],
     "Familiar": [{"chave": "familiar", "rotulo": "Familiar Arcano", "catalogo": "FAMILIARES_ARCANOS"}],
     "Totem Espiritual": [{"chave": "totem", "rotulo": "Animal Totêmico", "catalogo": "ANIMAIS_TOTEMICOS"}],
+    "Foco em Arma": [{"chave": "arma", "rotulo": "Arma (+2 ataque)", "catalogo": "ARMAS_ESCOLHA"}],
+    "Especialização em Arma": [{"chave": "arma", "rotulo": "Arma (+2 dano)", "catalogo": "ARMAS_ESCOLHA"}],
+    "Mestre em Arma": [{"chave": "arma", "rotulo": "Arma (+1 passo dano, 2 PM rerrolar)", "catalogo": "ARMAS_ESCOLHA"}],
 
     # Ameaças de Arton (Raças)
     "Herança Dracônica": [{"chave": "elemento", "rotulo": "Elemento (RD 5)", "catalogo": "TIPOS_DANO_KALLYANACH"}],
@@ -405,15 +408,44 @@ def _habilidades_classe_nv1() -> list[dict]:
     return sorted(itens, key=lambda x: (x["classe"], x["nome"]))
 
 
+def _armas_escolha() -> list[dict]:
+    """Lista todas as armas (exceto munições) para Foco em Arma, Especialização em Arma e Mestre em Arma."""
+    from .dados_equipamentos import DADOS_ARMAS
+
+    itens = []
+    for nome, d in DADOS_ARMAS.items():
+        if not isinstance(d, dict) or d.get("municao"):
+            continue
+        cat = d.get("categoria") or "Simples"
+        dano = d.get("dano") or "—"
+        crit = d.get("critico") or "—"
+        prop = d.get("proposito") or ""
+        emp = d.get("empunhadura") or ""
+        tipo = d.get("tipo") or "—"
+        desc = d.get("descricao") or f"Arma {cat.lower()} ({prop}, {emp}) • Dano {dano} • Crítico {crit} • Tipo {tipo}."
+        itens.append({
+            "valor": nome,
+            "rotulo": f"{nome} ({cat})",
+            "bonus": f"{dano} • {crit} • {prop}",
+            "descricao": desc,
+            "fonte": d.get("fonte") or "T20 JdA",
+        })
+    itens.sort(key=lambda x: x["valor"].lower())
+    return itens
+
+
 def montar_catalogo_escolhas() -> dict:
     """Resolve os catálogos e devolve o payload pronto p/ frontend."""
+    armas_escolha = _armas_escolha()
+    catalogos_dinamicos = {"ARMAS_ESCOLHA": armas_escolha}
     poderes = {}
     for poder, gatilhos in PODERES_COM_ESCOLHA.items():
         lista = []
         for g in gatilhos:
             entry = {"chave": g["chave"], "rotulo": g["rotulo"]}
             if "catalogo" in g:
-                entry["opcoes"] = globals()[g["catalogo"]]
+                cat_nome = g["catalogo"]
+                entry["opcoes"] = catalogos_dinamicos.get(cat_nome, globals().get(cat_nome, []))
             if "tipo_dinamico" in g:
                 entry["tipo_dinamico"] = g["tipo_dinamico"]
             if "depende_de" in g:
@@ -445,6 +477,7 @@ def montar_catalogo_escolhas() -> dict:
         "TREINOS_ESPECIALIZADOS_TREINADOR": TREINOS_ESPECIALIZADOS_TREINADOR,
         "MASCOTES_TREINADOR": MASCOTES_TREINADOR,
         "HABILIDADES_CLASSE_NV1": _habilidades_classe_nv1(),
+        "ARMAS_ESCOLHA": armas_escolha,
         "CAMINHOS_ARCANISTA_INFO": CAMINHOS_ARCANISTA_INFO,
         "MAGIAS_LAMIA": MAGIAS_LAMIA,
         "BENCAOS_VAMPIRICAS": BENCAOS_VAMPIRICAS,

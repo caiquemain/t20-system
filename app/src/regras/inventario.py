@@ -359,17 +359,25 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         # Especialização em Arma / Mestre em Arma / Campeão (Guerreiro, T20 p.65-66)
         nome_arma_low = item.nome.strip().lower()
+        passos_poderes: List[tuple] = []
+        campeao_aplicado = False
         for hab in ficha.habilidades:
             ef_h = hab.efeitos or {}
-            arma_esc = str((hab.escolhas_aplicadas or {}).get("arma", "")).strip().lower()
+            esc_h = hab.escolhas_aplicadas or {}
+            arma_esc = str(esc_h.get("arma") or esc_h.get("arma_escolhida") or "").strip().lower()
             if ef_h.get("especializacao_arma_dano") and arma_esc == nome_arma_low:
                 v_esp = int(ef_h["especializacao_arma_dano"])
                 bonus_dano_arma += v_esp
                 especial.append(f"Especialização em Arma (+{v_esp} dano)")
-            if ef_h.get("mestre_arma_passo_dano") and arma_esc == nome_arma_low:
-                especial.append("Mestre em Arma (+1 passo de dano)")
-            if ef_h.get("passo_dano_global"):
-                especial.append("Campeão (+1 passo de dano)")
+            if (ef_h.get("mestre_arma_passo_dano") or (hab.nome or "") == "Mestre em Arma") and arma_esc == nome_arma_low:
+                p_ma = int(ef_h.get("mestre_arma_passo_dano") or 1)
+                passos_poderes.append(("Mestre em Arma", p_ma))
+                especial.append(f"Mestre em Arma (+{p_ma} passo de dano; 2 PM: rerrolar ataque)")
+            if (ef_h.get("passo_dano_global") or (hab.nome or "") == "Campeão") and not campeao_aplicado:
+                p_camp = int(ef_h.get("passo_dano_global") or 1)
+                passos_poderes.append(("Campeão", p_camp))
+                especial.append(f"Campeão (+{p_camp} passo de dano)")
+                campeao_aplicado = True
 
         # Armeiro / Balística (Inventor, T20 p.68-69): usa Int no lugar de For/Des
         mod_int = mod_atributo(ficha, "int")
@@ -596,22 +604,40 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         dano_fontes_arma = [f"Dado base ({item.nome}): {dano_orig_arma}"]
         tamanho_char = (getattr(ficha.descricao, "tamanho", None) or "Médio").strip()
         delta_tam = {"Minúsculo": -1, "Pequeno": 0, "Médio": 0, "Grande": 1, "Enorme": 2, "Colossal": 3}.get(tamanho_char, 0)
-        passo_extra_arma = delta_tam + (1 if mat_item == "Adamante" else 0) + (1 if "Esmagador" in encs_set else 0)
+        passo_poderes_total = sum(p for _, p in passos_poderes)
+        passo_extra_arma = (
+            delta_tam
+            + (1 if mat_item == "Adamante" else 0)
+            + (1 if "Esmagador" in encs_set else 0)
+            + passo_poderes_total
+        )
         if passo_extra_arma != 0 and tem_dano_base:
             import re as _re_tam
             from .situacionais import _subir_passo_dano
-            m_tam = _re_tam.match(r"^(\d+d\d+)(.*)$", dano_base_arma.strip())
-            if m_tam:
+            m_dupla_tam = _re_tam.match(r"^(\d+d\d+)/(\d+d\d+)(.*)$", dano_base_arma.strip())
+            m_tam = _re_tam.match(r"^(\d+d\d+)(.*)$", dano_base_arma.strip()) if not m_dupla_tam else None
+            mudou_passo = False
+            if m_dupla_tam:
+                n1 = _subir_passo_dano(m_dupla_tam.group(1), passo_extra_arma)
+                n2 = _subir_passo_dano(m_dupla_tam.group(2), passo_extra_arma)
+                if n1 != m_dupla_tam.group(1) or n2 != m_dupla_tam.group(2):
+                    dano_base_arma = f"{n1}/{n2}{m_dupla_tam.group(3)}"
+                    mudou_passo = True
+            elif m_tam:
                 novo_d = _subir_passo_dano(m_tam.group(1), passo_extra_arma)
                 if novo_d != m_tam.group(1):
                     dano_base_arma = f"{novo_d}{m_tam.group(2)}"
-                    if delta_tam != 0:
-                        dano_fontes_arma.append(f"Tamanho ({tamanho_char}, {delta_tam:+d} passo)")
-                    if mat_item == "Adamante":
-                        dano_fontes_arma.append("Material (Adamante): +1 passo")
-                        especial.append("Adamante (+1 passo de dano)")
-                    if "Esmagador" in encs_set:
-                        dano_fontes_arma.append("Encanto (Esmagador): +1 passo")
+                    mudou_passo = True
+            if mudou_passo:
+                if delta_tam != 0:
+                    dano_fontes_arma.append(f"Tamanho ({tamanho_char}, {delta_tam:+d} passo)")
+                if mat_item == "Adamante":
+                    dano_fontes_arma.append("Material (Adamante): +1 passo")
+                    especial.append("Adamante (+1 passo de dano)")
+                if "Esmagador" in encs_set:
+                    dano_fontes_arma.append("Encanto (Esmagador): +1 passo")
+                for nome_pp, val_pp in passos_poderes:
+                    dano_fontes_arma.append(f"Poder ({nome_pp}): {val_pp:+d} passo")
 
         # Atributo na rolagem de dano (T20 JdA p.142, 148, 224 + Heróis de Arton):
         # - Corpo a corpo e Arremesso aplicam FOR (inclusive negativa);
@@ -758,7 +784,8 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
             "Atroz", "Cruel", "Adamante", "Gelo Eterno", "Matéria Vermelha",
             "Magnífica", "Formidável", "Energética", "Esmagador",
             "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
-            "Acuidade com Arma", "Armas Leves e Ágeis", "Armeiro (", "Abençoar Arma (", "não soma no dano",
+            "Acuidade com Arma", "Armas Leves e Ágeis", "Armeiro (", "Abençoar Arma (",
+            "Mestre em Arma (", "Campeão (", "não soma no dano",
         )
         for esp_item in especial:
             if "dano" in esp_item.lower() and not any(k in esp_item for k in _chaves_ja_listadas):

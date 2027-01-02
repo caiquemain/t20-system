@@ -527,10 +527,15 @@ export const AbilityConfigModal: React.FC<AbilityConfigModalProps> = ({
                                             setClassPowersEmEdicao(novosPoderes);
                                         }, getBlacklistGlobal(valorAtual))} className="btn-action" style={{ background: valorAtual ? '#4caf50' : '#2196f3', border: 'none', color: 'white' }}>{valorAtual ? 'Trocar' : 'Escolher'}</button>
                                     </div>
-                                    {/* [LOTE 1-UI] Seletores secundários (escola/atributo/familiar) */}
+                                    {/* [LOTE 1-UI] Seletores secundários (escola/atributo/familiar/arma) */}
                                     {(((dadosEscolhas?.PODERES_COM_ESCOLHA || {})[valorAtual] || []) || []).map((g: any) => {
                                         const valorEscolha = ((poderesEscolhasEmEdicao || {})[valorAtual] || {})[g.chave] || "";
-                                        const opcoesList = Array.isArray(g.opcoes) ? g.opcoes : [];
+                                        const opcoesList = (Array.isArray(g.opcoes) ? g.opcoes : []).filter((o: any) => {
+                                            if (typeof o === 'object' && o?.fonte) {
+                                                return entidadePermitidaPorSuplementos(o.fonte, ficha?.suplementos_ativos);
+                                            }
+                                            return true;
+                                        });
                                         if (opcoesList.length === 0) return null;
                                         return (
                                             <div key={g.chave} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', marginTop: 6, marginLeft: 35 }}>
