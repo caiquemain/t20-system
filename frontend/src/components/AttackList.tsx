@@ -193,7 +193,7 @@ export const AttackList: React.FC<AttackListProps> = ({ ataques, cdMagiasCalc, f
                     : f;
                 linhas.push({
                     texto,
-                    cor: f.startsWith('Base') || f.startsWith('Dado base') ? '#ffcc80' : '#81c784',
+                    cor: f.startsWith('Base') || f.startsWith('Dado base') ? '#ffcc80' : ehPenalidade(f) ? '#ff8a80' : '#81c784',
                 });
             }
         } else {

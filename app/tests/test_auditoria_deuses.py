@@ -113,7 +113,8 @@ def test_deuses_armas_da_selvageria_e_toggles_concedidos():
     ))
     atualizar_ficha(f)
     chifre_on = next(a for a in f.combate.ataques if a.fonte == "Racial")
-    assert chifre_on.dano == f"{dano_off}+2"
+    assert dano_off == "1d6+4"       # FOR (+2 base +2 racial = +4)
+    assert chifre_on.dano == "1d6+6" # +2 de Armas da Selvageria
 
     # Pilar de Heredrimm (+2 Def, RD 5) + Saque Celestial (+2 ataque, +2 passos) + Imolação Sagrada (+1d6)
     fg = _ficha(classe="Guerreiro", nivel=5, deus="Khalmyr")
@@ -137,7 +138,7 @@ def test_deuses_armas_da_selvageria_e_toggles_concedidos():
     assert fg.status.defesa.total == def_off + 2
     assert "geral 5" in fg.status.rd
     assert int(esp.bonus_ataque) == atq_off + 2
-    assert esp.dano == "1d12+1d6"
+    assert esp.dano == "1d12+1d6+2"
 
 
 def test_deuses_frade_sacrario_erudicao_versiculario_e_round_trip():

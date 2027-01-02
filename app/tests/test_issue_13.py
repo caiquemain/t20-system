@@ -26,9 +26,9 @@ def test_issue_13_minusculo_dano_arma_e_brunea_deslocamento():
     )
     atualizar_ficha(f)
 
-    # 1) Sílfide é Minúsculo -> Espada longa (1d8) cai 1 passo para 1d6
+    # 1) Sílfide é Minúsculo -> Espada longa (1d8) cai 1 passo para 1d6; FOR final = 1 - 2 = -1
     esp = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert esp.dano == "1d6"
+    assert esp.dano == "1d6-1"
     assert any("Tamanho (Minúsculo" in s for s in esp.dano_fontes)
 
     # 2) Brunea (Armadura Pesada) reduz deslocamento de 9m para 6m

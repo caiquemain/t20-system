@@ -175,7 +175,7 @@ def test_herois_toggles_combate_cd_e_round_trip():
     assert f.status.defesa.total == def_off + 5
     assert "geral 5" in f.status.rd
     assert int(esp.bonus_ataque) == atq_off + 4
-    assert esp.dano == "1d12"  # 1d8 -> +2 passos -> 1d12
+    assert esp.dano == "1d12+2"  # 1d8 -> +2 passos -> 1d12, +2 FOR
     assert esp.critico == "17/x2"
 
     # Força da Devoção (+1 CD a cada 2 concedidos) + Oráculo da Natureza (+2 CD, -2 PM)
