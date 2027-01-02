@@ -403,6 +403,11 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         tem_armeiro = any((h.efeitos or {}).get("armeiro_int_corpo_a_corpo") for h in ficha.habilidades)
         tem_balistica = any((h.efeitos or {}).get("balistica_int_distancia") for h in ficha.habilidades)
         tem_ayrelynn = any((h.nome or "") == "Tradição de Ayrelynn" for h in ficha.habilidades)
+        tem_arremesso_potente = any((h.nome or "") == "Arremesso Potente" for h in ficha.habilidades)
+        abencoar_arma_ativo = (
+            "sit:abencoar_arma:ativo" in conds
+            and any((h.nome or "") == "Abençoar Arma" for h in ficha.habilidades)
+        )
 
         magia_arma_magica = next(
             (m for m in (getattr(ficha.combate, "magias", None) or []) if (getattr(m, "nome", "") or "").strip().lower() == "arma mágica"),
@@ -434,10 +439,15 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
         elif teste == "Pontaria":
             if usa_armas_leves_ageis and eh_arremesso:
                 especial.append("Armas Leves e Ágeis (DES no dano)")
+            if tem_arremesso_potente and eh_arremesso and "for" not in opcoes_attr:
+                opcoes_attr.append("for")
             if tem_balistica and "int" not in opcoes_attr:
                 opcoes_attr.append("int")
             if tem_ayrelynn and categoria_arma == "Fogo" and "sab" not in opcoes_attr:
                 opcoes_attr.append("sab")
+
+        if abencoar_arma_ativo and "sab" not in opcoes_attr:
+            opcoes_attr.append("sab")
 
         if attr_arma_magica and attr_arma_magica in ("int", "sab", "car") and attr_arma_magica not in opcoes_attr:
             opcoes_attr.append(attr_arma_magica)
@@ -465,9 +475,17 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 else:
                     origem_troca_attr = item.nome
                     especial.append(f"{item.nome} (DES no ataque)")
+            elif teste == "Pontaria" and attr_usado == "for" and tem_arremesso_potente and eh_arremesso:
+                origem_troca_attr = "Arremesso Potente"
+                especial.append("Arremesso Potente (FOR no ataque)")
+            elif attr_usado == "sab" and abencoar_arma_ativo and not (
+                teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo"
+            ):
+                origem_troca_attr = "Abençoar Arma"
+                especial.append("Abençoar Arma (SAB ataque/dano)")
             elif attr_arma_magica and attr_usado == attr_arma_magica and not (
                 (attr_usado == "int" and ((teste == "Luta" and tem_armeiro) or (teste == "Pontaria" and tem_balistica)))
-                or (attr_usado == "sab" and teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
+                or (attr_usado == "sab" and (abencoar_arma_ativo or (teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")))
             ):
                 origem_troca_attr = "Arma Mágica"
                 especial.append(f"Arma Mágica ({attr_usado.upper()} no ataque)")
@@ -573,12 +591,13 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
 
         # Melhorias de dano: Cruel (+1) / Atroz (+2 total, substitui Cruel) + Materiais Especiais + Encantos
         dano_orig_arma = cat.get("dano") or "-"
+        tem_dano_base = dano_orig_arma not in ("-", "—", "")
         dano_base_arma = dano_orig_arma
         dano_fontes_arma = [f"Dado base ({item.nome}): {dano_orig_arma}"]
         tamanho_char = (getattr(ficha.descricao, "tamanho", None) or "Médio").strip()
         delta_tam = {"Minúsculo": -1, "Pequeno": 0, "Médio": 0, "Grande": 1, "Enorme": 2, "Colossal": 3}.get(tamanho_char, 0)
         passo_extra_arma = delta_tam + (1 if mat_item == "Adamante" else 0) + (1 if "Esmagador" in encs_set else 0)
-        if passo_extra_arma != 0 and dano_base_arma != "-":
+        if passo_extra_arma != 0 and tem_dano_base:
             import re as _re_tam
             from .situacionais import _subir_passo_dano
             m_tam = _re_tam.match(r"^(\d+d\d+)(.*)$", dano_base_arma.strip())
@@ -593,6 +612,94 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                         especial.append("Adamante (+1 passo de dano)")
                     if "Esmagador" in encs_set:
                         dano_fontes_arma.append("Encanto (Esmagador): +1 passo")
+
+        # Atributo na rolagem de dano (T20 JdA p.142, 148, 224 + Heróis de Arton):
+        # - Corpo a corpo e Arremesso aplicam FOR (inclusive negativa);
+        # - Armas de disparo só aplicam FOR quando têm `for_no_dano` (Arco longo, Funda, Arco de guerra, Balestra);
+        # - Substituições: Acuidade com Arma / Armas Leves e Ágeis (DES), Armeiro (INT), Abençoar Arma (SAB);
+        # - Adaga (sem Acuidade/regra opcional) e Arma Mágica trocam apenas o ataque, não o dano;
+        # - Estilo de Disparo soma DES (ou INT c/ Balística, SAB c/ Tradição de Ayrelynn) em armas de disparo;
+        # - Clava-grão (Heróis de Arton): soma SAB no dano (+2 se já aplica SAB por outra habilidade).
+        if tem_dano_base:
+            eh_cac = cat.get("proposito") == "Corpo a Corpo"
+            eh_disparo = cat.get("proposito") == "À Distância" and not eh_arremesso
+            tem_estilo_disparo = any(
+                (h.nome or "") == "Estilo de Disparo" or (h.efeitos or {}).get("dano_atributo_extra") == "des"
+                for h in ficha.habilidades
+            )
+
+            attr_dano: Optional[str] = None
+            rotulo_attr_dano = ""
+            usa_sab_abencoar = (
+                attr_usado == "sab"
+                and abencoar_arma_ativo
+                and not (teste == "Pontaria" and tem_ayrelynn and categoria_arma == "Fogo")
+            )
+            if usa_sab_abencoar and (eh_cac or eh_arremesso or cat.get("for_no_dano")):
+                attr_dano = "sab"
+                rotulo_attr_dano = "Atributo (SAB — Abençoar Arma)"
+            elif eh_cac:
+                if attr_usado == "des" and usa_armas_leves_ageis and (eh_leve_ou_agil or eh_arremesso) and not (tem_acuidade and eh_leve_ou_agil):
+                    attr_dano = "des"
+                    rotulo_attr_dano = "Atributo (DES — Armas Leves e Ágeis)"
+                elif attr_usado == "des" and tem_acuidade and eh_leve_ou_agil:
+                    attr_dano = "des"
+                    rotulo_attr_dano = "Atributo (DES — Acuidade com Arma)"
+                elif attr_usado == "int" and tem_armeiro:
+                    attr_dano = "int"
+                    rotulo_attr_dano = "Atributo (INT — Armeiro)"
+                else:
+                    attr_dano = "for"
+                    rotulo_attr_dano = "Atributo (FOR)"
+            elif eh_arremesso:
+                if (tem_acuidade or usa_armas_leves_ageis) and mod_atributo(ficha, "des") > mod_atributo(ficha, "for"):
+                    attr_dano = "des"
+                    rotulo_attr_dano = (
+                        "Atributo (DES — Acuidade com Arma)"
+                        if tem_acuidade
+                        else "Atributo (DES — Armas Leves e Ágeis)"
+                    )
+                else:
+                    attr_dano = "for"
+                    rotulo_attr_dano = "Atributo (FOR)"
+            elif eh_disparo and cat.get("for_no_dano"):
+                attr_dano = "for"
+                rotulo_attr_dano = "Atributo (FOR)"
+
+            if attr_dano is not None:
+                val_attr_dano = mod_atributo(ficha, attr_dano)
+                if val_attr_dano != 0:
+                    bonus_dano_arma += val_attr_dano
+                    dano_fontes_arma.append(f"{rotulo_attr_dano}: {val_attr_dano:+d}")
+
+            if eh_disparo and tem_estilo_disparo:
+                if usa_sab_abencoar:
+                    attr_disp = "sab"
+                    rotulo_disp = "Estilo de Disparo (SAB — Abençoar Arma)"
+                elif attr_usado == "int" and tem_balistica:
+                    attr_disp = "int"
+                    rotulo_disp = "Estilo de Disparo (INT — Balística)"
+                elif attr_usado == "sab" and tem_ayrelynn and categoria_arma == "Fogo":
+                    attr_disp = "sab"
+                    rotulo_disp = "Estilo de Disparo (SAB — Tradição de Ayrelynn)"
+                else:
+                    attr_disp = "des"
+                    rotulo_disp = "Estilo de Disparo (DES)"
+                val_disp = mod_atributo(ficha, attr_disp)
+                if val_disp > 0:
+                    bonus_dano_arma += val_disp
+                    dano_fontes_arma.append(f"{rotulo_disp}: +{val_disp}")
+
+            # Clava-grão (Heróis de Arton p.214): aplica Sabedoria às rolagens de dano (+2 se já aplica SAB por outra habilidade)
+            if nome_arma_low == "clava-grão":
+                if attr_dano == "sab":
+                    bonus_dano_arma += 2
+                    dano_fontes_arma.append("Clava-grão (já usa SAB): +2")
+                else:
+                    mod_sab_cg = mod_atributo(ficha, "sab")
+                    if mod_sab_cg > 0:
+                        bonus_dano_arma += mod_sab_cg
+                        dano_fontes_arma.append(f"Clava-grão (SAB): +{mod_sab_cg}")
 
         if "Atroz" in mels_set:
             bonus_dano_arma += 2
@@ -642,15 +749,16 @@ def ataques_de_equipamento(ficha: Personagem) -> List[Ataque]:
                 especial.append(f"{enc_nome} ({enc_dado} {enc_tipo})")
 
         dano_final_arma = dano_base_arma
-        if dano_base_arma != "-":
+        if tem_dano_base:
             for d_ext in dados_extras_lista:
                 dano_final_arma = f"{dano_final_arma}{d_ext}"
             if bonus_dano_arma:
-                dano_final_arma = f"{dano_final_arma}+{bonus_dano_arma}"
+                dano_final_arma = f"{dano_final_arma}{bonus_dano_arma:+d}"
         _chaves_ja_listadas = (
             "Atroz", "Cruel", "Adamante", "Gelo Eterno", "Matéria Vermelha",
             "Magnífica", "Formidável", "Energética", "Esmagador",
             "Flamejante", "Congelante", "Elétrica", "Corrosiva", "Cristalina", "Tumular", "Piedosa",
+            "Acuidade com Arma", "Armas Leves e Ágeis", "Armeiro (", "Abençoar Arma (", "não soma no dano",
         )
         for esp_item in especial:
             if "dano" in esp_item.lower() and not any(k in esp_item for k in _chaves_ja_listadas):

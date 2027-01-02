@@ -331,6 +331,42 @@ def _subir_passo_dano(dado: str, passos: int = 1) -> str:
     return _PASSOS_DANO[idx]
 
 
+def _somar_dano_formula(formula: str, dano_fixo: int = 0, dano_dados: str = "") -> str:
+    """Combina bônus fixos numéricos e dados extras numa fórmula de dano (ex.: 3d6+4 + 5 + 1d6 -> 3d6+1d6+9)."""
+    f = (formula or "").replace(" ", "")
+    if not f or f in ("-", "—"):
+        return formula
+    prefixo = ""
+    resto = f
+    m_dupla = re.match(r"^(\d+d\d+/\d+d\d+)(.*)$", f, re.I)
+    if m_dupla:
+        prefixo = m_dupla.group(1)
+        resto = m_dupla.group(2)
+    dados_partes: List[str] = []
+    bonus_total = int(dano_fixo or 0)
+    for tok in re.findall(r"[+-]?[^+-]+", resto):
+        sinal = -1 if tok.startswith("-") else 1
+        corpo = tok.lstrip("+-")
+        if re.fullmatch(r"\d+", corpo):
+            bonus_total += sinal * int(corpo)
+        elif corpo:
+            if not prefixo and not dados_partes and sinal == 1:
+                dados_partes.append(corpo)
+            else:
+                dados_partes.append(f"{'+' if sinal == 1 else '-'}{corpo}")
+    if dano_dados:
+        dd = str(dano_dados).strip().lstrip("+")
+        if dd:
+            if not prefixo and not dados_partes:
+                dados_partes.append(dd)
+            else:
+                dados_partes.append(f"+{dd}")
+    out = prefixo + "".join(dados_partes)
+    if bonus_total:
+        out = f"{out}{bonus_total:+d}" if out else f"{bonus_total:+d}"
+    return out or formula
+
+
 def aplicar_situacionais_ataques(ficha) -> None:
     # Lâmia — Corpo Felino: conta como Média para fins das armas que usa
     conta_medio = any(
@@ -398,12 +434,15 @@ def aplicar_situacionais_ataques(ficha) -> None:
                 fontes_atq.append(f"{fonte}: {atq:+d}")
                 fontes_atq.append(f"Total: {atk.bonus_ataque}")
                 atk.cd_fontes = fontes_atq
-            if passo and atk.dano and atk.dano != "-":
+            if passo and atk.dano and atk.dano not in ("-", "—"):
                 m_base = re.match(r"^(\d+d\d+)(.*)$", atk.dano.strip())
                 if m_base:
                     novo_dado = _subir_passo_dano(m_base.group(1), passo)
                     atk.dano = f"{novo_dado}{m_base.group(2)}"
-                    atk.dano_fontes = list(atk.dano_fontes or []) + [f"{fonte}: +{passo} passo ({m_base.group(1)} → {novo_dado})"]
+                    fontes_d = [x for x in (atk.dano_fontes or []) if not x.startswith("Total:")]
+                    fontes_d.append(f"{fonte}: +{passo} passo ({m_base.group(1)} → {novo_dado})")
+                    fontes_d.append(f"Total: {atk.dano}")
+                    atk.dano_fontes = fontes_d
                     partes.append(f"+{passo} passo")
             if dano or dados:
                 extra = ""
@@ -411,9 +450,12 @@ def aplicar_situacionais_ataques(ficha) -> None:
                     extra += f"+{dados}"
                 if dano:
                     extra += f"{dano:+d}"
-                if atk.dano and atk.dano != "-":
-                    atk.dano = f"{atk.dano}{extra}"
-                atk.dano_fontes = list(atk.dano_fontes or []) + [f"{fonte}: {extra}"]
+                if atk.dano and atk.dano not in ("-", "—"):
+                    atk.dano = _somar_dano_formula(atk.dano, dano_fixo=dano, dano_dados=dados or "")
+                fontes_d = [x for x in (atk.dano_fontes or []) if not x.startswith("Total:")]
+                fontes_d.append(f"{fonte}: {extra}")
+                fontes_d.append(f"Total: {atk.dano}")
+                atk.dano_fontes = fontes_d
                 partes.append(f"{extra} dano")
             if margem or mult:
                 crit_antes = atk.critico

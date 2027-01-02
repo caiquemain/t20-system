@@ -67,7 +67,7 @@ def test_melhorias_arma_ataque_dano_critico():
     ])
     atq_mel = next(a for a in melhorada.combate.ataques if a.nome == "Espada longa")
     assert int(atq_mel.bonus_ataque.replace("+", "")) == bonus_base + 2
-    assert atq_mel.dano == "1d8+2"  # Atroz +2 dano
+    assert atq_mel.dano == "1d8+4"  # FOR (+2) + Atroz (+2 dano)
 
     crit = _ficha_base(itens=[
         Item(
@@ -100,7 +100,7 @@ def test_materiais_especiais_arma():
         Item(nome="Espada longa", qtd=1, espaco=1, equipado=True, material_especial="Gelo Eterno"),
     ])
     atq_ge = next(a for a in gelo.combate.ataques if a.nome == "Espada longa")
-    assert atq_ge.dano == "1d8+2"  # Gelo Eterno +2 dano de frio
+    assert atq_ge.dano == "1d8+4"  # FOR (+2) + Gelo Eterno (+2 dano de frio)
 
     mv = _ficha_base(itens=[
         Item(nome="Espada longa", qtd=1, espaco=1, equipado=True, material_especial="Matéria Vermelha"),

@@ -119,7 +119,8 @@ def test_ameacas_orc_feroz_e_meio_orc_sangue_orc():
     ])
     atualizar_ficha(f_orc)
     atk_orc_on = next(a for a in f_orc.combate.ataques if a.nome == "Espada longa")
-    assert "+2" in atk_orc_on.dano
+    assert atk_orc_off.dano == "1d8+6"  # FOR (+4) + Feroz (+2)
+    assert atk_orc_on.dano == "1d8+8"   # +2 adicional do toggle ferido
     assert f_orc.pericias["Percepção"].total == perc_off + 2
 
 

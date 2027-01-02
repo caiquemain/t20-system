@@ -105,7 +105,8 @@ def test_combate_montado_situacional_ataque_e_dano():
         return int(s.strip().replace("+", ""))
 
     assert _bonus_int(atk_on.bonus_ataque) == _bonus_int(atk_off.bonus_ataque) + 2
-    assert "+2" in atk_on.dano
+    assert atk_off.dano == "1d8+3"  # FOR (+3)
+    assert atk_on.dano == "1d8+5"   # FOR (+3) + Combate Montado (+2)
 
 
 def test_familiares_26_unificados_e_consistentes():

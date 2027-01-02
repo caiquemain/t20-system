@@ -15,7 +15,7 @@ DADOS_ARMAS_AMEACAS = {
         "descricao": "Pedaço sólido de madeira coberto por lã; causa dano não letal.",
     },
     "Zarabatana": {
-        "fonte": _F, "categoria": "Simples", "proposito": "À Distância", "empunhadura": "Uma Mão",
+        "fonte": _F, "categoria": "Simples", "proposito": "À Distância", "mecanica": "Disparo", "empunhadura": "Uma Mão",
         "preco": 5, "dano": "1d3", "critico": "x2", "alcance": "Curto", "tipo": "Perfuração", "espaco": 1,
         "habilidades": ["veneno +2 CD"],
         "descricao": "Dispara dardos (20 por T$ 2, 0,5 esp); +2 na CD de venenos aplicados nos dardos.",
@@ -41,19 +41,19 @@ DADOS_ARMAS_AMEACAS = {
     },
     # Armas de Fogo
     "Traque": {
-        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "empunhadura": "Leve",
+        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "mecanica": "Disparo", "empunhadura": "Leve",
         "preco": 75, "dano": "2d6", "critico": "19/x3", "alcance": "Curto", "tipo": "Perfuração", "espaco": 1,
         "habilidades": ["recarga padrão", "frágil (erro ímpar avaria)"],
         "descricao": "Arma de fogo feita de sucata; se errar ataque com resultado ímpar no d20, fica avariada. Recarga padrão.",
     },
     "Arcabuz": {
-        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "empunhadura": "Duas Mãos",
+        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "mecanica": "Disparo", "empunhadura": "Duas Mãos",
         "preco": 800, "dano": "2d10", "critico": "19/x3", "alcance": "Médio", "tipo": "Perfuração", "espaco": 2,
         "habilidades": ["desbalanceada", "recarga padrão"],
         "descricao": "Versão mais pesada e potente do mosquete; desbalanceada (-2 ataque). Recarga padrão.",
     },
     "Bacamarte": {
-        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "empunhadura": "Duas Mãos",
+        "fonte": _F, "categoria": "Fogo", "proposito": "À Distância", "mecanica": "Disparo", "empunhadura": "Duas Mãos",
         "preco": 450, "dano": "4d6", "critico": "19/x3", "alcance": "Cone 6m", "tipo": "Perfuração", "espaco": 2,
         "habilidades": ["cone 6m", "recarga completa (2 balas)"],
         "descricao": "Espalha munição em cone de 6m (compara 1 ataque à distância contra Defesa de cada criatura). Recarga completa e 2 balas.",
@@ -104,13 +104,13 @@ DADOS_ARMAS_AMEACAS = {
         "descricao": "Arma híbrida: corpo a corpo alongada (1d10, x3; pode disparar bala p/ +2d8) ou arma de fogo (2d8, 19/x3, médio; +1d8 adjacente).",
     },
     "Shuriken": {
-        "fonte": _F, "categoria": "Exótica", "proposito": "À Distância", "empunhadura": "Leve",
+        "fonte": _F, "categoria": "Exótica", "proposito": "À Distância", "mecanica": "Arremesso", "empunhadura": "Leve",
         "preco": 1, "dano": "1d4", "critico": "x2", "alcance": "Curto", "tipo": "Perfuração", "espaco": 0.5,
         "habilidades": ["arremesso", "1 PM ataque extra"],
         "descricao": "1x/rodada ao atacar, 1 PM p/ ataque extra no mesmo alvo (com Arremesso Múltiplo, sem custo de PM).",
     },
     "Arpão": {
-        "fonte": _F, "categoria": "Exótica", "proposito": "À Distância", "empunhadura": "Uma Mão",
+        "fonte": _F, "categoria": "Exótica", "proposito": "À Distância", "mecanica": "Arremesso", "empunhadura": "Uma Mão",
         "preco": 30, "dano": "1d10", "critico": "x3", "alcance": "Curto", "tipo": "Perfuração", "espaco": 1,
         "habilidades": ["arremesso", "permitida Oceano"],
         "descricao": "Prende no alvo (corda 9m, Força oposta; soltar gasta movimento e perde 1d10 PV). Permitida para devotos do Oceano.",

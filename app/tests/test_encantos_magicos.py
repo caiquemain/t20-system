@@ -54,7 +54,7 @@ def test_encantos_arma_formidavel_magnifica_energetica_e_elementais():
     atq_form = next(a for a in f_form.combate.ataques if a.nome == "Espada longa")
     assert int(atq_form.bonus_ataque) == b_base + 2
     assert "+1d6" in atq_form.dano and "+1d8" in atq_form.dano
-    assert atq_form.dano.endswith("+2")  # Formidável +2
+    assert atq_form.dano.endswith("+5")  # FOR (+3) + Formidável (+2)
 
     espada_mag = Item(
         nome="Espada longa", tipo="Arma", equipado=True,
@@ -63,7 +63,7 @@ def test_encantos_arma_formidavel_magnifica_energetica_e_elementais():
     f_mag = _ficha(equipamentos=[espada_mag])
     atq_mag = next(a for a in f_mag.combate.ataques if a.nome == "Espada longa")
     assert int(atq_mag.bonus_ataque) == b_base + 4  # Magnífica substitui Formidável (+4, não +6)
-    assert atq_mag.dano.endswith("+4")  # Magnífica +4
+    assert atq_mag.dano.endswith("+7")  # FOR (+3) + Magnífica (+4)
 
     espada_ener = Item(
         nome="Espada longa", tipo="Arma", equipado=True,

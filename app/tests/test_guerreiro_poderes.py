@@ -40,10 +40,10 @@ def test_especializacao_e_mestre_em_arma():
     )
     atualizar_ficha(f)
     por_nome = {a.nome: a for a in f.combate.ataques}
-    assert por_nome["Espada longa"].dano == "1d8+2"
+    assert por_nome["Espada longa"].dano == "1d8+6"  # FOR (+4) + Especialização em Arma (+2)
     assert "Especialização em Arma (+2 dano)" in por_nome["Espada longa"].especial
     assert "Mestre em Arma (+1 passo de dano)" in por_nome["Espada longa"].especial
-    assert por_nome["Machado de batalha"].dano == "1d8"
+    assert por_nome["Machado de batalha"].dano == "1d8+4"  # FOR (+4)
 
 
 def test_guerreiro_arqueiro_esgrimista_solidez_e_especializacao_armadura():
@@ -60,8 +60,8 @@ def test_guerreiro_arqueiro_esgrimista_solidez_e_especializacao_armadura():
     )
     atualizar_ficha(f)
     por_nome = {a.nome: a for a in f.combate.ataques}
-    assert por_nome["Arco longo"].dano == "1d8+3"
-    assert por_nome["Florete"].dano == "1d6+3"
+    assert por_nome["Arco longo"].dano == "1d8+7"  # FOR (+4, for_no_dano) + Arqueiro (+3)
+    assert por_nome["Florete"].dano == "1d6+7"  # FOR (+4) + Esgrimista (+3)
     assert "geral 5" in f.status.rd
     assert f.combate.ataque_especial_calc["romper_resistencias"] is True
     assert any("Solidez" in s for s in f.pericias["Vontade"].fontes_bonus)

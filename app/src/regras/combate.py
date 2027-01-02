@@ -169,15 +169,28 @@ def sincronizar_ataques(ficha: Personagem):
                 critico_fontes=["Base (Mordida Forma de Lobo): x2"],
             ))
 
-    # Bônus de dano em armas naturais (ex.: Armas da Selvageria +2)
+    # Bônus de dano em armas naturais: Força (ataque corpo a corpo, T20 JdA p.142) + poderes (ex.: Armas da Selvageria +2)
+    from .inventario import mod_atributo
+    for_mod_nat = mod_atributo(ficha, "for")
     bonus_nat_dano = sum(
         int((h.efeitos or {}).get("dano_armas_naturais_bonus") or 0)
         for h in ficha.habilidades
     )
     for n in novos:
-        if bonus_nat_dano > 0 and n.dano and n.dano != "-":
-            n.dano = f"{n.dano}+{bonus_nat_dano}"
-            n.dano_fontes = [f"Base ({n.nome}): {n.dano.rsplit('+', 1)[0]}", f"Bônus armas naturais: +{bonus_nat_dano}", f"Total: {n.dano}"]
+        if n.dano and n.dano not in ("-", "—"):
+            dado_base_nat = n.dano
+            fontes_prev = [x for x in (n.dano_fontes or []) if not x.startswith("Total:")]
+            fontes_nat = [f"Base ({n.nome}): {dado_base_nat}"] + fontes_prev
+            total_bonus_nat = for_mod_nat + bonus_nat_dano
+            if for_mod_nat != 0:
+                fontes_nat.append(f"Atributo (FOR): {for_mod_nat:+d}")
+            if bonus_nat_dano > 0:
+                fontes_nat.append(f"Bônus armas naturais: +{bonus_nat_dano}")
+            if total_bonus_nat != 0:
+                n.dano = f"{dado_base_nat}{total_bonus_nat:+d}"
+            if for_mod_nat != 0 or bonus_nat_dano > 0 or fontes_prev:
+                fontes_nat.append(f"Total: {n.dano}")
+                n.dano_fontes = fontes_nat
         ficha.combate.ataques.append(n)
     _sincronizar_bonus_armas(ficha)
 

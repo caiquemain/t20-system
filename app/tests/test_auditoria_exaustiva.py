@@ -283,13 +283,13 @@ def test_situacionais_combate_defesa_ataque_dano_critico():
     luta_total = f.pericias["Luta"].total
     atk_off = next(a for a in f.combate.ataques if a.nome == "Espada longa")
     assert atk_off.bonus_ataque == f"+{luta_total}"
-    assert atk_off.dano == "1d8"
+    assert atk_off.dano == "1d8+2"
 
     f.condicoes_ativas.append(id_toggle("Ataque Poderoso", "ativo"))
     atualizar_ficha(f)
     atk_on = next(a for a in f.combate.ataques if a.nome == "Espada longa")
     assert atk_on.bonus_ataque == f"+{luta_total - 2}"
-    assert atk_on.dano == "1d8+5"
+    assert atk_on.dano == "1d8+7"
     assert any("Luta:" in x for x in atk_on.cd_fontes)
     assert any("Ataque Poderoso" in x for x in atk_on.cd_fontes)
 
@@ -408,7 +408,7 @@ def test_fase_1_5_foco_em_arma_lobo_solitario_abencoar_arma():
     atualizar_ficha(f)
     esp_off = next(a for a in f.combate.ataques if a.nome == "Espada longa")
     assert int(esp_off.bonus_ataque) == atq_sem_foco + 2
-    assert esp_off.dano == "1d8"
+    assert esp_off.dano == "1d8+2"
     def_off = f.status.defesa.total
     perc_off = f.pericias["Percepção"].total
 
@@ -420,7 +420,7 @@ def test_fase_1_5_foco_em_arma_lobo_solitario_abencoar_arma():
     esp_on = next(a for a in f.combate.ataques if a.nome == "Espada longa")
     assert f.status.defesa.total == def_off + 1
     assert f.pericias["Percepção"].total == perc_off + 1
-    assert esp_on.dano == "1d10"
+    assert esp_on.dano == "1d10+2"
 
 
 def test_fase_1_5_desejos_aspecto_inverno_bravata_explorador():

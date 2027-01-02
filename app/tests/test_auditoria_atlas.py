@@ -57,14 +57,14 @@ def test_atlas_selvagem_sanguinario_auto_sem_armadura_pesada():
     f.inventario.equipamentos = [Item(nome="Espada longa", tipo="Arma", equipado=True)]
     atualizar_ficha(f)
     atk = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert "+1" in atk.dano
+    assert atk.dano == "1d8+3"  # FOR (+2) + Selvagem Sanguinário (+1)
     assert "geral 1" in f.status.rd
 
     # Com armadura pesada, o bônus automático desliga
     f.inventario.equipamentos.append(Item(nome="Armadura completa", tipo="Armadura", equipado=True))
     atualizar_ficha(f)
     atk_pes = next(a for a in f.combate.ataques if a.nome == "Espada longa")
-    assert "+1" not in atk_pes.dano
+    assert atk_pes.dano == "1d8+2"  # apenas FOR (+2)
     assert "geral 1" not in f.status.rd
 
 
