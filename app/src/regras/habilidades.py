@@ -876,6 +876,12 @@ def atualizar_efeitos_ativos(ficha: Personagem):
             lista_efeitos.append("Ataque Extra: 2 PM ao agredir para 1 ataque adicional (1x/rodada)")
         if efeitos.get("campeao"):
             lista_efeitos.append("Campeão: +1 passo de dano em todos os ataques; recupera metade dos PM em Ataque Especial/Golpe Pessoal")
+        if efeitos.get("mestre_arma_passo_dano") or (hab.nome or "") == "Mestre em Arma":
+            arma_ma = (hab.escolhas_aplicadas or {}).get("arma") or (hab.escolhas_aplicadas or {}).get("arma_escolhida")
+            if arma_ma:
+                lista_efeitos.append(f"Mestre em Arma ({arma_ma}): +1 passo de dano; 2 PM para rolar novamente teste de ataque")
+            else:
+                lista_efeitos.append("Mestre em Arma: escolha uma arma (+1 passo de dano; 2 PM para rolar novamente teste de ataque)")
         if efeitos.get("destruidor_rerrolar_1_2"):
             lista_efeitos.append("Destruidor: rola novamente 1 ou 2 no dano com armas corpo a corpo de duas mãos")
         if efeitos.get("valentao_bonus"):

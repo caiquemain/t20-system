@@ -169,18 +169,30 @@ def sincronizar_ataques(ficha: Personagem):
                 critico_fontes=["Base (Mordida Forma de Lobo): x2"],
             ))
 
-    # Bônus de dano em armas naturais: Força (ataque corpo a corpo, T20 JdA p.142) + poderes (ex.: Armas da Selvageria +2)
+    # Bônus de dano em armas naturais: Campeão (+1 passo global) + Força (corpo a corpo, T20 JdA p.142) + poderes
     from .inventario import mod_atributo
+    from ..dados_equipamentos import ajustar_passo_dano
     for_mod_nat = mod_atributo(ficha, "for")
     bonus_nat_dano = sum(
         int((h.efeitos or {}).get("dano_armas_naturais_bonus") or 0)
         for h in ficha.habilidades
     )
+    passo_global_nat = 0
+    for h in ficha.habilidades:
+        ef_pg = h.efeitos or {}
+        if ef_pg.get("passo_dano_global") or (h.nome or "") == "Campeão":
+            passo_global_nat = max(passo_global_nat, int(ef_pg.get("passo_dano_global") or 1))
     for n in novos:
         if n.dano and n.dano not in ("-", "—"):
             dado_base_nat = n.dano
             fontes_prev = [x for x in (n.dano_fontes or []) if not x.startswith("Total:")]
             fontes_nat = [f"Base ({n.nome}): {dado_base_nat}"] + fontes_prev
+            if passo_global_nat:
+                dado_up = ajustar_passo_dano(dado_base_nat, passo_global_nat)
+                if dado_up != dado_base_nat:
+                    dado_base_nat = dado_up
+                    n.dano = dado_base_nat
+                    fontes_nat.append(f"Poder (Campeão): +{passo_global_nat} passo")
             total_bonus_nat = for_mod_nat + bonus_nat_dano
             if for_mod_nat != 0:
                 fontes_nat.append(f"Atributo (FOR): {for_mod_nat:+d}")
@@ -188,7 +200,7 @@ def sincronizar_ataques(ficha: Personagem):
                 fontes_nat.append(f"Bônus armas naturais: +{bonus_nat_dano}")
             if total_bonus_nat != 0:
                 n.dano = f"{dado_base_nat}{total_bonus_nat:+d}"
-            if for_mod_nat != 0 or bonus_nat_dano > 0 or fontes_prev:
+            if passo_global_nat or for_mod_nat != 0 or bonus_nat_dano > 0 or fontes_prev:
                 fontes_nat.append(f"Total: {n.dano}")
                 n.dano_fontes = fontes_nat
         ficha.combate.ataques.append(n)
@@ -196,22 +208,25 @@ def sincronizar_ataques(ficha: Personagem):
 
 
 def _sincronizar_bonus_armas(ficha: Personagem):
-    """Lote R3: agrega bônus raciais de arma específicos (Anão, Sereia, Hynne)."""
+    """Lote R3: agrega bônus raciais e de poderes de arma específicos (Anão, Sereia, Hynne, Foco em Arma)."""
     ba: Dict[str, int] = {}
     bd: Dict[str, int] = {}
     passo = 0
     for hab in ficha.habilidades:
         efeitos = {**(hab.efeitos or {}), **(hab.escolhas_aplicadas or {})}
         for k, v in (efeitos.get("bonus_ataque_arma") or {}).items():
-            ba[k] = ba.get(k, 0) + int(v)
+            kl = str(k).strip().lower()
+            ba[kl] = ba.get(kl, 0) + int(v)
         for k, v in (efeitos.get("bonus_dano_arma") or {}).items():
-            bd[k] = bd.get(k, 0) + int(v)
+            kl = str(k).strip().lower()
+            bd[kl] = bd.get(kl, 0) + int(v)
         arma_esc = efeitos.get("arma") or efeitos.get("arma_escolhida") or efeitos.get("arma_foco")
         if arma_esc:
+            kl = str(arma_esc).strip().lower()
             if efeitos.get("arma_escolha_bonus_ataque"):
-                ba[arma_esc] = ba.get(arma_esc, 0) + int(efeitos["arma_escolha_bonus_ataque"])
+                ba[kl] = ba.get(kl, 0) + int(efeitos["arma_escolha_bonus_ataque"])
             if efeitos.get("arma_escolha_bonus_dano"):
-                bd[arma_esc] = bd.get(arma_esc, 0) + int(efeitos["arma_escolha_bonus_dano"])
+                bd[kl] = bd.get(kl, 0) + int(efeitos["arma_escolha_bonus_dano"])
         if efeitos.get("dano_arma_base"):
             passo += int((efeitos.get("dano_arma_base") or {}).get("passos", 1))
     ficha.combate.bonus_ataque_arma = ba
