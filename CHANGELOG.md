@@ -2,6 +2,22 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.24.1] — 2027-01-02
+### Correções & Motor de Regras (Atributo no Dano de Armas & Ataques Naturais)
+- **Soma de Força e atributos substitutos no dano (T20 JdA v1.3 p. 142, 148, 230 + suplementos):**
+  - Armas **corpo a corpo**, de **arremesso** e **ataques naturais** agora aplicam **Força** (inclusive negativa) nas rolagens de dano e exibem `Atributo (FOR)` em `dano_fontes`.
+  - Armas de **disparo** continuam sem atributo padrão, exceto as com propriedade `for_no_dano` (*Arco longo*, *Funda*, *Arco de guerra* e *Balestra*).
+  - Substituições no dano conectadas ao seletor de atributo da arma: **Acuidade com Arma** e regra opcional **Armas Leves e Ágeis** (**DES** em leves, ágeis e arremesso), **Armeiro** (**INT**), **Abençoar Arma** (**SAB** quando ativo) e **Clava-grão** (+**SAB**, ou `+2` se já aplica SAB); *Adaga* (sem Acuidade) e *Arma Mágica* seguem trocando apenas o ataque.
+  - **Estilo de Disparo** soma **DES** em armas de disparo (ou **INT** com *Balística*, **SAB** com *Tradição de Ayrelynn* em armas de fogo / *Abençoar Arma*), acumulando com `for_no_dano`.
+  - **Arremesso Potente** libera **FOR** no ataque com armas de arremesso.
+- **Consolidação de dano situacional & UI:** bônus numéricos fixos de situacionais agora são consolidados na fórmula (`3d6+1d6+15`), `Total:` fica ao final de `dano_fontes`, e o tooltip em `AttackList.tsx` destaca modificadores negativos de dano em vermelho.
+- **Catálogos de suplementos:** preenchidos `mecanica` (`Disparo`/`Arremesso`) e `for_no_dano` nas armas à distância de *Heróis de Arton* e *Ameaças de Arton*.
+
+### Testes
+- Adicionada suíte [`test_dano_atributo.py`](app/tests/test_dano_atributo.py) e atualizadas expectativas de dano na suíte existente (**1.607 testes** passando).
+
+---
+
 ## [2.24.0] — 2026-12-22
 ### Novidades & Motor de Regras (Troca de Atributo-Chave de Perícias — 7 Livros)
 - **Auditoria completa dos 7 livros oficiais (36 ocorrências):** todas as habilidades, poderes, origens, marcas de distinção e equipamentos que alteram o atributo-chave de perícias agora funcionam de ponta a ponta no motor e na interface.

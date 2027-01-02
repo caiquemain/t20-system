@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.24.1',
+        data: '02/01/2027',
+        destaque: 'Atributo no Dano de Armas & Ataques Naturais (T20 JdA + Suplementos)',
+        itens: [
+            {
+                tipo: 'correcao',
+                titulo: 'Força aplicada no dano de armas corpo a corpo, arremesso e ataques naturais',
+                detalhe: 'Armas corpo a corpo, de arremesso, ataques naturais e armas de disparo com puxada pesada (Arco longo, Funda, Arco de guerra e Balestra) agora somam Força (inclusive negativa) no dano com auditoria completa no tooltip.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Substituições de atributo no dano e Estilo de Disparo',
+                detalhe: 'Acuidade com Arma, Armas Leves e Ágeis (DES), Armeiro (INT), Abençoar Arma (SAB), Clava-grão (+SAB/+2), Arremesso Potente (FOR no ataque) e Estilo de Disparo (DES, INT com Balística ou SAB com Tradição de Ayrelynn) integrados ao cálculo de dano.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Fórmula consolidada e destaque visual de penalidades',
+                detalhe: 'Bônus numéricos fixos de modificadores situacionais agora consolidam em um único valor na fórmula (ex.: 3d6+1d6+15) e penalidades de dano aparecem em vermelho no tooltip de auditoria.',
+            },
+        ],
+    },
+    {
         versao: 'v2.24.0',
         data: '22/12/2026',
         destaque: 'Troca de Atributo-Chave em Perícias Completa (Auditoria dos 7 Livros)',
