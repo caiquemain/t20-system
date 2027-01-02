@@ -15,6 +15,28 @@ export interface VersaoChangelog {
 
 export const CHANGELOG: VersaoChangelog[] = [
     {
+        versao: 'v2.24.2',
+        data: '02/01/2027',
+        destaque: 'Mestre em Arma, Campeão & Seletor de Arma Específica',
+        itens: [
+            {
+                tipo: 'novidade',
+                titulo: 'Seletor de arma para Foco em Arma, Especialização em Arma e Mestre em Arma',
+                detalhe: 'Os poderes com escolha de arma agora exibem seletor com busca (respeitando os livros ativos) na Ficha e no Wizard, atualizado ao vivo ao trocar poderes.',
+            },
+            {
+                tipo: 'correcao',
+                titulo: '+1 passo de dano real em Mestre em Arma e Campeão',
+                detalhe: 'Mestre em Arma e Campeão (Guerreiro nv 20) agora sobem de fato o passo de dano da arma (inclusive armas duplas/adaptáveis e ataques naturais), acumulam com Adamante e exibem o lembrete dos 2 PM para rerrolar ataque.',
+            },
+            {
+                tipo: 'melhoria',
+                titulo: 'Acúmulo de Foco em Arma e modal de habilidades mais limpo',
+                detalhe: 'Foco em Arma agora acumula corretamente com Tradição de Heredrimm (Anão), e o seletor duplicado abaixo dos slots de poder foi removido em favor dos cards unificados.',
+            },
+        ],
+    },
+    {
         versao: 'v2.24.1',
         data: '02/01/2027',
         destaque: 'Atributo no Dano de Armas & Ataques Naturais (T20 JdA + Suplementos)',

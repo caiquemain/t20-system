@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis do projeto são registradas neste arquivo.
 
+## [2.24.2] — 2027-01-02
+### Correções & Interface (Mestre em Arma, Campeão & Seletor de Arma Específica)
+- **Seletor de arma em poderes (`PODERES_COM_ESCOLHA`):** adicionada a lista dinâmica `ARMAS_ESCOLHA` (filtrada pelos livros ativos) para **Foco em Arma**, **Especialização em Arma** e **Mestre em Arma**, integrada ao painel de escolhas com busca na Ficha e no Wizard.
+- **Passo de dano real em *Mestre em Arma* e *Campeão*:** `mestre_arma_passo_dano` e `passo_dano_global` agora aumentam efetivamente o dado de dano (+1 passo, incluindo armas duplas/adaptáveis como `1d10/1d12 → 1d12/3d6` e ataques naturais para *Campeão*), acumulando com tamanho/Adamante/Esmagador e detalhando em `dano_fontes`.
+- **Rerrolagem de 2 PM & acúmulo em ataque:** *Mestre em Arma* agora aparece em `efeitos_ativos` com o lembrete dos 2 PM para rolar novamente testes de ataque, e `_sincronizar_bonus_armas` normaliza nomes de armas em minúsculas para *Foco em Arma* acumular corretamente com *Tradição de Heredrimm*.
+- **UI mais limpa (`AbilityConfigModal`):** removido o seletor inline duplicado abaixo dos slots de poder, mantendo todos os seletores de escolha secundária unificados e atualizados ao vivo em *Escolhas de Raça & Outras Habilidades*.
+
+### Testes
+- Expandida [`test_guerreiro_poderes.py`](app/tests/test_guerreiro_poderes.py) cobrindo *Mestre em Arma*, *Campeão* (armas e naturais), `ARMAS_ESCOLHA` e acúmulo de *Foco em Arma* (**1.609 testes** passando e build do frontend validado).
+
+---
+
 ## [2.24.1] — 2027-01-02
 ### Correções & Motor de Regras (Atributo no Dano de Armas & Ataques Naturais)
 - **Soma de Força e atributos substitutos no dano (T20 JdA v1.3 p. 142, 148, 230 + suplementos):**
